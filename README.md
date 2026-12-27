@@ -37,6 +37,7 @@ Checks:
 uv run --directory apps/api pytest -q
 uv run --directory apps/api ruff check . && uv run --directory apps/api mypy
 pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web build
+pnpm --filter api-client generate
 ```
 
 ## Layout

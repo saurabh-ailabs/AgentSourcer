@@ -352,4 +352,4 @@ Validator results: light — all hard checks pass (worst adjacent CVD ΔE 12.5, 
 | Key flows render and work at 390 px, 820 px, 1440 px in light and dark | Playwright screenshots + interactions (default theme); one screenshot per other brand theme of the job page and sourcing results |
 | Automated accessibility (contrast, roles, labels, focus) | `@axe-core/playwright` on every key page |
 | Reduced motion: no transforms or shimmer | Playwright with `reducedMotion: 'reduce'` |
-| Visual direction matches this document | Playwright screenshots reviewed by the user; Figma design first only for screens that are confusing or that the user rejects |
+| Visual direction matches this document | The user reviews the built screens; Playwright screenshots of a screen on request; Figma design first only for screens that are confusing or that the user rejects |

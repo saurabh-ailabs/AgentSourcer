@@ -55,9 +55,10 @@ uv run --directory apps/api ruff check . && uv run --directory apps/api mypy
 pnpm install
 pnpm --filter web dev
 pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web build
+pnpm --filter api-client generate                    # after changing an API route or schema
 ```
 
-Added by later build steps (update this list when they land): `celery -A app.workers worker`, `lint-imports`, `pnpm --filter web test`, `pnpm --filter web e2e` (Playwright 390/820/1440 px), `pnpm --filter api-client generate`, `uv run python -m evals.run`.
+Added by later build steps (update this list when they land): `celery -A app.workers worker`, `lint-imports`, `pnpm --filter web test`, `pnpm --filter web e2e` (Playwright 390/820/1440 px), `uv run python -m evals.run`.
 
 Windows notes: run `pnpm` from PowerShell or cmd (its npm shim breaks in Git Bash); if `uv` is not found, it is in `~/.local/bin`. Next.js 16 changed APIs: read `apps/web/node_modules/next/dist/docs/` before writing Next code (see `apps/web/AGENTS.md`).
 
@@ -107,7 +108,7 @@ Windows notes: run `pnpm` from PowerShell or cmd (its npm shim breaks in Git Bas
 
 ### UI
 - **Follow [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md):** tokens only (no raw hex, sizes, radii or durations in components), the action colour for actions, the AI colour + sparkle only for AI, gradient only on AI moments, status never by colour alone. Never use a theme-specific colour: the 5 brand themes (DESIGN_SYSTEM §2.7) swap brand tokens only, and the default theme must not be assumed.
-- **Build screens straight from DESIGN_SYSTEM and the PRD**, using only its tokens; refine with the impeccable and ui-ux-pro-max skills; check every screen with Playwright at 390/820/1440 px and show the user the screenshots. **Use Figma only** for a screen, component or element that is confusing from a UX standpoint, or one the user dislikes after seeing it: then design it in the one Figma file "Smart Source" (one page per area; never start a second file), get it approved, then build. Diagrams: archify or diagram-design. Charts follow the dataviz skill and the validated palette (DESIGN_SYSTEM §10).
+- **Build screens straight from DESIGN_SYSTEM and the PRD**, using only its tokens; refine with the impeccable and ui-ux-pro-max skills; the user reviews screens themselves; take Playwright screenshots (390/820/1440 px) only of a screen the user names. **Use Figma only** for a screen, component or element that is confusing from a UX standpoint, or one the user dislikes after seeing it: then design it in the one Figma file "Smart Source" (one page per area; never start a second file), get it approved, then build. Diagrams: archify or diagram-design. Charts follow the dataviz skill and the validated palette (DESIGN_SYSTEM §10).
 - Every feature works on **phone, iPad and desktop** (PRD §12.1): tap targets ≥ 44px, a tap alternative for every drag-and-drop, nothing hover-only, filters in a bottom sheet on phone.
 - WCAG 2.1 AA. All user-facing strings go through next-intl (English only for now).
 - Long work runs in the background with progress (SSE) and never blocks the UI. Destructive and bulk actions offer undo.
