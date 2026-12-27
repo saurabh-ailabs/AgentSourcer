@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft v0.1, for review |
 | Date | 2026-12-27 |
-| Based on | [PRD.md](01-PRD.md) §12 (UX, device support), [ARCHITECTURE.md](02-ARCHITECTURE.md) §3 (Tailwind + shadcn/ui, dnd-kit, Recharts, next-intl) |
+| Based on | [PRD.md](PRD.md) §12 (UX, device support), [ARCHITECTURE.md](ARCHITECTURE.md) §3 (Tailwind + shadcn/ui, dnd-kit, Recharts, next-intl) |
 | Direction (decided) | **Calm & precise** base (dense, quiet, one accent at a time) with **warm & friendly** touches where they make the experience better · **5 brand themes** picked by the tenant admin, default **Indigo & Teal** (§2.7) · light/dark **follows the device** with a personal override · no reference product |
 | Tools | Figma: one file, "Smart Source", one page per area · impeccable and ui-ux-pro-max skills to critique and refine · Playwright screenshots at 390/820/1440 px · dataviz method (chart palette validated with its script, §10) |
 

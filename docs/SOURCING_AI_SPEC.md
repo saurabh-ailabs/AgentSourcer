@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft v0.1, for review |
 | Date | 2026-12-26 |
-| Based on | [PRD.md](01-PRD.md) (§), [ARCHITECTURE.md](02-ARCHITECTURE.md) (Arch §), [DATA_MODEL.md](03-DATA_MODEL.md) (DM §) |
+| Based on | [PRD.md](PRD.md) (§), [ARCHITECTURE.md](ARCHITECTURE.md) (Arch §), [DATA_MODEL.md](DATA_MODEL.md) (DM §) |
 | Covers | How a sourcing run finds, scores and explains candidates; every LLM task; models; cost; quality and fairness evaluation |
 
 ---

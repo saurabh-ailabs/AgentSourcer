@@ -10,11 +10,11 @@ Read them in order. When code and a document disagree, the document wins until s
 
 | # | Document | Decides |
 |---|---|---|
-| 1 | [PRD](docs/01-PRD.md) | What to build: features, goals, scope |
-| 2 | [Architecture](docs/02-ARCHITECTURE.md) | How it is built: stack, modules, tenant isolation, hosting |
-| 3 | [Data model](docs/03-DATA_MODEL.md) | Tables, columns, indexes, row-level security, personal data map |
-| 4 | [Sourcing and AI spec](docs/04-SOURCING_AI_SPEC.md) | Sourcing pipeline, scoring, LLM tasks, cost caps, evaluation gates |
-| 5 | [Design system](docs/05-DESIGN_SYSTEM.md) | Colour, type, spacing, motion, components, charts |
+| 1 | [PRD](docs/PRD.md) | What to build: features, goals, scope |
+| 2 | [Architecture](docs/ARCHITECTURE.md) | How it is built: stack, modules, tenant isolation, hosting |
+| 3 | [Data model](docs/DATA_MODEL.md) | Tables, columns, indexes, row-level security, personal data map |
+| 4 | [Sourcing and AI spec](docs/SOURCING_AI_SPEC.md) | Sourcing pipeline, scoring, LLM tasks, cost caps, evaluation gates |
+| 5 | [Design system](docs/DESIGN_SYSTEM.md) | Colour, type, spacing, motion, components, charts |
 
 [CLAUDE.md](CLAUDE.md) holds the working rules and commands for building it.
 
@@ -43,6 +43,6 @@ pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web build
 ```
 apps/api/     Python API and workers (FastAPI, SQLAlchemy, Alembic)
 apps/web/     Next.js web app
-docs/         Design documents, numbered in reading order
+docs/         Design documents (reading order in the table above)
 infra/        Docker Compose and database setup
 ```

@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft v0.1, for review |
 | Date | 2026-12-26 |
-| Based on | [PRD.md](01-PRD.md) (§) and [ARCHITECTURE.md](02-ARCHITECTURE.md) (Arch §) |
+| Based on | [PRD.md](PRD.md) (§) and [ARCHITECTURE.md](ARCHITECTURE.md) (Arch §) |
 | Database | PostgreSQL 16 + pgvector + pg_trgm + citext (Arch §3) |
 
 ---
