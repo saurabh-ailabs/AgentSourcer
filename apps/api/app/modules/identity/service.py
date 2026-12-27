@@ -26,7 +26,8 @@ TOKEN_TTL = {
     "password_reset": timedelta(hours=1),
     "invite": timedelta(days=7),
 }
-LOGIN_LIMIT = 10  # attempts per email per window
+LOGIN_LIMIT = 10  # failed sign-ins per email + IP per window
+LOGIN_IP_LIMIT = 50  # failed sign-ins per IP, across all emails, per window
 REQUEST_LIMIT = 5  # emails sent per address per window
 LIMIT_WINDOW_S = 15 * 60
 
@@ -59,14 +60,27 @@ def _digest(value: str) -> bytes:
     return hashlib.sha256(value.encode()).digest()
 
 
+def _limit_key(kind: str, value: str) -> str:
+    # Key holds a hash, not the email or IP (no personal data in Redis keys).
+    return f"auth:{kind}:{_digest(value.lower()).hex()}"
+
+
 def _limit(kind: str, email: str, limit: int) -> None:
-    # Key holds a hash, not the email (no personal data in Redis keys).
-    key = f"auth:{kind}:{_digest(email.lower()).hex()}"
+    key = _limit_key(kind, email)
     count = _redis.incr(key)
     if count == 1:
         _redis.expire(key, LIMIT_WINDOW_S)
     if int(count) > limit:
         raise RateLimited
+
+
+def _over_limit(key: str, limit: int) -> bool:
+    return int(_redis.get(key) or 0) >= limit
+
+
+def _count_failure(key: str) -> None:
+    if _redis.incr(key) == 1:
+        _redis.expire(key, LIMIT_WINDOW_S)
 
 
 def _user_by_email(s: Session, email: str) -> Any:
@@ -144,16 +158,24 @@ def _use_token(s: Session, token: str, purpose: str) -> Any:
 # --- Sign-in -----------------------------------------------------------------------------
 
 def login_password(email: str, password: str, ip: str | None, user_agent: str | None) -> str:
-    _limit("login", email, LOGIN_LIMIT)
+    # Only failures count. Per email + IP, so someone elsewhere can't lock the user out;
+    # and per IP across all emails, so one IP can't try many accounts.
+    ip_key = _limit_key("login-ip", ip or "unknown")
+    pair_key = _limit_key("login", f"{email}|{ip or 'unknown'}")
+    if _over_limit(ip_key, LOGIN_IP_LIMIT) or _over_limit(pair_key, LOGIN_LIMIT):
+        raise RateLimited
     with Session(engine) as s:
         user = _user_by_email(s, email)
     try:
         _hasher.verify(user.password_hash if user and user.password_hash else _DUMMY_HASH,
                        password)
-    except VerificationError:
+        if user is None or user.password_hash is None or user.status != "active":
+            raise AuthError
+    except (VerificationError, AuthError):
+        _count_failure(ip_key)
+        _count_failure(pair_key)
         raise AuthError from None
-    if user is None or user.password_hash is None or user.status != "active":
-        raise AuthError
+    _redis.delete(pair_key)
     if _hasher.check_needs_rehash(user.password_hash):
         with Session(engine) as s, s.begin():
             s.execute(text("UPDATE identity.users SET password_hash = :h WHERE id = :u"),
@@ -277,7 +299,10 @@ def accept_invite(token: str, full_name: str, password: str, ip: str | None,
 def resolve_session(token: str) -> CurrentSession | None:
     with Session(engine) as s:
         row = s.execute(
-            text("SELECT s.id, s.user_id, s.active_tenant_id FROM identity.sessions s"
+            # The workspace counts only while the membership and tenant are active.
+            text("SELECT s.id, s.user_id, CASE WHEN s.active_tenant_id IN"
+                 " (SELECT tenant_id FROM identity.user_workspaces(s.user_id))"
+                 " THEN s.active_tenant_id END AS active_tenant_id FROM identity.sessions s"
                  " JOIN identity.users u ON u.id = s.user_id"
                  " WHERE s.token_hash = :h AND s.revoked_at IS NULL"
                  " AND s.expires_at > now() AND u.status = 'active'"),

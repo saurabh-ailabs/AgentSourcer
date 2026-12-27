@@ -198,6 +198,61 @@ def test_repeated_failures_are_rate_limited(client: TestClient) -> None:
     assert set(codes[:-1]) == {401}
 
 
+def _try_login(email: str, password: str, ip: str) -> str:
+    try:
+        service.login_password(email, password, ip, None)
+    except service.AuthError:
+        return "denied"
+    except service.RateLimited:
+        return "limited"
+    return "ok"
+
+
+def test_successful_sign_ins_do_not_count() -> None:
+    email = email_of(make_workspace()["user"])
+    results = {_try_login(email, PASSWORD, "192.0.2.1") for _ in range(service.LOGIN_LIMIT + 1)}
+    assert results == {"ok"}
+
+
+def test_success_clears_failures() -> None:
+    email = email_of(make_workspace()["user"])
+    for _ in range(service.LOGIN_LIMIT - 1):
+        _try_login(email, "wrong", "192.0.2.2")
+    assert _try_login(email, PASSWORD, "192.0.2.2") == "ok"
+    assert {_try_login(email, "wrong", "192.0.2.2")
+            for _ in range(service.LOGIN_LIMIT)} == {"denied"}
+
+
+def test_failures_from_one_ip_do_not_lock_out_another() -> None:
+    email = email_of(make_workspace()["user"])
+    for _ in range(service.LOGIN_LIMIT + 1):
+        _try_login(email, "wrong", "198.51.100.7")
+    assert _try_login(email, PASSWORD, "198.51.100.7") == "limited"
+    assert _try_login(email, PASSWORD, "203.0.113.9") == "ok"
+
+
+def test_one_ip_is_limited_across_many_emails() -> None:
+    ip = f"2001:db8::{uuid7().hex[-4:]}"
+    results = [_try_login(f"{uuid7()}@example.com", "wrong", ip)
+               for _ in range(service.LOGIN_IP_LIMIT + 1)]
+    assert results[-1] == "limited"
+    assert set(results[:-1]) == {"denied"}
+
+
+def test_deactivated_member_loses_the_workspace(client: TestClient) -> None:
+    ws = make_workspace(permissions=("users.manage",))
+    client.post("/auth/login", json={"email": email_of(ws["user"]), "password": PASSWORD})
+    with tenant_session(ws["tenant"]) as s:
+        s.execute(text("UPDATE identity.memberships SET status = 'deactivated'"
+                       " WHERE user_id = :u"), {"u": ws["user"]})
+    current = service.resolve_session(client.cookies["session"])
+    assert current is not None
+    assert current.tenant_id is None
+    me = client.get("/me").json()
+    assert me["workspace"] is None
+    assert me["permissions"] == []
+
+
 def test_new_workspace_has_built_in_roles_and_admin_can_join(
     client: TestClient, outbox: list[tuple[str, str]]
 ) -> None:
