@@ -12,6 +12,7 @@ Read the relevant document before changing behaviour. When code and docs disagre
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How it is built (stack, modules, isolation, hosting, growth path). |
 | [DATA_MODEL.md](DATA_MODEL.md) | Tables, columns, indexes, RLS policies, personal data map. |
 | [SOURCING_AI_SPEC.md](SOURCING_AI_SPEC.md) | Sourcing pipeline, scoring formula, LLM tasks, models, cost caps, evaluation gates. |
+| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Visual language: colour, type, spacing, motion, loading states, components, charts, voice. |
 
 The design docs sit at the repo root for now. If they move to `docs/`, update the links here.
 
@@ -105,6 +106,8 @@ uv run python -m evals.run                           # AI gates; required for pr
 - Cache by content hash where the spec says so (brief, resume parse, synonyms). Use the batch API for bulk, non-urgent work.
 
 ### UI
+- **Follow [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md):** tokens only (no raw hex, sizes, radii or durations in components), the action colour for actions, the AI colour + sparkle only for AI, gradient only on AI moments, status never by colour alone. Never use a theme-specific colour: the 5 brand themes (DESIGN_SYSTEM §2.7) swap brand tokens only, and the default theme must not be assumed.
+- **Design before building a new screen:** draft it in Superdesign (project "Smart Source", always `--context-file DESIGN_SYSTEM.md`), get it approved on the canvas, then build. Charts follow the dataviz skill and the validated palette (DESIGN_SYSTEM §10).
 - Every feature works on **phone, iPad and desktop** (PRD §12.1): tap targets ≥ 44px, a tap alternative for every drag-and-drop, nothing hover-only, filters in a bottom sheet on phone.
 - WCAG 2.1 AA. All user-facing strings go through next-intl (English only for now).
 - Long work runs in the background with progress (SSE) and never blocks the UI. Destructive and bulk actions offer undo.

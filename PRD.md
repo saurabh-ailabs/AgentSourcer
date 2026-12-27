@@ -110,7 +110,7 @@ Built-in roles (tenants can clone them and create custom roles):
 ### 5.2 Tenant lifecycle
 - The platform super admin creates a tenant, sets its plan, quotas (sourcing runs, external profile credits, seats) and region.
 - First tenant admin invite → onboarding wizard: company profile, BUs, invite users, pick or create a default recruitment process, choose default sourcing platforms per region.
-- Tenant settings: branding (logo), default currency and timezone, data retention policy, enabled data sources, SSO.
+- Tenant settings: branding (logo, and one of **5 brand colour themes**; the default theme loads when none is chosen; the tenant admin can change it at any time and it applies to every user in the tenant and to the careers page; see DESIGN_SYSTEM §2.7), default currency and timezone, data retention policy, enabled data sources, SSO.
 
 ### 5.3 Users
 - Invite by email (single or bulk via CSV). Sign in with email + password or magic link; Google and Microsoft SSO; SAML/OIDC.
@@ -216,7 +216,7 @@ Built-in roles (tenants can clone them and create custom roles):
 - Kanban and table views; column picker; bulk select → move stage, add tag, export, add to another job.
 
 ### 6.7 Inbound applicants: careers page, job posting, referrals
-- **Careers page:** each tenant gets a branded careers page (logo from tenant settings) listing the jobs it marks as public. It is available at a tenant web address and as a widget the tenant can embed in its own site. It works on phone, tablet and desktop.
+- **Careers page:** each tenant gets a branded careers page (logo and brand theme from tenant settings) listing the jobs it marks as public. It is available at a tenant web address and as a widget the tenant can embed in its own site. It works on phone, tablet and desktop.
 - **Apply form:** name, email, phone, resume upload, optional questions set per job, and a consent checkbox linked to the tenant's privacy notice. No sign-up is needed to apply.
 - **Job posting:** publish a job to job boards through the connector framework (§9.2), where a board offers a posting API, using the tenant's own credentials. Jobs are also published as a job feed with structured data so search engines can list them.
 - **Referrals:** every job has a referral link that any tenant user can share. The referrer's name and email are captured with the application.
@@ -238,7 +238,7 @@ Built-in roles (tenants can clone them and create custom roles):
 2. **Review the brief** (pre-filled, editable): parsed must-haves, nice-to-haves, experience, locations, platforms, extra instructions, the number of candidates wanted (default 50), and the search depth (*Bank only* / *Standard* / *Deep*).
 3. **Cost preview:** "estimated ~N external credits". The tenant's quota is shown.
 4. Run in the background, with live progress: *Searching Talent Bank → found 32 → searching external sources → 120 raw → deduplicated 85 → scored → top 50 ready*. Results stream in as they are scored. The user can leave the page and gets a notification when it finishes.
-5. **Results screen:** a ranked list showing match score, a one-line "why", must-have coverage chips (✅/⚠️/❌), source badges (Bank / External + platform), and a freshness date.
+5. **Results screen:** a ranked list showing match score, a one-line "why", must-have coverage chips (✅/⚠️/❌), source badges (Bank / External + platform), and a freshness date. On desktop, selecting a candidate opens a **split review** panel beside the list with the full explanation and evidence (tablet: side sheet; phone: full page).
 6. Actions per candidate or in bulk: **Accept → added to the job pipeline** in the first stage automatically (no manual tagging), **Reject** with a quick reason, **Save to bank only**, **Open profile**.
 7. **Accept all** / **Accept top N** / **Accept all above score X**.
 8. Feedback (accept or reject, with reasons) is stored and used to rerank the rest of the list right away and to improve later runs (§7.6).

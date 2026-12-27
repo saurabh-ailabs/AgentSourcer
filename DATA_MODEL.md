@@ -117,6 +117,7 @@ identity.tenants
   id PK · name · slug U (used in careers subdomain) · status CHECK(active, suspended, closed)
   region · default_timezone · default_currency char(3) · logo_file_id? FK core.files
   clash_rule CHECK(warn, block) default 'warn' · clash_block_days int default 14     -- §6.8
+  theme_key? CHECK(indigo, ocean, violet, graphite, plum)   -- NULL = default theme (DESIGN_SYSTEM §2.7)
   plan_code?                                   -- business model not decided (PRD §16)
   created_at · updated_at
 
