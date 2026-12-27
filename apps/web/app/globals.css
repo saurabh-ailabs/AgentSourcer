@@ -1,26 +1,277 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Design tokens: docs/DESIGN_SYSTEM.md. The only file with raw colour values (§13). */
+
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-sans: var(--font-inter), "Noto Sans Devanagari", "Noto Sans Arabic", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-heading: var(--font-sans);
+
+  /* shadcn names (§13 mapping) */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--surface-subtle);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--surface-subtle);
+  --color-muted-foreground: var(--text-muted);
+  --color-accent: var(--surface-subtle);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--danger);
+  --color-border: var(--border);
+  --color-input: var(--border-control);
+  --color-ring: var(--focus-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Our extra tokens */
+  --color-surface: var(--card);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-subtle-foreground: var(--text-subtle);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-text: var(--primary-text);
+  --color-primary-soft: var(--primary-soft);
+  --color-ai: var(--ai);
+  --color-ai-fill: var(--ai-fill);
+  --color-ai-soft: var(--ai-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--primary-text);
+  --color-info-soft: var(--primary-soft);
+
+  /* §5 shape */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* §3 type: Tailwind's xs/sm/base/xl/2xl/3xl already match caption/body/input/h2/h1/display */
+  --text-small: 13px;
+  --text-small--line-height: 18px;
+
+  /* §7 motion */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-celebrate: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --duration-instant: 100ms;
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+  --duration-celebrate: 600ms;
+
+  /* §2.1 neutrals */
+  --background: #fafaf9;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --surface-subtle: #f5f5f4;
+  --border: #e7e5e4;
+  --border-control: #948d87;
+  --foreground: #1c1917;
+  --text-muted: #57534e;
+  --text-subtle: #78716c;
+
+  /* §2.3 status */
+  --success: #15803d;
+  --success-soft: #f0fdf4;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+
+  /* §10.1 chart slots 1-5 */
+  --chart-1: #4f46e5;
+  --chart-2: #0d9488;
+  --chart-3: #f97316;
+  --chart-4: #db2777;
+  --chart-5: #0ea5e9;
+
+  /* §2.2 brand: Indigo & Teal (default, no data-brand) */
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --primary-text: #4f46e5;
+  --primary-soft: #eef2ff;
+  --primary-foreground: #ffffff;
+  --ai: #0f766e;
+  --ai-fill: #0f766e;
+  --ai-soft: #f0fdfa;
+  --ai-gradient: linear-gradient(135deg, #4f46e5, #0d9488);
+  --focus-ring: #4f46e5;
+}
+
+.dark {
+  --background: #0c0a09;
+  --card: #1c1917;
+  --popover: #292524;
+  --surface-subtle: #292524;
+  --border: #2e2a27;
+  --border-control: #78716c;
+  --foreground: #fafaf9;
+  --text-muted: #a8a29e;
+  --text-subtle: #a8a29e;
+
+  --success: #4ade80;
+  --success-soft: #052e16;
+  --warning: #fbbf24;
+  --warning-soft: #451a03;
+  --danger: #f87171;
+  --danger-soft: #450a0a;
+
+  --chart-1: #6366f1;
+  --chart-2: #0d9488;
+  --chart-3: #ea580c;
+  --chart-4: #ec4899;
+  --chart-5: #0ea5e9;
+
+  --primary: #4f46e5;
+  --primary-hover: #6366f1;
+  --primary-text: #818cf8;
+  --primary-soft: #1e1b4b;
+  --primary-foreground: #ffffff;
+  --ai: #2dd4bf;
+  --ai-fill: #0f766e;
+  --ai-soft: #042f2e;
+  --focus-ring: #818cf8;
+}
+
+/* §2.7 brand themes: each overrides brand tokens only, in light and dark. */
+[data-brand="ocean"] {
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-text: #2563eb;
+  --primary-soft: #eff6ff;
+  --primary-foreground: #ffffff;
+  --ai: #0e7490;
+  --ai-fill: #0e7490;
+  --ai-soft: #ecfeff;
+  --ai-gradient: linear-gradient(135deg, #2563eb, #0891b2);
+  --focus-ring: #2563eb;
+}
+.dark[data-brand="ocean"] {
+  --primary-hover: #3b82f6;
+  --primary-text: #60a5fa;
+  --primary-soft: #172554;
+  --ai: #22d3ee;
+  --ai-soft: #083344;
+  --focus-ring: #60a5fa;
+}
+
+[data-brand="violet"] {
+  --primary: #7c3aed;
+  --primary-hover: #6d28d9;
+  --primary-text: #7c3aed;
+  --primary-soft: #f5f3ff;
+  --primary-foreground: #ffffff;
+  --ai: #0369a1;
+  --ai-fill: #0369a1;
+  --ai-soft: #f0f9ff;
+  --ai-gradient: linear-gradient(135deg, #7c3aed, #0284c7);
+  --focus-ring: #7c3aed;
+}
+.dark[data-brand="violet"] {
+  --primary-hover: #8b5cf6;
+  --primary-text: #a78bfa;
+  --primary-soft: #2e1065;
+  --ai: #38bdf8;
+  --ai-soft: #082f49;
+  --focus-ring: #a78bfa;
+}
+
+[data-brand="graphite"] {
+  --primary: #292524;
+  --primary-hover: #1c1917;
+  --primary-text: #292524;
+  --primary-soft: #f5f5f4;
+  --primary-foreground: #ffffff;
+  --ai: #0f766e;
+  --ai-fill: #0f766e;
+  --ai-soft: #f0fdfa;
+  --ai-gradient: linear-gradient(135deg, #292524, #0d9488);
+  --focus-ring: #292524;
+}
+.dark[data-brand="graphite"] {
+  --primary: #e7e5e4;
+  --primary-hover: #d6d3d1;
+  --primary-text: #e7e5e4;
+  --primary-soft: #292524;
+  --primary-foreground: #1c1917;
+  --ai: #2dd4bf;
+  --ai-soft: #042f2e;
+  --focus-ring: #e7e5e4;
+}
+
+[data-brand="plum"] {
+  --primary: #a21caf;
+  --primary-hover: #86198f;
+  --primary-text: #a21caf;
+  --primary-soft: #fdf4ff;
+  --primary-foreground: #ffffff;
+  --ai: #0e7490;
+  --ai-fill: #0e7490;
+  --ai-soft: #ecfeff;
+  --ai-gradient: linear-gradient(135deg, #a21caf, #0891b2);
+  --focus-ring: #a21caf;
+}
+.dark[data-brand="plum"] {
+  --primary-hover: #c026d3;
+  --primary-text: #e879f9;
+  --primary-soft: #4a044e;
+  --ai: #22d3ee;
+  --ai-soft: #083344;
+  --focus-ring: #e879f9;
+}
+
+@layer base {
+  * {
+    @apply border-border;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  /* §12: 2px focus ring + 2px offset on every interactive element */
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  body {
+    @apply bg-background text-foreground text-sm;
+  }
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+  }
+  /* §3: inputs are 16px on touch so iOS does not zoom on focus */
+  @media (pointer: coarse) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+  /* §7.3 reduced motion: opacity fades only */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }

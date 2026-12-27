@@ -1,0 +1,92 @@
+{
+  "app": {
+    "name": "Smart Source",
+    "skipToContent": "Skip to content"
+  },
+  "form": {
+    "email": "Work email",
+    "password": "Password",
+    "newPassword": "New password",
+    "passwordHint": "At least 10 characters.",
+    "fullName": "Full name",
+    "emailInvalid": "Enter a valid email address.",
+    "passwordShort": "Use at least 10 characters.",
+    "required": "This field is required.",
+    "genericError": "Something went wrong. Try again in a moment.",
+    "tooMany": "Too many attempts. Try again in 15 minutes."
+  },
+  "signIn": {
+    "title": "Sign in",
+    "submit": "Sign in",
+    "forgot": "Forgot password?",
+    "useLink": "Email me a sign-in link instead",
+    "usePassword": "Use my password instead",
+    "sendLink": "Email me a sign-in link",
+    "wrongPassword": "Email or password is incorrect.",
+    "noAccount": "New here? Ask your admin for an invite."
+  },
+  "checkEmail": {
+    "title": "Check your email",
+    "link": "If {email} has an account, we've sent a sign-in link. It works once and expires in 15 minutes.",
+    "reset": "If {email} has an account, we've sent a link to choose a new password. It expires in 1 hour.",
+    "differentEmail": "Use a different email"
+  },
+  "magic": {
+    "title": "Finish signing in",
+    "body": "Continue to sign in with the link from your email.",
+    "submit": "Continue"
+  },
+  "badLink": {
+    "title": "This link doesn't work",
+    "body": "It may have expired or been used already. Ask for a new one.",
+    "back": "Back to sign in"
+  },
+  "invite": {
+    "title": "Join your workspace",
+    "body": "Set your name and a password to finish setting up your account.",
+    "submit": "Join workspace"
+  },
+  "reset": {
+    "requestTitle": "Reset your password",
+    "requestBody": "We'll email you a link to choose a new password.",
+    "requestSubmit": "Email me a reset link",
+    "title": "Choose a new password",
+    "body": "This signs you out on all other devices.",
+    "submit": "Save password and sign in",
+    "back": "Back to sign in"
+  },
+  "workspaces": {
+    "title": "Choose a workspace",
+    "body": "You belong to more than one workspace. You can switch any time from the menu.",
+    "noneTitle": "No workspace yet",
+    "noneBody": "Your account isn't part of a workspace. Ask your admin for an invite.",
+    "signOut": "Sign out"
+  },
+  "nav": {
+    "label": "Main",
+    "home": "Home",
+    "jobs": "Jobs",
+    "events": "Events",
+    "candidates": "Candidates",
+    "processes": "Processes",
+    "dashboards": "Dashboards",
+    "settings": "Settings",
+    "more": "More",
+    "expand": "Expand sidebar",
+    "collapse": "Collapse sidebar"
+  },
+  "userMenu": {
+    "open": "Account menu",
+    "theme": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "signOut": "Sign out",
+    "switchWorkspace": "Switch workspace"
+  },
+  "home": {
+    "title": "Home",
+    "emptyTitle": "Nothing here yet",
+    "emptyBody": "Your jobs, candidates and events will show up here once you add them."
+  }
+}
