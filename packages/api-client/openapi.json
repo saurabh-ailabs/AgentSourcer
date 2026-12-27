@@ -415,23 +415,35 @@
             "title": "Token"
           },
           "full_name": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Full Name"
           },
           "password": {
-            "type": "string",
-            "maxLength": 128,
-            "minLength": 10,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Password"
           }
         },
         "type": "object",
         "required": [
-          "token",
-          "full_name",
-          "password"
+          "token"
         ],
         "title": "AcceptInvite"
       },
@@ -491,12 +503,17 @@
           "email": {
             "type": "string",
             "title": "Email"
+          },
+          "has_account": {
+            "type": "boolean",
+            "title": "Has Account"
           }
         },
         "type": "object",
         "required": [
           "workspace_name",
-          "email"
+          "email",
+          "has_account"
         ],
         "title": "InviteDetails"
       },

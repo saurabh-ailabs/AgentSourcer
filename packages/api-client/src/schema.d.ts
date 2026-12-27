@@ -234,9 +234,9 @@ export interface components {
             /** Token */
             token: string;
             /** Full Name */
-            full_name: string;
+            full_name?: string | null;
             /** Password */
-            password: string;
+            password?: string | null;
         };
         /** EmailOnly */
         EmailOnly: {
@@ -270,6 +270,8 @@ export interface components {
             workspace_name: string;
             /** Email */
             email: string;
+            /** Has Account */
+            has_account: boolean;
         };
         /** Me */
         Me: {

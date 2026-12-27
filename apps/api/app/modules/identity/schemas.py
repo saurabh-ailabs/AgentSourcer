@@ -21,12 +21,14 @@ class TokenOnly(BaseModel):
 class InviteDetails(BaseModel):
     workspace_name: str
     email: str
+    has_account: bool  # True: accept with one click; False: set a name and password first
 
 
 class AcceptInvite(BaseModel):
     token: str = Field(max_length=200)
-    full_name: str = Field(min_length=1, max_length=200)
-    password: str = PASSWORD
+    # Required for a new account only; someone who already has one keeps their name and password.
+    full_name: str | None = Field(default=None, min_length=1, max_length=200)
+    password: str | None = Field(default=None, min_length=10, max_length=128)
 
 
 class ResetPassword(BaseModel):

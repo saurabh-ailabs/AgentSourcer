@@ -54,7 +54,9 @@
     "eyebrow": "You've been invited to join",
     "body": "Add your name and create a password to get started.",
     "sentTo": "Invite sent to {email}",
-    "submit": "Join workspace"
+    "submit": "Join workspace",
+    "existingBody": "You already have an account. Accept to add this workspace to it. You can switch between workspaces any time.",
+    "accept": "Accept invite"
   },
   "reset": {
     "requestTitle": "Reset your password",

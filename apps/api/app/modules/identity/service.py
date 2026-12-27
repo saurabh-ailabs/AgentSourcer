@@ -49,6 +49,10 @@ class Forbidden(Exception):
     pass
 
 
+class ProfileRequired(Exception):
+    """A new account must set a name and password when accepting an invite."""
+
+
 @dataclass(frozen=True)
 class CurrentSession:
     session_id: UUID
@@ -280,7 +284,7 @@ def invite_details(token: str) -> InviteDetails:
     """What an invite is for, so the page can say so. Reads only: the token stays usable."""
     with Session(engine) as s:
         row = s.execute(
-            text("SELECT t.invite_tenant_id, u.email FROM identity.auth_tokens t"
+            text("SELECT t.invite_tenant_id, u.email, u.status FROM identity.auth_tokens t"
                  " JOIN identity.users u ON u.id = t.user_id"
                  " WHERE t.token_hash = :h AND t.purpose = 'invite' AND t.used_at IS NULL"
                  " AND t.expires_at > now()"),
@@ -291,20 +295,24 @@ def invite_details(token: str) -> InviteDetails:
     with tenant_session(row.invite_tenant_id) as s:
         name = s.execute(text("SELECT name FROM identity.tenants WHERE id = :t"),
                          {"t": row.invite_tenant_id}).scalar_one()
-    return InviteDetails(workspace_name=name, email=row.email)
+    return InviteDetails(workspace_name=name, email=row.email, has_account=row.status != "invited")
 
 
-def accept_invite(token: str, full_name: str, password: str, ip: str | None,
+def accept_invite(token: str, full_name: str | None, password: str | None, ip: str | None,
                   user_agent: str | None) -> str:
     with Session(engine) as s, s.begin():
         row = _use_token(s, token, "invite")
-        # Sets a name and password only for a new user; an existing user keeps theirs.
-        s.execute(
-            text("UPDATE identity.users SET full_name = :n, password_hash = :h,"
-                 " status = 'active', updated_at = now()"
-                 " WHERE id = :u AND status = 'invited'"),
-            {"n": full_name, "h": _hasher.hash(password), "u": row.user_id},
-        )
+        status = s.execute(text("SELECT status FROM identity.users WHERE id = :u"),
+                           {"u": row.user_id}).scalar_one()
+        # Only a new account sets a name and password; an existing user keeps theirs.
+        if status == "invited":
+            if not full_name or not password:
+                raise ProfileRequired  # rolls back, so the token stays usable
+            s.execute(
+                text("UPDATE identity.users SET full_name = :n, password_hash = :h,"
+                     " status = 'active', updated_at = now() WHERE id = :u"),
+                {"n": full_name, "h": _hasher.hash(password), "u": row.user_id},
+            )
     tenant_id: UUID = row.invite_tenant_id  # from our own token row, never from the request
     with tenant_session(tenant_id) as s:
         s.execute(text("UPDATE identity.memberships SET status = 'active', joined_at = now()"

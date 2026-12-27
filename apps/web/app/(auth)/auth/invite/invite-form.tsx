@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 import { AuthHeading } from "@/components/auth-heading";
 import { BadLink } from "@/components/bad-link";
 import { Field, FormError, SubmitButton } from "@/components/form";
+import type { Schemas } from "api-client";
 import { api, reloadTo } from "@/lib/api";
 import { initials } from "@/lib/utils";
 import type { InviteDetails } from "@/lib/session";
@@ -18,9 +19,11 @@ export function InviteForm({ token, invite }: { token: string; invite: InviteDet
   const f = useTranslations("form");
   const [state, setState] = useState<"ready" | "bad" | "error">("ready");
 
+  // Someone who already has an account accepts in one click: no name or password to set.
+  const existing = invite.has_account;
   const schema = z.object({
-    full_name: z.string().trim().min(1, f("required")).max(200),
-    password: z.string().min(10, f("passwordShort")).max(128),
+    full_name: existing ? z.string() : z.string().trim().min(1, f("required")).max(200),
+    password: existing ? z.string() : z.string().min(10, f("passwordShort")).max(128),
   });
   const { register, handleSubmit, formState, control } = useForm({
     resolver: zodResolver(schema),
@@ -30,7 +33,8 @@ export function InviteForm({ token, invite }: { token: string; invite: InviteDet
   const { errors, isSubmitting } = formState;
 
   async function onSubmit(values: z.infer<typeof schema>) {
-    const { response } = await api.POST("/auth/invite/accept", { body: { token, ...values } });
+    const body: Schemas["AcceptInvite"] = existing ? { token } : { token, ...values };
+    const { response } = await api.POST("/auth/invite/accept", { body });
     if (response.ok) return reloadTo("/");
     setState(response.status === 400 ? "bad" : "error");
   }
@@ -41,7 +45,7 @@ export function InviteForm({ token, invite }: { token: string; invite: InviteDet
       <AuthHeading
         eyebrow={t("eyebrow")}
         title={invite.workspace_name}
-        body={t("body")}
+        body={existing ? t("existingBody") : t("body")}
         mark={
           <span className="flex size-12 items-center justify-center rounded-lg bg-primary text-base font-semibold text-primary-foreground shadow-1" aria-hidden>
             {initials(invite.workspace_name)}
@@ -55,28 +59,32 @@ export function InviteForm({ token, invite }: { token: string; invite: InviteDet
       </AuthHeading>
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-5">
         <FormError message={state === "error" ? f("genericError") : undefined} />
-        <Field
-          id="full_name"
-          label={f("fullName")}
-          placeholder={f("fullNamePlaceholder")}
-          icon={UserRoundIcon}
-          autoComplete="name"
-          autoFocus
-          error={errors.full_name?.message}
-          {...register("full_name")}
-        />
-        <Field
-          id="password"
-          type="password"
-          label={f("password")}
-          placeholder={f("newPasswordPlaceholder")}
-          icon={LockKeyholeIcon}
-          check={{ label: f("passwordRule"), met: password.length >= 10 }}
-          autoComplete="new-password"
-          error={errors.password?.message}
-          {...register("password")}
-        />
-        <SubmitButton pending={isSubmitting}>{t("submit")}</SubmitButton>
+        {!existing && (
+          <>
+            <Field
+              id="full_name"
+              label={f("fullName")}
+              placeholder={f("fullNamePlaceholder")}
+              icon={UserRoundIcon}
+              autoComplete="name"
+              autoFocus
+              error={errors.full_name?.message}
+              {...register("full_name")}
+            />
+            <Field
+              id="password"
+              type="password"
+              label={f("password")}
+              placeholder={f("newPasswordPlaceholder")}
+              icon={LockKeyholeIcon}
+              check={{ label: f("passwordRule"), met: password.length >= 10 }}
+              autoComplete="new-password"
+              error={errors.password?.message}
+              {...register("password")}
+            />
+          </>
+        )}
+        <SubmitButton pending={isSubmitting}>{existing ? t("accept") : t("submit")}</SubmitButton>
       </form>
     </>
   );

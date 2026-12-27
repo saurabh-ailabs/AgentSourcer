@@ -97,6 +97,8 @@ def invite_accept(body: AcceptInvite, request: Request, response: Response) -> N
     try:
         token = identity.accept_invite(body.token, body.full_name, body.password,
                                        client_ip(request), request.headers.get("user-agent"))
+    except identity.ProfileRequired:
+        raise HTTPException(422, "Name and password are required for a new account") from None
     except identity.AuthError:
         raise HTTPException(400, BAD_LINK) from None
     _signed_in(response, token)

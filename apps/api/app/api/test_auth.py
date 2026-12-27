@@ -129,7 +129,10 @@ def test_invite_new_user_joins_workspace(client: TestClient, outbox: list[tuple[
     client.post("/auth/logout")
     token = token_from(outbox[0][1])
     details = client.post("/auth/invite/details", json={"token": token})
-    assert details.json() == {"workspace_name": f"ws-{ws['tenant']}", "email": invitee}
+    assert details.json() == {"workspace_name": f"ws-{ws['tenant']}", "email": invitee,
+                              "has_account": False}
+    no_profile = client.post("/auth/invite/accept", json={"token": token})
+    assert no_profile.status_code == 422  # and the token is still usable:
     r = client.post("/auth/invite/accept", json={"token": token,
                                                  "full_name": "New Person", "password": PASSWORD})
     assert r.status_code == 204
@@ -138,6 +141,26 @@ def test_invite_new_user_joins_workspace(client: TestClient, outbox: list[tuple[
     assert me["workspace"]["id"] == str(ws["tenant"])
     assert me["permissions"] == ["users.manage"]
     assert client.post("/auth/invite/details", json={"token": token}).status_code == 400
+
+
+def test_existing_user_accepts_invite_in_one_click(
+    client: TestClient, outbox: list[tuple[str, str]]
+) -> None:
+    member = make_workspace()
+    admin = make_workspace(permissions=("users.manage",))
+    client.post("/auth/login", json={"email": email_of(admin["user"]), "password": PASSWORD})
+    client.post("/invites", json={"email": email_of(member["user"]), "role_id": str(admin["role"])})
+    client.post("/auth/logout")
+    token = token_from(outbox[0][1])
+    assert client.post("/auth/invite/details", json={"token": token}).json()["has_account"] is True
+    assert client.post("/auth/invite/accept", json={"token": token}).status_code == 204
+    me = client.get("/me").json()
+    assert me["workspace"]["id"] == str(admin["tenant"])
+    assert {w["id"] for w in me["workspaces"]} == {str(member["tenant"]), str(admin["tenant"])}
+    client.post("/auth/logout")
+    # Their own password still works; the invite didn't change it.
+    r = client.post("/auth/login", json={"email": email_of(member["user"]), "password": PASSWORD})
+    assert r.status_code == 204
 
 
 def test_invite_needs_permission_and_own_role(
