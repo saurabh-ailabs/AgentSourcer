@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft v0.1, for review |
 | Date | 2026-12-26 |
-| Source of requirements | [PRD.md](PRD.md). Section references (§) below point to the PRD unless marked "Arch §". |
+| Source of requirements | [PRD.md](01-PRD.md). Section references (§) below point to the PRD unless marked "Arch §". |
 | Decisions so far | TypeScript (Next.js) web app + Python (FastAPI) backend · low-cost managed hosting, containerised · built by one developer with Claude Code now, a large team later |
 
 ---
@@ -129,7 +129,7 @@
 │   └── api-client/               TypeScript client generated from the API's OpenAPI spec
 ├── evals/                        AI quality and fairness test sets and runner (§7.6, §7.8)
 ├── infra/                        Dockerfiles, docker-compose (local), render.yaml
-└── docs/                         PRD.md, ARCHITECTURE.md, data model, ADRs
+└── docs/                         numbered design docs (01-PRD … 05-DESIGN_SYSTEM), ADRs
 ```
 
 ### 4.2 Module rules (these make a later split possible)

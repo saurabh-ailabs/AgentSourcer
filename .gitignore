@@ -19,7 +19,6 @@ out/
 next-env.d.ts
 
 # tooling
-.superdesign/
 playwright-report/
 test-results/
 coverage/
