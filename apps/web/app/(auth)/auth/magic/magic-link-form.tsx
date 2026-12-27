@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { LogInIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { AuthHeading } from "@/components/auth-heading";
+import { AuthHeading, AuthMark } from "@/components/auth-heading";
 import { BadLink } from "@/components/bad-link";
 import { FormError, SubmitButton } from "@/components/form";
 import { api, reloadTo } from "@/lib/api";
@@ -26,7 +27,7 @@ export function MagicLinkForm({ token }: { token: string }) {
   if (state === "bad") return <BadLink />;
   return (
     <form onSubmit={onSubmit} className="grid gap-4">
-      <AuthHeading title={t("title")} body={t("body")} />
+      <AuthHeading title={t("title")} body={t("body")} mark={<AuthMark><LogInIcon /></AuthMark>} />
       <FormError message={state === "error" ? f("genericError") : undefined} />
       <SubmitButton pending={pending}>{t("submit")}</SubmitButton>
     </form>

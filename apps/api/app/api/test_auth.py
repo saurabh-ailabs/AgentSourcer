@@ -127,13 +127,17 @@ def test_invite_new_user_joins_workspace(client: TestClient, outbox: list[tuple[
     r = client.post("/invites", json={"email": invitee, "role_id": str(ws["role"])})
     assert r.status_code == 202
     client.post("/auth/logout")
-    r = client.post("/auth/invite/accept", json={"token": token_from(outbox[0][1]),
+    token = token_from(outbox[0][1])
+    details = client.post("/auth/invite/details", json={"token": token})
+    assert details.json() == {"workspace_name": f"ws-{ws['tenant']}", "email": invitee}
+    r = client.post("/auth/invite/accept", json={"token": token,
                                                  "full_name": "New Person", "password": PASSWORD})
     assert r.status_code == 204
     me = client.get("/me").json()
     assert me["user"]["email"] == invitee
     assert me["workspace"]["id"] == str(ws["tenant"])
     assert me["permissions"] == ["users.manage"]
+    assert client.post("/auth/invite/details", json={"token": token}).status_code == 400
 
 
 def test_invite_needs_permission_and_own_role(

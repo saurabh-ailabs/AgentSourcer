@@ -65,6 +65,11 @@
   --text-small: 13px;
   --text-small--line-height: 18px;
 
+  /* §5 elevation: shadow-1/2/3 */
+  --shadow-1: var(--elevation-1);
+  --shadow-2: var(--elevation-2);
+  --shadow-3: var(--elevation-3);
+
   /* §7 motion */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
@@ -72,6 +77,9 @@
 }
 
 :root {
+  --elevation-1: 0 1px 2px rgb(28 25 23 / 0.06), 0 1px 3px rgb(28 25 23 / 0.10);
+  --elevation-2: 0 4px 12px rgb(28 25 23 / 0.10);
+  --elevation-3: 0 12px 32px rgb(28 25 23 / 0.16);
   --duration-instant: 100ms;
   --duration-fast: 150ms;
   --duration-base: 200ms;
@@ -118,6 +126,10 @@
 }
 
 .dark {
+  /* §5: dark mode uses raised surfaces + borders, not shadows */
+  --elevation-1: none;
+  --elevation-2: none;
+  --elevation-3: none;
   --background: #0c0a09;
   --card: #1c1917;
   --popover: #292524;
@@ -274,4 +286,14 @@
       scroll-behavior: auto !important;
     }
   }
+}
+
+/* Sign-in pages: a faint 32 px structural grid that fades out from the top, so the card sits on
+   a ground instead of floating on white. Lines use the border token; no colour gradient. */
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, var(--border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
 }

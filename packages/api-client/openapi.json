@@ -199,6 +199,47 @@
         }
       }
     },
+    "/auth/invite/details": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Invite Details",
+        "operationId": "invite_details_auth_invite_details_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenOnly"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/invite/accept": {
       "post": {
         "tags": [
@@ -440,6 +481,24 @@
           "role_id"
         ],
         "title": "Invite"
+      },
+      "InviteDetails": {
+        "properties": {
+          "workspace_name": {
+            "type": "string",
+            "title": "Workspace Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workspace_name",
+          "email"
+        ],
+        "title": "InviteDetails"
       },
       "Me": {
         "properties": {

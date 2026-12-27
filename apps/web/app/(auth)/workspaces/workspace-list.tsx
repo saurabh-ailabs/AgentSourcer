@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import type { Schemas } from "api-client";
 import { Button } from "@/components/ui/button";
 import { signOut, switchWorkspace } from "@/lib/api";
+import { initials } from "@/lib/utils";
 
 export function WorkspaceList({ workspaces, currentId }: { workspaces: Schemas["Workspace"][]; currentId?: string }) {
   const f = useTranslations("form");
@@ -29,8 +30,11 @@ export function WorkspaceList({ workspaces, currentId }: { workspaces: Schemas["
             onClick={() => pick(w.id)}
             disabled={!!pendingId}
             aria-current={w.id === currentId || undefined}
-            className="flex min-h-11 w-full items-center gap-3 rounded-md border px-4 py-2.5 text-left transition-colors duration-(--duration-instant) ease-standard hover:bg-surface-subtle disabled:opacity-50"
+            className="flex min-h-11 w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors duration-(--duration-instant) ease-standard hover:border-subtle-foreground hover:bg-surface-subtle disabled:opacity-50"
           >
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary-soft text-xs font-semibold text-primary-text" aria-hidden>
+              {initials(w.name)}
+            </span>
             <span className="grid flex-1">
               <span className="text-sm font-medium">{w.name}</span>
               <span className="text-small text-muted-foreground">{w.slug}</span>

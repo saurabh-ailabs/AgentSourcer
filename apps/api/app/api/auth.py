@@ -12,6 +12,7 @@ from app.modules.identity.schemas import (
     AcceptInvite,
     EmailOnly,
     Invite,
+    InviteDetails,
     Me,
     PasswordLogin,
     ResetPassword,
@@ -80,6 +81,15 @@ def password_reset_confirm(body: ResetPassword, request: Request, response: Resp
     except identity.AuthError:
         raise HTTPException(400, BAD_LINK) from None
     _signed_in(response, token)
+
+
+# POST, not GET, so the token never lands in access logs.
+@router.post("/auth/invite/details")
+def invite_details(body: TokenOnly) -> InviteDetails:
+    try:
+        return identity.invite_details(body.token)
+    except identity.AuthError:
+        raise HTTPException(400, BAD_LINK) from None
 
 
 @router.post("/auth/invite/accept", status_code=204)

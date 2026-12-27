@@ -35,6 +35,7 @@ import {
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { signOut, switchWorkspace } from "@/lib/api";
+import { initials } from "@/lib/utils";
 import type { Me } from "@/lib/session";
 
 type NavKey = "home" | "jobs" | "events" | "candidates" | "processes" | "dashboards" | "settings";
@@ -52,10 +53,6 @@ const NAV: NavItem[] = [
 ];
 const PHONE_TABS: NavKey[] = ["home", "jobs", "candidates", "events"];
 const THEMES = ["system", "light", "dark"] as const;
-
-function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
-}
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);

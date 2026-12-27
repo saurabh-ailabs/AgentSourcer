@@ -18,7 +18,7 @@ from app.core.config import settings
 from app.core.db import engine
 from app.core.mail import send_email
 from app.core.tenant import tenant_session
-from app.modules.identity.schemas import Me, User, Workspace
+from app.modules.identity.schemas import InviteDetails, Me, User, Workspace
 
 SESSION_TTL = timedelta(days=14)
 TOKEN_TTL = {
@@ -274,6 +274,24 @@ def invite_user(current: CurrentSession, email: str, role_id: UUID) -> None:
     send_email(email, f"You're invited to {name}",
                f"Join {name}: {settings.web_url}/auth/invite?token={token}\n\n"
                "The link expires in 7 days.")
+
+
+def invite_details(token: str) -> InviteDetails:
+    """What an invite is for, so the page can say so. Reads only: the token stays usable."""
+    with Session(engine) as s:
+        row = s.execute(
+            text("SELECT t.invite_tenant_id, u.email FROM identity.auth_tokens t"
+                 " JOIN identity.users u ON u.id = t.user_id"
+                 " WHERE t.token_hash = :h AND t.purpose = 'invite' AND t.used_at IS NULL"
+                 " AND t.expires_at > now()"),
+            {"h": _digest(token)},
+        ).first()
+    if row is None:
+        raise AuthError
+    with tenant_session(row.invite_tenant_id) as s:
+        name = s.execute(text("SELECT name FROM identity.tenants WHERE id = :t"),
+                         {"t": row.invite_tenant_id}).scalar_one()
+    return InviteDetails(workspace_name=name, email=row.email)
 
 
 def accept_invite(token: str, full_name: str, password: str, ip: str | None,

@@ -18,6 +18,11 @@ class TokenOnly(BaseModel):
     token: str = Field(max_length=200)
 
 
+class InviteDetails(BaseModel):
+    workspace_name: str
+    email: str
+
+
 class AcceptInvite(BaseModel):
     token: str = Field(max_length=200)
     full_name: str = Field(min_length=1, max_length=200)

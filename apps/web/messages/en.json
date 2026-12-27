@@ -7,23 +7,32 @@
     "email": "Work email",
     "password": "Password",
     "newPassword": "New password",
-    "passwordHint": "At least 10 characters.",
     "fullName": "Full name",
     "emailInvalid": "Enter a valid email address.",
     "passwordShort": "Use at least 10 characters.",
     "required": "This field is required.",
     "genericError": "Something went wrong. Try again in a moment.",
-    "tooMany": "Too many attempts. Try again in 15 minutes."
+    "tooMany": "Too many attempts. Try again in 15 minutes.",
+    "emailPlaceholder": "name@company.com",
+    "passwordPlaceholder": "Enter your password",
+    "newPasswordPlaceholder": "Create a password",
+    "fullNamePlaceholder": "e.g. Priya Sharma",
+    "passwordRule": "At least 10 characters",
+    "checkMet": "(done)",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "or": "or"
   },
   "signIn": {
-    "title": "Sign in",
+    "title": "Welcome back",
     "submit": "Sign in",
     "forgot": "Forgot password?",
-    "useLink": "Email me a sign-in link instead",
-    "usePassword": "Use my password instead",
-    "sendLink": "Email me a sign-in link",
+    "useLink": "Email me a sign-in link",
+    "usePassword": "Sign in with password",
+    "sendLink": "Send sign-in link",
     "wrongPassword": "Email or password is incorrect.",
-    "noAccount": "New here? Ask your admin for an invite."
+    "noAccount": "New here? Ask your admin for an invite.",
+    "body": "Sign in to your workspace."
   },
   "checkEmail": {
     "title": "Check your email",
@@ -32,26 +41,27 @@
     "differentEmail": "Use a different email"
   },
   "magic": {
-    "title": "Finish signing in",
-    "body": "Continue to sign in with the link from your email.",
-    "submit": "Continue"
+    "title": "You're almost in",
+    "body": "Continue to sign in. The link works once and expires 15 minutes after it was sent.",
+    "submit": "Continue to sign in"
   },
   "badLink": {
     "title": "This link doesn't work",
-    "body": "It may have expired or been used already. Ask for a new one.",
+    "body": "It may have expired or been used already. Ask for a new one and try again.",
     "back": "Back to sign in"
   },
   "invite": {
-    "title": "Join your workspace",
-    "body": "Set your name and a password to finish setting up your account.",
+    "eyebrow": "You've been invited to join",
+    "body": "Add your name and create a password to get started.",
+    "sentTo": "Invite sent to {email}",
     "submit": "Join workspace"
   },
   "reset": {
     "requestTitle": "Reset your password",
-    "requestBody": "We'll email you a link to choose a new password.",
+    "requestBody": "Enter your work email and we'll send you a link to choose a new password.",
     "requestSubmit": "Email me a reset link",
     "title": "Choose a new password",
-    "body": "This signs you out on all other devices.",
+    "body": "Choose a password you don't use elsewhere. Saving it signs you out on your other devices.",
     "submit": "Save password and sign in",
     "back": "Back to sign in"
   },
