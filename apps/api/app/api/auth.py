@@ -13,6 +13,8 @@ from app.modules.identity.schemas import (
     EmailOnly,
     Invite,
     InviteDetails,
+    LinkEmail,
+    LinkToken,
     Me,
     PasswordLogin,
     ResetPassword,
@@ -83,7 +85,15 @@ def password_reset_confirm(body: ResetPassword, request: Request, response: Resp
     _signed_in(response, token)
 
 
-# POST, not GET, so the token never lands in access logs.
+# POST, not GET, so tokens never land in access logs.
+@router.post("/auth/link/email")
+def link_email(body: LinkToken) -> LinkEmail:
+    try:
+        return identity.link_email(body.token, body.purpose)
+    except identity.AuthError:
+        raise HTTPException(400, BAD_LINK) from None
+
+
 @router.post("/auth/invite/details")
 def invite_details(body: TokenOnly) -> InviteDetails:
     try:

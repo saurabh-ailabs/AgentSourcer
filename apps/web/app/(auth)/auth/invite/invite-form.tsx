@@ -52,9 +52,9 @@ export function InviteForm({ token, invite }: { token: string; invite: InviteDet
           </span>
         }
       >
-        <p className="mt-1 inline-flex max-w-full items-center gap-1.5 rounded-full border bg-surface-subtle px-3 py-1 text-small text-muted-foreground">
+        <p className="mt-1 inline-flex max-w-full items-center gap-1.5 rounded-xl border bg-surface-subtle px-3 py-1 text-small text-muted-foreground">
           <MailIcon className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate">{t("sentTo", { email: invite.email })}</span>
+          <span className="wrap-break-word">{t("sentTo", { email: invite.email })}</span>
         </p>
       </AuthHeading>
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-5">

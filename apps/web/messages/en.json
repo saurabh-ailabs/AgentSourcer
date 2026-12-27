@@ -100,5 +100,14 @@
     "title": "Home",
     "emptyTitle": "Nothing here yet",
     "emptyBody": "Your jobs, candidates and events will show up here once you add them."
+  },
+  "switchAccount": {
+    "title": "You're signed in as someone else",
+    "invite": "You're signed in as <b>{current}</b>, but this invite is for <b>{target}</b>.",
+    "magic": "You're signed in as <b>{current}</b>, but this sign-in link is for <b>{target}</b>.",
+    "reset": "You're signed in as <b>{current}</b>, but this reset link is for <b>{target}</b>.",
+    "continue": "Sign out and continue",
+    "stay": "Stay signed in",
+    "note": "The link stays valid until you use it."
   }
 }

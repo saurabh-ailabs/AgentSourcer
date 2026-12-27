@@ -29,7 +29,7 @@ export async function switchWorkspace(tenant_id: string) {
   return response.ok;
 }
 
-export async function signOut() {
+export async function signOut(to = "/sign-in") {
   await api.POST("/auth/logout");
-  reloadTo("/sign-in");
+  reloadTo(to);
 }

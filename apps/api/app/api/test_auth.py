@@ -108,6 +108,10 @@ def test_magic_link_signs_in_once(client: TestClient, outbox: list[tuple[str, st
     ws = make_workspace()
     assert client.post("/auth/magic-link", json={"email": email_of(ws["user"])}).status_code == 202
     token = token_from(outbox[0][1])
+    peek = client.post("/auth/link/email", json={"token": token, "purpose": "magic_link"})
+    assert peek.json() == {"email": email_of(ws["user"])}  # reading doesn't use the link up
+    wrong = client.post("/auth/link/email", json={"token": token, "purpose": "password_reset"})
+    assert wrong.status_code == 400
     assert client.post("/auth/magic-link/verify", json={"token": token}).status_code == 204
     assert client.get("/me").status_code == 200
     assert client.post("/auth/magic-link/verify", json={"token": token}).status_code == 400

@@ -18,7 +18,7 @@ from app.core.config import settings
 from app.core.db import engine
 from app.core.mail import send_email
 from app.core.tenant import tenant_session
-from app.modules.identity.schemas import InviteDetails, Me, User, Workspace
+from app.modules.identity.schemas import InviteDetails, LinkEmail, Me, User, Workspace
 
 SESSION_TTL = timedelta(days=14)
 TOKEN_TTL = {
@@ -278,6 +278,22 @@ def invite_user(current: CurrentSession, email: str, role_id: UUID) -> None:
     send_email(email, f"You're invited to {name}",
                f"Join {name}: {settings.web_url}/auth/invite?token={token}\n\n"
                "The link expires in 7 days.")
+
+
+def link_email(token: str, purpose: str) -> LinkEmail:
+    """Whose sign-in or reset link this is, so a page can warn when someone else is signed in.
+    Reads only: the token stays usable. Holding the link already proves access to that inbox."""
+    with Session(engine) as s:
+        email = s.execute(
+            text("SELECT u.email FROM identity.auth_tokens t"
+                 " JOIN identity.users u ON u.id = t.user_id"
+                 " WHERE t.token_hash = :h AND t.purpose = :p AND t.used_at IS NULL"
+                 " AND t.expires_at > now()"),
+            {"h": _digest(token), "p": purpose},
+        ).scalar()
+    if email is None:
+        raise AuthError
+    return LinkEmail(email=email)
 
 
 def invite_details(token: str) -> InviteDetails:

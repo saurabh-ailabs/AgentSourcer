@@ -196,7 +196,7 @@ function UserMenu({ me, labelClass }: { me: Me; labelClass: string }) {
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={signOut}>
+        <DropdownMenuItem onSelect={() => signOut()}>
           <LogOutIcon aria-hidden />
           {t("signOut")}
         </DropdownMenuItem>
@@ -290,7 +290,7 @@ function PhoneTabs({ me, pathname }: { me: Me; pathname: string }) {
             </div>
           </section>
           <div className="border-t pt-3">
-            <button type="button" onClick={signOut} className={rowClass}>
+            <button type="button" onClick={() => signOut()} className={rowClass}>
               <LogOutIcon className="size-5" aria-hidden />
               {u("signOut")}
             </button>

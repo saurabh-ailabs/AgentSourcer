@@ -18,14 +18,28 @@ export const getMe = cache(async (): Promise<Me | null> => {
 
 export type InviteDetails = Schemas["InviteDetails"];
 
-// What an invite is for (workspace, email); null if the link is used or expired. Server to server,
-// so the double-submit CSRF pair is made here: CSRF guards browsers, not this call.
-export async function getInvite(token: string): Promise<InviteDetails | null> {
+// Reads what a link is for, without using it up. Server to server, so the double-submit CSRF pair
+// is made here: CSRF guards browsers, not this call.
+function linkApi() {
   const csrf = crypto.randomUUID();
-  const api = createApiClient({
+  return createApiClient({
     baseUrl: process.env.API_URL ?? "http://localhost:8000",
     headers: { cookie: `csrf=${csrf}`, "x-csrf-token": csrf },
   });
-  const { data } = await api.POST("/auth/invite/details", { body: { token }, cache: "no-store" });
+}
+
+// Workspace and email of an invite; null if the link is used or expired.
+export async function getInvite(token: string): Promise<InviteDetails | null> {
+  const { data } = await linkApi().POST("/auth/invite/details", { body: { token }, cache: "no-store" });
   return data ?? null;
+}
+
+// Whose sign-in or reset link this is; null if the link is used or expired.
+export async function getLinkEmail(token: string, purpose: "magic_link" | "password_reset") {
+  const { data } = await linkApi().POST("/auth/link/email", { body: { token, purpose }, cache: "no-store" });
+  return data?.email ?? null;
+}
+
+export function sameEmail(a: string, b: string) {
+  return a.toLowerCase() === b.toLowerCase();
 }

@@ -56,7 +56,7 @@ export function WorkspaceList({ workspaces, currentId }: { workspaces: Schemas["
 export function SignOutButton() {
   const t = useTranslations("workspaces");
   return (
-    <Button variant="secondary" size="lg" className="w-full" onClick={signOut}>
+    <Button variant="secondary" size="lg" className="w-full" onClick={() => signOut()}>
       {t("signOut")}
     </Button>
   );

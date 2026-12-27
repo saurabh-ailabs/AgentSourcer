@@ -13,7 +13,7 @@ export function AuthHeading({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="mb-7 grid justify-items-center gap-2 text-center">
+    <div className="mb-7 flex flex-col items-center gap-2 text-center">
       {mark && <div className="mb-2">{mark}</div>}
       {eyebrow && <p className="text-small text-muted-foreground">{eyebrow}</p>}
       <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>

@@ -199,6 +199,47 @@
         }
       }
     },
+    "/auth/link/email": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Link Email",
+        "operationId": "link_email_auth_link_email_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkEmail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/invite/details": {
       "post": {
         "tags": [
@@ -516,6 +557,42 @@
           "has_account"
         ],
         "title": "InviteDetails"
+      },
+      "LinkEmail": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "LinkEmail"
+      },
+      "LinkToken": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Token"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "magic_link",
+              "password_reset"
+            ],
+            "title": "Purpose"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "purpose"
+        ],
+        "title": "LinkToken"
       },
       "Me": {
         "properties": {

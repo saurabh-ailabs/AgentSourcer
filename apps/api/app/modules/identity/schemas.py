@@ -1,3 +1,4 @@
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field
@@ -16,6 +17,15 @@ class EmailOnly(BaseModel):
 
 class TokenOnly(BaseModel):
     token: str = Field(max_length=200)
+
+
+class LinkToken(BaseModel):
+    token: str = Field(max_length=200)
+    purpose: Literal["magic_link", "password_reset"]
+
+
+class LinkEmail(BaseModel):
+    email: str
 
 
 class InviteDetails(BaseModel):
