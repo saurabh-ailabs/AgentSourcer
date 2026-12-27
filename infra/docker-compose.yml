@@ -1,0 +1,25 @@
+# Local services. Start: docker compose -f infra/docker-compose.yml up -d
+name: workspace
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: owner
+      POSTGRES_PASSWORD: owner
+      POSTGRES_DB: app
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U owner -d app"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: valkey/valkey:8-alpine
+    ports: ["6379:6379"]
+
+volumes:
+  pgdata:

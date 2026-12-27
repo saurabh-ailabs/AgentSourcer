@@ -22,7 +22,7 @@ The design docs sit at the repo root for now. If they move to `docs/`, update th
 - **API and workers:** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 + Alembic, Celery + Redis.
 - **Data:** Postgres 16 + pgvector + pg_trgm + citext; Redis; Cloudflare R2 (S3 API).
 - **AI:** all calls go through the `llm` module (LiteLLM inside; task config in YAML).
-- **Hosting:** Render + Cloudflare, Docker images. Local: docker compose (Postgres, Redis, MinIO).
+- **Hosting:** Render + Cloudflare, Docker images. Local: docker compose (Postgres, Redis; S3-compatible storage is added with file uploads — MinIO no longer publishes a public image).
 
 ## Layout
 
@@ -42,24 +42,23 @@ infra/                        Dockerfiles, docker-compose, render.yaml
 
 ## Commands
 
-> Planned commands. The repo is not scaffolded yet: the commit that scaffolds it must make these real and update this section.
+Working now:
 
 ```bash
-docker compose -f infra/docker-compose.yml up -d     # Postgres+pgvector, Redis, MinIO
-uv run --directory apps/api alembic upgrade head     # migrate
-uv run --directory apps/api python -m app.seed       # 2 demo tenants
+docker compose -f infra/docker-compose.yml up -d     # Postgres 16 + pgvector (roles: owner, app, shared_writer), Valkey/Redis
+cp .env.example apps/api/.env                        # optional; defaults match docker compose
+uv run --directory apps/api alembic upgrade head     # migrations run as the owner role
 uv run --directory apps/api uvicorn app.main:app --reload
-uv run --directory apps/api celery -A app.workers worker -l info
+uv run --directory apps/api pytest -q                # needs docker compose up; rebuilds the app_test database
+uv run --directory apps/api ruff check . && uv run --directory apps/api mypy
+pnpm install
 pnpm --filter web dev
-
-uv run --directory apps/api pytest                   # unit + integration + tenant isolation
-uv run --directory apps/api ruff check . && uv run --directory apps/api mypy app
-uv run --directory apps/api lint-imports             # module boundaries
-pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web test
-pnpm --filter web e2e                                # Playwright: phone 390px, iPad 820px, desktop 1440px
-pnpm --filter api-client generate                    # after any API schema change
-uv run python -m evals.run                           # AI gates; required for prompt/model/weight changes
+pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web build
 ```
+
+Added by later build steps (update this list when they land): `python -m app.seed`, `celery -A app.workers worker`, `lint-imports`, `pnpm --filter web test`, `pnpm --filter web e2e` (Playwright 390/820/1440 px), `pnpm --filter api-client generate`, `uv run python -m evals.run`.
+
+Windows notes: run `pnpm` from PowerShell or cmd (its npm shim breaks in Git Bash); if `uv` is not found, it is in `~/.local/bin`. Next.js 16 changed APIs: read `apps/web/node_modules/next/dist/docs/` before writing Next code (see `apps/web/AGENTS.md`).
 
 ## How to work (Karpathy guidelines; always on)
 
