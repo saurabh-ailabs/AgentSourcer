@@ -295,7 +295,7 @@ Cloudflare WAF and rate limiting in front; Content Security Policy headers; stri
 
 | Environment | Purpose | Setup |
 |---|---|---|
-| Local | Development | `docker compose`: Postgres + pgvector, Redis, MinIO (local S3); `pnpm dev` + `uv run`. Seed script creates 2 demo tenants. |
+| Local | Development | `docker compose`: Postgres + pgvector, Redis; a local S3-compatible store is added with file uploads (MinIO no longer publishes a public Docker image); `pnpm dev` + `uv run`. Seed script creates 2 demo tenants. |
 | Staging | Testing before release | Same as production, smaller instances; demo data only, never real candidate data. |
 | Production | Live | Render services + managed Postgres (daily backups with point-in-time recovery) + managed Redis + R2. |
 

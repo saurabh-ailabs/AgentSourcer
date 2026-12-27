@@ -1,0 +1,30 @@
+[project]
+name = "app"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic-settings",
+    "sqlalchemy>=2",
+    "psycopg[binary]>=3",
+    "alembic",
+    "uuid-utils",
+]
+
+[dependency-groups]
+dev = ["pytest", "httpx2", "ruff", "mypy", "import-linter"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+strict = true
+packages = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["app"]
