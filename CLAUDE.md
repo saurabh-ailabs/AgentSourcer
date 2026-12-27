@@ -45,9 +45,10 @@ infra/                        Dockerfiles, docker-compose, render.yaml
 Working now:
 
 ```bash
-docker compose -f infra/docker-compose.yml up -d     # Postgres 16 + pgvector (roles: owner, app, shared_writer), Valkey/Redis
+docker compose -f infra/docker-compose.yml up -d     # Postgres 16 + pgvector (roles: owner, app, shared_writer), Valkey/Redis, Mailpit (local inbox: http://localhost:8025)
 cp .env.example apps/api/.env                        # optional; defaults match docker compose
 uv run --directory apps/api alembic upgrade head     # migrations run as the owner role
+uv run --directory apps/api python -m app.seed      # demo workspace (synthetic); its admin invite lands in Mailpit
 uv run --directory apps/api uvicorn app.main:app --reload
 uv run --directory apps/api pytest -q                # needs docker compose up; rebuilds the app_test database
 uv run --directory apps/api ruff check . && uv run --directory apps/api mypy
@@ -56,7 +57,7 @@ pnpm --filter web dev
 pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web build
 ```
 
-Added by later build steps (update this list when they land): `python -m app.seed`, `celery -A app.workers worker`, `lint-imports`, `pnpm --filter web test`, `pnpm --filter web e2e` (Playwright 390/820/1440 px), `pnpm --filter api-client generate`, `uv run python -m evals.run`.
+Added by later build steps (update this list when they land): `celery -A app.workers worker`, `lint-imports`, `pnpm --filter web test`, `pnpm --filter web e2e` (Playwright 390/820/1440 px), `pnpm --filter api-client generate`, `uv run python -m evals.run`.
 
 Windows notes: run `pnpm` from PowerShell or cmd (its npm shim breaks in Git Bash); if `uv` is not found, it is in `~/.local/bin`. Next.js 16 changed APIs: read `apps/web/node_modules/next/dist/docs/` before writing Next code (see `apps/web/AGENTS.md`).
 

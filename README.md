@@ -25,6 +25,7 @@ Needs Docker, [uv](https://docs.astral.sh/uv/) and pnpm.
 ```bash
 docker compose -f infra/docker-compose.yml up -d     # Postgres 16 + pgvector, Redis
 uv run --directory apps/api alembic upgrade head     # create the database schema
+uv run --directory apps/api python -m app.seed      # demo workspace; open the invite at http://localhost:8025
 uv run --directory apps/api uvicorn app.main:app --reload
 pnpm install
 pnpm --filter web dev

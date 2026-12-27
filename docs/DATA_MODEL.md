@@ -130,11 +130,13 @@ identity.user_identities                        -- Google / Microsoft / OIDC / S
 
 identity.auth_tokens                            -- magic links, invites, password resets
   id PK · user_id FK · purpose CHECK(magic_link, invite, password_reset) · token_hash U
-  expires_at · used_at?
+  expires_at · used_at? · invite_tenant_id? FK tenants (set only for invites: the workspace the invite is for)
 
 identity.sessions
   id PK · user_id FK · active_tenant_id FK tenants · created_at · expires_at · revoked_at?
-  ip inet? · user_agent?
+  ip inet? · user_agent? · token_hash U (SHA-256 of the cookie token; the token itself is never stored)
+  -- identity.user_workspaces(user_id): SECURITY DEFINER function returning only that user's active
+  -- workspaces, so sign-in can list them before a tenant is set (RLS blocks it otherwise).
 
 identity.platform_admins
   user_id PK FK users · created_at
@@ -624,6 +626,7 @@ Event and tenant dashboards add these up over `workspace.event_jobs` and BU/team
 | Applications and answers, referrer details | `careers.applications` | RLS | Delete |
 | Sourcing matches | `sourcing.matches` | RLS | Delete the rows (the run keeps counts only) |
 | User accounts | `identity.users` | Argon2 password hashes | Deactivate; anonymise the name and email after the retention period |
+| Sign-in sessions | `identity.sessions` (ip, user agent) | Token stored as a hash; expire after 14 days | Delete the user's sessions |
 | Audit log | `identity.audit_log` | Insert-only; no personal data in `metadata` | Kept (legal basis: security record); actor ids only |
 | LLM cache and call log | `llm.*` | No personal data in the call log; cache entries expire | Delete cache entries keyed to the profile's inputs |
 
