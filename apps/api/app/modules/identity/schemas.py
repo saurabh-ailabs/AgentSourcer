@@ -73,3 +73,51 @@ class Me(BaseModel):
     workspace: Workspace | None
     permissions: list[str]
     workspaces: list[Workspace]
+
+
+# --- Organisation (PRD §5.3–5.5) ---------------------------------------------------------
+
+class Role(BaseModel):
+    id: UUID
+    name: str
+    system_key: str | None
+
+
+class Member(BaseModel):
+    user_id: UUID
+    full_name: str
+    email: str
+    role_id: UUID
+    role_name: str
+    status: Literal["invited", "active", "deactivated"]
+
+
+class MemberUpdate(BaseModel):
+    role_id: UUID | None = None
+    active: bool | None = None
+
+
+class BusinessUnit(BaseModel):
+    id: UUID
+    name: str
+    parent_id: UUID | None
+
+
+class BusinessUnitIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    parent_id: UUID | None = None
+
+
+class Team(BaseModel):
+    id: UUID
+    name: str
+    bu_id: UUID | None
+    lead_user_id: UUID | None
+    member_ids: list[UUID]
+
+
+class TeamIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    bu_id: UUID | None = None
+    lead_user_id: UUID | None = None
+    member_ids: list[UUID] = Field(default_factory=list, max_length=500)

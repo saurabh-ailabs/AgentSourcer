@@ -1,6 +1,7 @@
 """Identity: sign-in, sessions, invites, workspaces. The only public entry point of the module."""
 
 import hashlib
+import json
 import secrets
 from dataclasses import dataclass
 from datetime import timedelta
@@ -11,6 +12,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from redis import Redis
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 from uuid_utils.compat import uuid7
 
@@ -18,7 +20,20 @@ from app.core.config import settings
 from app.core.db import engine
 from app.core.mail import send_email
 from app.core.tenant import tenant_session
-from app.modules.identity.schemas import InviteDetails, LinkEmail, Me, User, Workspace
+from app.modules.identity.schemas import (
+    BusinessUnit,
+    BusinessUnitIn,
+    InviteDetails,
+    LinkEmail,
+    Me,
+    Member,
+    MemberUpdate,
+    Role,
+    Team,
+    TeamIn,
+    User,
+    Workspace,
+)
 
 SESSION_TTL = timedelta(days=14)
 TOKEN_TTL = {
@@ -47,6 +62,14 @@ class RateLimited(Exception):
 
 class Forbidden(Exception):
     pass
+
+
+class NotFound(Exception):
+    pass
+
+
+class Conflict(Exception):
+    """The change breaks a rule; the message is a short key the web app turns into text."""
 
 
 class ProfileRequired(Exception):
@@ -447,3 +470,188 @@ def create_workspace(name: str, slug: str, region: str, timezone: str, currency:
                f"Set up {name}: {settings.web_url}/auth/invite?token={token}\n\n"
                "The link expires in 7 days.")
     return tenant_id
+
+
+# --- Organisation: members, business units, teams (PRD §5.3–5.5) ------------------------
+# Lists are open to every member (pickers need them); changes need the matching permission.
+# shortcut: bu.manage and teams.manage apply to the whole workspace; Recruitment Lead's
+# "own BU only" (PRD §3.2) comes with data scopes, when jobs exist.
+
+def _tenant(current: CurrentSession, permission: str | None = None) -> UUID:
+    if current.tenant_id is None or (permission and not has_permission(current, permission)):
+        raise Forbidden
+    return current.tenant_id
+
+
+def _audit(s: Session, current: CurrentSession, action: str, object_type: str,
+           object_id: UUID, metadata: dict[str, str] | None = None) -> None:
+    # Metadata holds ids and keys only, never names or emails (no personal data in audit).
+    s.execute(
+        text("INSERT INTO identity.audit_log (tenant_id, actor_type, actor_id, action,"
+             " object_type, object_id, metadata)"
+             " VALUES (:t, 'user', :a, :act, :ot, :oid, CAST(:m AS jsonb))"),
+        {"t": current.tenant_id, "a": current.user_id, "act": action, "ot": object_type,
+         "oid": object_id, "m": json.dumps(metadata or {})},
+    )
+
+
+def list_roles(current: CurrentSession) -> list[Role]:
+    with tenant_session(_tenant(current)) as s:
+        rows = s.execute(text("SELECT id, name, system_key FROM identity.roles ORDER BY name"))
+        return [Role(id=r.id, name=r.name, system_key=r.system_key) for r in rows]
+
+
+def list_members(current: CurrentSession) -> list[Member]:
+    with tenant_session(_tenant(current)) as s:
+        rows = s.execute(text(
+            "SELECT m.user_id, u.full_name, u.email, m.role_id, r.name AS role_name, m.status"
+            " FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id"
+            " JOIN identity.roles r ON r.tenant_id = m.tenant_id AND r.id = m.role_id"
+            " ORDER BY m.status = 'deactivated', lower(u.full_name), u.email"))
+        return [Member(**r._mapping) for r in rows]
+
+
+def update_member(current: CurrentSession, user_id: UUID, change: MemberUpdate) -> None:
+    tenant_id = _tenant(current, "users.manage")
+    if user_id == current.user_id:
+        raise Conflict("self")  # so nobody locks themselves out
+    with tenant_session(tenant_id) as s:
+        if s.execute(text("SELECT 1 FROM identity.memberships WHERE user_id = :u"),
+                     {"u": user_id}).first() is None:
+            raise NotFound
+        if change.role_id is not None:
+            if s.execute(text("SELECT 1 FROM identity.roles WHERE id = :r"),
+                         {"r": change.role_id}).first() is None:
+                raise NotFound
+            s.execute(text("UPDATE identity.memberships SET role_id = :r WHERE user_id = :u"),
+                      {"r": change.role_id, "u": user_id})
+            _audit(s, current, "member.role_changed", "user", user_id,
+                   {"role_id": str(change.role_id)})
+        if change.active is not None:
+            # Reactivating someone who never joined puts them back to invited, not active.
+            s.execute(
+                text("UPDATE identity.memberships SET status = CASE WHEN NOT :on THEN"
+                     " 'deactivated' WHEN joined_at IS NULL THEN 'invited' ELSE 'active' END"
+                     " WHERE user_id = :u"),
+                {"on": change.active, "u": user_id},
+            )
+            _audit(s, current, "member.reactivated" if change.active else "member.deactivated",
+                   "user", user_id)
+
+
+def list_business_units(current: CurrentSession) -> list[BusinessUnit]:
+    with tenant_session(_tenant(current)) as s:
+        rows = s.execute(text("SELECT id, name, parent_id FROM identity.business_units"
+                              " ORDER BY lower(name)"))
+        return [BusinessUnit(id=r.id, name=r.name, parent_id=r.parent_id) for r in rows]
+
+
+def _bu_write(s: Session, sql: str, params: dict[str, Any]) -> Any:
+    try:
+        with s.begin_nested():
+            return s.execute(text(sql), params)
+    except IntegrityError as e:
+        # Unique name per parent; the one-level trigger and parent FK report as their own keys.
+        raise Conflict("name_taken" if "unique" in str(e.orig).lower() else "in_use") from None
+    except DBAPIError as e:  # the nesting trigger raises a plain error
+        if "one level" in str(e).lower():
+            raise Conflict("too_deep") from None
+        raise
+
+
+def create_business_unit(current: CurrentSession, body: BusinessUnitIn) -> BusinessUnit:
+    tenant_id = _tenant(current, "bu.manage")
+    bu_id = uuid7()
+    with tenant_session(tenant_id) as s:
+        if body.parent_id and s.execute(
+                text("SELECT 1 FROM identity.business_units WHERE id = :p"),
+                {"p": body.parent_id}).first() is None:
+            raise NotFound
+        _bu_write(s, "INSERT INTO identity.business_units (id, tenant_id, name, parent_id)"
+                     " VALUES (:id, :t, :n, :p)",
+                  {"id": bu_id, "t": tenant_id, "n": body.name.strip(), "p": body.parent_id})
+        _audit(s, current, "bu.created", "business_unit", bu_id)
+    return BusinessUnit(id=bu_id, name=body.name.strip(), parent_id=body.parent_id)
+
+
+def rename_business_unit(current: CurrentSession, bu_id: UUID, name: str) -> None:
+    with tenant_session(_tenant(current, "bu.manage")) as s:
+        r = _bu_write(s, "UPDATE identity.business_units SET name = :n WHERE id = :id",
+                      {"n": name.strip(), "id": bu_id})
+        if r.rowcount == 0:
+            raise NotFound
+        _audit(s, current, "bu.renamed", "business_unit", bu_id)
+
+
+def delete_business_unit(current: CurrentSession, bu_id: UUID) -> None:
+    with tenant_session(_tenant(current, "bu.manage")) as s:
+        # Refused while sub-units or teams point at it (foreign keys), so nothing is orphaned.
+        r = _bu_write(s, "DELETE FROM identity.business_units WHERE id = :id", {"id": bu_id})
+        if r.rowcount == 0:
+            raise NotFound
+        _audit(s, current, "bu.deleted", "business_unit", bu_id)
+
+
+def list_teams(current: CurrentSession) -> list[Team]:
+    with tenant_session(_tenant(current)) as s:
+        rows = s.execute(text(
+            "SELECT t.id, t.name, t.bu_id, t.lead_user_id,"
+            " coalesce(array_agg(tm.user_id) FILTER (WHERE tm.user_id IS NOT NULL), '{}')"
+            " AS member_ids FROM identity.teams t"
+            " LEFT JOIN identity.team_members tm ON tm.team_id = t.id"
+            " GROUP BY t.id ORDER BY lower(t.name)"))
+        return [Team(**r._mapping) for r in rows]
+
+
+def _save_team(s: Session, tenant_id: UUID, team_id: UUID, body: TeamIn, insert: bool) -> Team:
+    members = set(body.member_ids) | ({body.lead_user_id} if body.lead_user_id else set())
+    found = s.execute(text("SELECT count(*) FROM identity.memberships"
+                           " WHERE user_id = ANY(:ids)"), {"ids": list(members)}).scalar_one()
+    if found != len(members):
+        raise NotFound  # someone isn't in this workspace
+    if body.bu_id and s.execute(text("SELECT 1 FROM identity.business_units WHERE id = :b"),
+                                {"b": body.bu_id}).first() is None:
+        raise NotFound
+    params = {"id": team_id, "t": tenant_id, "n": body.name.strip(), "b": body.bu_id,
+              "l": body.lead_user_id}
+    try:
+        with s.begin_nested():
+            if insert:
+                s.execute(text("INSERT INTO identity.teams (id, tenant_id, name, bu_id,"
+                               " lead_user_id) VALUES (:id, :t, :n, :b, :l)"), params)
+            elif s.execute(text("UPDATE identity.teams SET name = :n, bu_id = :b,"
+                                " lead_user_id = :l WHERE id = :id RETURNING id"),
+                           params).first() is None:
+                raise NotFound
+    except IntegrityError:
+        raise Conflict("name_taken") from None
+    s.execute(text("DELETE FROM identity.team_members WHERE team_id = :id"), {"id": team_id})
+    for user_id in members:
+        s.execute(text("INSERT INTO identity.team_members (tenant_id, team_id, user_id)"
+                       " VALUES (:t, :id, :u)"), {"t": tenant_id, "id": team_id, "u": user_id})
+    return Team(id=team_id, name=body.name.strip(), bu_id=body.bu_id,
+                lead_user_id=body.lead_user_id, member_ids=sorted(members))
+
+
+def create_team(current: CurrentSession, body: TeamIn) -> Team:
+    tenant_id = _tenant(current, "teams.manage")
+    with tenant_session(tenant_id) as s:
+        team = _save_team(s, tenant_id, uuid7(), body, insert=True)
+        _audit(s, current, "team.created", "team", team.id)
+    return team
+
+
+def update_team(current: CurrentSession, team_id: UUID, body: TeamIn) -> Team:
+    tenant_id = _tenant(current, "teams.manage")
+    with tenant_session(tenant_id) as s:
+        team = _save_team(s, tenant_id, team_id, body, insert=False)
+        _audit(s, current, "team.updated", "team", team_id)
+    return team
+
+
+def delete_team(current: CurrentSession, team_id: UUID) -> None:
+    with tenant_session(_tenant(current, "teams.manage")) as s:
+        if s.execute(text("DELETE FROM identity.teams WHERE id = :id RETURNING id"),
+                     {"id": team_id}).first() is None:
+            raise NotFound
+        _audit(s, current, "team.deleted", "team", team_id)
