@@ -7,13 +7,21 @@ function csrfCookie() {
   return document.cookie.match(/(?:^|; )csrf=([^;]*)/)?.[1];
 }
 
+// keepalive lets a request finish after the page unloads. Only for requests started in the next
+// moment (undo.ts flushes pending deletes as the page goes away); keepalive bodies cap at 64 KB.
+let keepaliveUntil = 0;
+export function sendNextAsKeepalive() {
+  keepaliveUntil = Date.now() + 1000;
+}
+
 // Double-submit CSRF: echo the csrf cookie in a header on every request that changes data.
 api.use({
   async onRequest({ request }) {
     if (request.method === "GET") return;
-    if (!csrfCookie()) await fetch("/api/auth/csrf");
+    const keepalive = Date.now() < keepaliveUntil;
+    if (!csrfCookie()) await fetch("/api/auth/csrf", { keepalive });
     request.headers.set("x-csrf-token", csrfCookie() ?? "");
-    return request;
+    return keepalive ? new Request(request, { keepalive: true }) : request;
   },
 });
 
