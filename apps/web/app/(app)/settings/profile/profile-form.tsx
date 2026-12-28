@@ -44,7 +44,7 @@ export function ProfileForm({ user, profile }: { user: Schemas["User"]; profile:
         <dt className="text-muted-foreground">{t("id")}</dt>
         <dd className="font-mono">{memberId(profile.number)}</dd>
         <dt className="text-muted-foreground">{t("email")}</dt>
-        <dd className="min-w-0 truncate">{user.email}</dd>
+        <dd className="min-w-0 break-words">{user.email}</dd>
       </dl>
       <Field
         id="profile-name"

@@ -426,11 +426,11 @@ function StageCard({
           aria-expanded={open}
           aria-controls={id}
           aria-label={open ? t("collapse", { name: stage.name }) : t("expand", { name: stage.name })}
-          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm px-2 text-start focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none"
+          className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-sm px-2 py-1 text-start focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none"
         >
           <ChevronDownIcon className={cn("size-4 shrink-0 text-subtle-foreground transition-transform duration-(--duration-fast)", !open && "-rotate-90")} aria-hidden />
           <StageChip name={stage.name || "…"} color={stage.color} />
-          <span className="truncate text-xs text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {t(`types.${stage.type}`)} · {t("statusesCount", { count: stage.statuses.length })}
           </span>
         </button>

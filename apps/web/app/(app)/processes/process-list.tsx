@@ -144,17 +144,21 @@ export function ProcessList({
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
                       {/* The whole card opens the editor; the menu sits above the link. */}
-                      <Link href={`/processes/${p.id}`} className="truncate text-sm font-medium after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-primary/15">
+                      <Link href={`/processes/${p.id}`} className="text-sm font-medium break-words after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-primary/15">
                         {p.name}
                       </Link>
-                      <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                        <Icon className="size-3.5 shrink-0" aria-hidden />
-                        <span className="truncate">
-                          {t(`visibility.${p.visibility}`)} · {t("stagesCount", { count: p.stages.length })} · {t("version", { version: p.version })}
+                      {/* Wraps instead of cutting off: each part stays whole. */}
+                      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1">
+                          <Icon className="size-3.5 shrink-0" aria-hidden />
+                          {t(`visibility.${p.visibility}`)}
                         </span>
+                        <span aria-hidden>·</span>
+                        <span>{t("stagesCount", { count: p.stages.length })}</span>
+                        <span aria-hidden>·</span>
+                        <span>{t("version", { version: p.version })}</span>
                       </p>
                     </div>
-                    <ProcessStatusBadge status={p.status} />
                     {p.can_edit && (
                       <div className="relative -my-1">
                         <RowMenu
@@ -175,7 +179,7 @@ export function ProcessList({
                       </li>
                     ))}
                   </ol>
-                  <div className="mt-auto flex items-center justify-between gap-2">
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                     {/* A visible way in; the whole card is also a link. */}
                     <Button variant="secondary" size="sm" className="relative w-fit" asChild>
                       <Link href={`/processes/${p.id}`} aria-label={`${editable(p) ? t("edit") : t("view")}: ${p.name}`} tabIndex={-1}>
@@ -183,7 +187,10 @@ export function ProcessList({
                         {editable(p) ? t("edit") : t("view")}
                       </Link>
                     </Button>
-                    <span className="text-xs text-muted-foreground">{t("jobCount", { count: p.job_count })}</span>
+                    <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <ProcessStatusBadge status={p.status} />
+                      {t("jobCount", { count: p.job_count })}
+                    </span>
                   </div>
                 </li>
               );

@@ -90,12 +90,12 @@ export function RoleList({ roles, canManage }: { roles: Role[]; canManage: boole
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                    <span className="truncate">{role.name}</span>
+                    <span className="break-words">{role.name}</span>
                     {role.system_key && (
                       <StatusBadge icon={locked ? LockIcon : ShieldCheckIcon} label={locked ? t("locked") : t("builtIn")} tone="muted" />
                     )}
                   </p>
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {t(`scopes.${role.scope}`)} · {t("permissionCount", { count: role.permissions.length })}
                   </p>
                 </div>

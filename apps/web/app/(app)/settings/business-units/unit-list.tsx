@@ -90,7 +90,7 @@ export function UnitList({ units, canManage, wholeWorkspace }: { units: Unit[]; 
                   <Building2Icon className="size-4" aria-hidden />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{u.name}</p>
+                  <p className="text-sm font-medium break-words">{u.name}</p>
                   <p className="text-xs text-muted-foreground">{t("subCount", { count: subs(u.id).length })}</p>
                 </div>
                 {menu(u)}
@@ -100,7 +100,7 @@ export function UnitList({ units, canManage, wholeWorkspace }: { units: Unit[]; 
                   {subs(u.id).map((s) => (
                     <li key={s.id} className="flex items-center gap-3 py-2 ps-7 pe-4">
                       <CornerDownRightIcon className="size-4 shrink-0 text-subtle-foreground" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate text-sm">{s.name}</span>
+                      <span className="min-w-0 flex-1 text-sm break-words">{s.name}</span>
                       {menu(s)}
                     </li>
                   ))}
