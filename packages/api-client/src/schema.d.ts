@@ -900,6 +900,8 @@ export interface components {
             version: number;
             /** Latest Version */
             latest_version: number;
+            /** Stages */
+            stages: components["schemas"]["Stage"][];
         };
         /** LinkEmail */
         LinkEmail: {

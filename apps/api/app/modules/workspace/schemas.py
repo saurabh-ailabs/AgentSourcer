@@ -164,6 +164,7 @@ class JobProcess(BaseModel):
     name: str
     version: int  # the version this job runs on
     latest_version: int
+    stages: list["Stage"]  # of the job's version, not the latest
 
 
 class Job(BaseModel):

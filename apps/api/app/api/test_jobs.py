@@ -122,6 +122,7 @@ def test_process_version_and_archive(client: TestClient) -> None:
     client.put(f"/processes/{ws['process']['id']}", json=body)
     pinned = client.get(f"/jobs/{job['id']}").json()["process"]
     assert (pinned["version"], pinned["latest_version"]) == (1, 2)  # jobs keep their version
+    assert [st["name"] for st in pinned["stages"]] == ["New"]  # version 1's stages
     client.delete(f"/processes/{ws['process']['id']}")
     r = client.post("/jobs", json=draft(ws))
     assert r.status_code == 409 and r.json()["detail"] == "process_archived"

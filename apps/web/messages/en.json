@@ -500,17 +500,22 @@
     "tabs": {
       "label": "Job sections",
       "overview": "Overview",
+      "pipeline": "Pipeline",
+      "candidates": "Candidates",
+      "sourcing": "Sourcing",
+      "dashboard": "Dashboard",
       "activity": "Activity"
     },
     "sections": {
-      "basics": "Basics",
-      "where": "Location and work mode",
-      "skills": "Skills",
+      "where": "Experience and place",
+      "skills": "Skills and qualifications",
       "qualifications": "Qualifications",
       "team": "Team",
       "process": "Recruitment process",
       "pay": "Salary",
-      "notes": "Instructions for sourcing"
+      "notes": "Instructions for sourcing",
+      "role": "The role",
+      "status": "Status"
     },
     "fields": {
       "title": "Job title",
@@ -518,8 +523,8 @@
       "titleHint": "Pick a suggestion so sourcing knows other names for the role.",
       "description": "Job description",
       "descriptionPlaceholder": "Paste or write the job description.",
-      "expMin": "Experience from (years)",
-      "expMax": "to (years)",
+      "expMin": "From (years)",
+      "expMax": "To (years)",
       "status": "Status",
       "target": "Target date",
       "openings": "Openings",
@@ -593,6 +598,36 @@
         "instructions": "Changed the instructions"
       }
     },
-    "updated": "Updated {when}"
+    "updated": "Updated {when}",
+    "editing": "Editing: {title}",
+    "view": {
+      "edit": "Edit",
+      "source": "Source candidates",
+      "updated": "Updated {when}",
+      "pipeline": "Candidates per stage",
+      "description": "Job description",
+      "details": "Details",
+      "experience": "Experience",
+      "years": "{min}–{max} years",
+      "version": "Version",
+      "latest": "{version} (latest)",
+      "older": "{version} (version {latest} exists)",
+      "range": "Range",
+      "from": "From {amount}",
+      "upTo": "Up to {amount}",
+      "none": "Not added yet",
+      "someone": "Someone",
+      "more": "Show full description",
+      "less": "Show less",
+      "pipelineTitle": "No candidates in this job yet",
+      "pipelineBody": "The pipeline board arrives with the talent bank. Candidates you add or source will move through this job's stages here.",
+      "candidatesTitle": "No candidates yet",
+      "candidatesBody": "Every candidate on this job will be listed here, with filters, once the talent bank is built.",
+      "sourcingTitle": "Sourcing isn't switched on yet",
+      "sourcingBody": "Soon this searches your talent bank first, then free public sources, and returns ranked, explained candidates. You'll see the cost before anything runs.",
+      "dashboardTitle": "No numbers yet",
+      "dashboardBody": "Funnel, time in stage and source mix for this job appear here once candidates move through it.",
+      "skills": "Skills"
+    }
   }
 }

@@ -303,6 +303,8 @@ def _jobs(s: Session, current: CurrentSession, where: str, params: dict[str, Any
     skill_by_id = taxonomy.get_skills([x.skill_id for x in skills])
     editor = identity.has_permission(current, "jobs.edit")
     pay = identity.has_permission(current, "salary.view")
+    # Jobs share a few process versions, so each version's stages are read once.
+    stages = {v: _stages(s, v) for v in {r.process_version_id for r in rows}}
 
     def num(v: Any) -> float | None:
         return None if v is None else float(v)
@@ -326,7 +328,7 @@ def _jobs(s: Session, current: CurrentSession, where: str, params: dict[str, Any
         certifications=[q.label for q in quals
                         if q.job_id == r.id and q.kind == "certification"],
         process=JobProcess(id=r.process_id, name=r.process_name, version=r.version,
-                           latest_version=r.latest_version),
+                           latest_version=r.latest_version, stages=stages[r.process_version_id]),
         additional_instructions=r.additional_instructions, can_edit=editor,
         created_at=r.created_at, updated_at=r.updated_at, closed_at=r.closed_at)
         for r in rows]

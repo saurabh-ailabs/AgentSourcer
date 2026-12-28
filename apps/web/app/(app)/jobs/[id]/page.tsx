@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getMe, serverApi } from "@/lib/session";
-import { JobForm } from "../job-form";
+import { JobView } from "../job-view";
 import { formLists } from "../lists";
 
 export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
@@ -14,5 +14,5 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
   // Dates in the person's own timezone, formatted here so server and browser agree.
   const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: me.profile?.timezone ?? undefined });
   const items = (history.data ?? []).map((e) => ({ ...e, when: fmt.format(new Date(e.at)) }));
-  return <JobForm job={job.data} history={items} {...lists} me={me.user.id} canSeePay={job.data.salary_visible} />;
+  return <JobView job={job.data} history={items} updated={fmt.format(new Date(job.data.updated_at))} {...lists} me={me.user.id} canSeePay={job.data.salary_visible} />;
 }

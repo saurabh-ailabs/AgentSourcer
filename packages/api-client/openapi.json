@@ -2620,6 +2620,13 @@
           "latest_version": {
             "type": "integer",
             "title": "Latest Version"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/Stage"
+            },
+            "type": "array",
+            "title": "Stages"
           }
         },
         "type": "object",
@@ -2627,7 +2634,8 @@
           "id",
           "name",
           "version",
-          "latest_version"
+          "latest_version",
+          "stages"
         ],
         "title": "JobProcess"
       },

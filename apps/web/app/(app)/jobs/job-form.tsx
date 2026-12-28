@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { ArrowLeftIcon, ChevronRightIcon, Loader2Icon } from "lucide-react";
+import { ArrowLeftIcon, Loader2Icon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { Field } from "@/components/form";
 import { placeLabel } from "@/components/location-fields";
@@ -16,11 +16,9 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import { JobStatusBadge } from "./job-list";
 
 type Job = Schemas["Job"];
 type JobIn = Schemas["JobIn"];
-export type JobHistoryItem = Schemas["JobHistoryEntry"] & { when: string }; // formatted on the server
 
 const STATUSES: JobIn["status"][] = ["draft", "open", "on_hold", "closed_filled", "closed_cancelled"];
 const MODES = ["onsite", "hybrid", "remote"] as const;
@@ -59,7 +57,8 @@ const tags = (labels: string[]) => labels.map((l) => ({ id: l, label: l }));
 
 export function JobForm({
   job,
-  history = [],
+  onCancel,
+  onDone,
   units,
   teams,
   members,
@@ -69,7 +68,8 @@ export function JobForm({
   startProcess,
 }: {
   job: Job | null; // null: a new job, created on the first save
-  history?: JobHistoryItem[];
+  onCancel?: () => void; // back to the job page, for an existing job
+  onDone?: (saved: Job) => void;
   units: Schemas["BusinessUnit"][];
   teams: Schemas["Team"][];
   members: Schemas["Member"][];
@@ -118,9 +118,7 @@ export function JobForm({
     instructions: j?.additional_instructions ?? "",
   });
 
-  const [base, setBase] = useState(job);
   const [draft, setDraft] = useState(() => fromJob(job));
-  const [tab, setTab] = useState<"overview" | "activity">("overview");
   const [saving, setSaving] = useState(false);
   const [tried, setTried] = useState(false);
   const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
@@ -153,7 +151,7 @@ export function JobForm({
       additional_instructions: d.instructions.trim() || null,
     };
   };
-  const dirty = useMemo(() => isNew || JSON.stringify(toBody(draft)) !== JSON.stringify(toBody(fromJob(base))), [draft, base]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dirty = useMemo(() => isNew || JSON.stringify(toBody(draft)) !== JSON.stringify(toBody(fromJob(job))), [draft, job]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Leaving with unsaved changes asks first.
   useEffect(() => {
@@ -194,9 +192,7 @@ export function JobForm({
       return router.replace(`/jobs/${res.data.id}`);
     }
     toast.success(t("saved"));
-    setBase(res.data);
-    setDraft(fromJob(res.data));
-    setTried(false);
+    onDone?.(res.data);
     router.refresh();
   }
 
@@ -220,56 +216,48 @@ export function JobForm({
   if (isNew && !choices.length) return <Blocked title={t("newTitle")} message={t("noProcess")} />;
   if (isNew && !units.length) return <Blocked title={t("newTitle")} message={t("noUnit")} />;
 
+  const label = "text-xs font-medium tracking-wide text-subtle-foreground uppercase";
+  const actions = !readOnly && (
+    <div className="flex items-center gap-2">
+      {dirty && (
+        <span className="hidden text-sm text-muted-foreground sm:inline" role="status">
+          {isNew ? t("notCreated") : t("unsaved")}
+        </span>
+      )}
+      {isNew ? (
+        <Button variant="ghost" asChild>
+          <Link href="/jobs">{t("cancel")}</Link>
+        </Button>
+      ) : (
+        <Button variant="ghost" disabled={saving} onClick={onCancel}>
+          {dirty ? t("discard") : t("cancel")}
+        </Button>
+      )}
+      <Button disabled={!dirty || saving} onClick={() => void save()}>
+        {saving && <Loader2Icon className="animate-spin" aria-hidden />}
+        {isNew ? t("create") : t("save")}
+      </Button>
+    </div>
+  );
+
   return (
     <>
-      <PageHeader title={draft.title.trim() || t("newTitle")} />
-      <div className="mx-auto grid w-full max-w-3xl gap-6 p-4 md:p-5 xl:p-6">
-        <Link href="/jobs" className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeftIcon className="size-4" aria-hidden />
-          {t("back")}
-        </Link>
-        {!isNew && (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <JobStatusBadge status={job.status} />
-            <span>{t("openings", { count: job.openings })}</span>
-          </div>
+      {/* Save sits in the top bar, so it never needs scrolling to. */}
+      <PageHeader title={isNew ? t("newTitle") : t("editing", { title: draft.title.trim() || job.title })} action={actions} />
+      <div className="mx-auto grid w-full max-w-6xl gap-4 p-4 md:p-5 xl:p-6">
+        {isNew && (
+          <Link href="/jobs" className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+            <ArrowLeftIcon className="size-4" aria-hidden />
+            {t("back")}
+          </Link>
         )}
         {readOnly && <p className="rounded-md border bg-surface-subtle p-3 text-sm text-muted-foreground">{t("readOnly")}</p>}
-        {draft.status === "draft" && !readOnly && <p className="rounded-md border bg-surface-subtle p-3 text-sm text-muted-foreground">{t("draftHint")}</p>}
+        {draft.status === "draft" && !readOnly && <p className="text-sm text-muted-foreground">{t("draftHint")}</p>}
 
-        {!isNew && (
-          <div role="tablist" aria-label={t("tabs.label")} className="-mb-2 flex gap-6 overflow-x-auto border-b">
-            {(["overview", "activity"] as const).map((key) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                id={`tab-${key}`}
-                aria-selected={tab === key}
-                aria-controls={`panel-${key}`}
-                onClick={() => setTab(key)}
-                className="flex h-11 shrink-0 items-center border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none aria-selected:border-primary aria-selected:font-medium aria-selected:text-foreground"
-              >
-                {t(`tabs.${key}`)}
-              </button>
-            ))}
-          </div>
-        )}
-        {tab === "activity" && (
-          <div role="tabpanel" id="panel-activity" aria-labelledby="tab-activity">
-            <Activity items={history} />
-          </div>
-        )}
-
-        <fieldset
-          disabled={readOnly}
-          role={isNew ? undefined : "tabpanel"}
-          id="panel-overview"
-          aria-labelledby={isNew ? undefined : "tab-overview"}
-          hidden={tab !== "overview"}
-          className="grid min-w-0 gap-6"
-        >
-          <Section id="basics" title={t("sections.basics")}>
+        <fieldset disabled={readOnly} className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+          {/* The role: what sourcing reads. */}
+          <div className="grid min-w-0 gap-4 rounded-lg border bg-surface p-4 md:p-5">
+            <h2 className={label}>{t("sections.role")}</h2>
             <div className="grid gap-1.5">
               <Label htmlFor="job-title">{f("title")}</Label>
               <SearchBox
@@ -277,7 +265,7 @@ export function JobForm({
                 placeholder={f("titlePlaceholder")}
                 text={draft.title}
                 onText={(title) => set({ title, title_id: null })}
-                onPick={(o) => set({ title: o.label, title_id: o.id })}
+                onPick={(o) => set({ title: o.label.charAt(0).toUpperCase() + o.label.slice(1), title_id: o.id })} // ESCO names are lower case
                 search={searchTitles}
                 invalid={!!shown.title}
                 describedBy="job-title-below"
@@ -286,32 +274,18 @@ export function JobForm({
                 {shown.title ?? f("titleHint")}
               </p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="grid gap-1.5">
-                <Label htmlFor="job-status">{f("status")}</Label>
-                <Select id="job-status" value={draft.status} onChange={(ev) => set({ status: ev.target.value as Draft["status"] })}>
-                  {STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {t(`status.${s}`)}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <Field id="job-openings" label={f("openings")} type="number" inputMode="numeric" min={1} max={10000} value={draft.openings} onChange={(ev) => set({ openings: ev.target.value })} />
-              <Field id="job-target" label={f("target")} type="date" value={draft.target_date} onChange={(ev) => set({ target_date: ev.target.value })} />
-            </div>
             <div className="grid gap-1.5">
               <Label htmlFor="job-description">{f("description")}</Label>
               <textarea
                 id="job-description"
-                rows={8}
+                rows={7}
                 maxLength={50000}
                 placeholder={f("descriptionPlaceholder")}
                 aria-invalid={!!shown.description}
                 aria-describedby={shown.description ? "job-description-error" : undefined}
                 value={draft.description}
                 onChange={(ev) => set({ description: ev.target.value })}
-                className={`${textarea} min-h-40`}
+                className={`${textarea} min-h-36`}
               />
               {shown.description && (
                 <p id="job-description-error" className="text-xs text-danger">
@@ -319,60 +293,81 @@ export function JobForm({
                 </p>
               )}
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="job-exp-min" label={f("expMin")} type="number" inputMode="decimal" min={0} max={60} step={0.5} value={draft.exp_min} onChange={(ev) => set({ exp_min: ev.target.value })} error={shown.experience} />
-              <Field id="job-exp-max" label={f("expMax")} type="number" inputMode="decimal" min={0} max={60} step={0.5} value={draft.exp_max} onChange={(ev) => set({ exp_max: ev.target.value })} error={shown.range ?? shown.experience} />
-            </div>
-          </Section>
-
-          <Section id="where" title={t("sections.where")}>
-            <MultiPicker id="job-locations" label={f("locations")} placeholder={f("locationsPlaceholder")} values={draft.locations} onChange={(locations) => set({ locations })} search={searchPlaces} error={shown.locations} disabled={readOnly} max={20} />
-            <div className="grid gap-1.5 sm:max-w-xs">
-              <Label htmlFor="job-mode">{f("workMode")}</Label>
-              <Select id="job-mode" value={draft.work_mode} aria-invalid={!!shown.work_mode} onChange={(ev) => set({ work_mode: ev.target.value as Draft["work_mode"] })}>
-                <option value="">{f("workModeNone")}</option>
-                {MODES.map((m) => (
-                  <option key={m} value={m}>
-                    {t(`workMode.${m}`)}
-                  </option>
-                ))}
-              </Select>
-              {shown.work_mode && <p className="text-xs text-danger">{shown.work_mode}</p>}
-            </div>
-          </Section>
-
-          <Section id="skills" title={t("sections.skills")}>
+            <h2 className={`${label} mt-2`}>{t("sections.skills")}</h2>
             <MultiPicker id="job-must" label={f("must")} placeholder={f("skillsPlaceholder")} values={draft.must} onChange={(must) => set({ must })} search={notIn(draft.nice)} disabled={readOnly} />
             <MultiPicker id="job-nice" label={f("nice")} placeholder={f("skillsPlaceholder")} values={draft.nice} onChange={(nice) => set({ nice })} search={notIn(draft.must)} disabled={readOnly} />
-          </Section>
-
-          <Section id="qualifications" title={t("sections.qualifications")}>
-            <MultiPicker id="job-education" label={f("education")} placeholder={f("educationPlaceholder")} values={draft.education} onChange={(education) => set({ education })} search={freeText} disabled={readOnly} max={20} />
-            <MultiPicker id="job-certs" label={f("certifications")} placeholder={f("certificationsPlaceholder")} values={draft.certifications} onChange={(certifications) => set({ certifications })} search={freeText} disabled={readOnly} max={20} />
-          </Section>
-
-          <Section id="team" title={t("sections.team")}>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="grid gap-1.5">
-                <Label htmlFor="job-bu">{f("bu")}</Label>
-                <Select id="job-bu" value={draft.bu_id} onChange={(ev) => set({ bu_id: ev.target.value, team_id: "" })}>
-                  {units.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.parent_id ? `— ${u.name}` : u.name}
-                    </option>
-                  ))}
-                </Select>
+              <MultiPicker id="job-education" label={f("education")} placeholder={f("educationPlaceholder")} values={draft.education} onChange={(education) => set({ education })} search={freeText} disabled={readOnly} max={20} />
+              <MultiPicker id="job-certs" label={f("certifications")} placeholder={f("certificationsPlaceholder")} values={draft.certifications} onChange={(certifications) => set({ certifications })} search={freeText} disabled={readOnly} max={20} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="job-instructions">{f("instructions")}</Label>
+              <textarea id="job-instructions" rows={2} maxLength={5000} placeholder={f("instructionsPlaceholder")} value={draft.instructions} onChange={(ev) => set({ instructions: ev.target.value })} className={`${textarea} min-h-16`} />
+            </div>
+          </div>
+
+          {/* Short facts in a narrow column. */}
+          <div className="grid min-w-0 gap-4">
+            <RailCard title={t("sections.status")}>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="job-status">{f("status")}</Label>
+                  <Select id="job-status" value={draft.status} onChange={(ev) => set({ status: ev.target.value as Draft["status"] })}>
+                    {STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {t(`status.${s}`)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <Field id="job-openings" label={f("openings")} type="number" inputMode="numeric" min={1} max={10000} value={draft.openings} onChange={(ev) => set({ openings: ev.target.value })} />
               </div>
+              <Field id="job-target" label={f("target")} type="date" value={draft.target_date} onChange={(ev) => set({ target_date: ev.target.value })} />
+            </RailCard>
+
+            <RailCard title={t("sections.where")}>
+              <div className="grid grid-cols-2 gap-3">
+                <Field id="job-exp-min" label={f("expMin")} type="number" inputMode="decimal" min={0} max={60} step={0.5} value={draft.exp_min} onChange={(ev) => set({ exp_min: ev.target.value })} error={shown.experience} />
+                <Field id="job-exp-max" label={f("expMax")} type="number" inputMode="decimal" min={0} max={60} step={0.5} value={draft.exp_max} onChange={(ev) => set({ exp_max: ev.target.value })} error={shown.range ?? shown.experience} />
+              </div>
+              <MultiPicker id="job-locations" label={f("locations")} placeholder={f("locationsPlaceholder")} values={draft.locations} onChange={(locations) => set({ locations })} search={searchPlaces} error={shown.locations} disabled={readOnly} max={20} />
               <div className="grid gap-1.5">
-                <Label htmlFor="job-team">{f("team")}</Label>
-                <Select id="job-team" value={draft.team_id} onChange={(ev) => set({ team_id: ev.target.value })}>
-                  <option value="">{f("noTeam")}</option>
-                  {unitTeams.map((tm) => (
-                    <option key={tm.id} value={tm.id}>
-                      {tm.name}
+                <Label htmlFor="job-mode">{f("workMode")}</Label>
+                <Select id="job-mode" value={draft.work_mode} aria-invalid={!!shown.work_mode} onChange={(ev) => set({ work_mode: ev.target.value as Draft["work_mode"] })}>
+                  <option value="">{f("workModeNone")}</option>
+                  {MODES.map((m) => (
+                    <option key={m} value={m}>
+                      {t(`workMode.${m}`)}
                     </option>
                   ))}
                 </Select>
+                {shown.work_mode && <p className="text-xs text-danger">{shown.work_mode}</p>}
+              </div>
+            </RailCard>
+
+            <RailCard title={t("sections.team")}>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid min-w-0 gap-1.5">
+                  <Label htmlFor="job-bu">{f("bu")}</Label>
+                  <Select id="job-bu" value={draft.bu_id} onChange={(ev) => set({ bu_id: ev.target.value, team_id: "" })}>
+                    {units.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.parent_id ? `— ${u.name}` : u.name}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="grid min-w-0 gap-1.5">
+                  <Label htmlFor="job-team">{f("team")}</Label>
+                  <Select id="job-team" value={draft.team_id} onChange={(ev) => set({ team_id: ev.target.value })}>
+                    <option value="">{f("noTeam")}</option>
+                    {unitTeams.map((tm) => (
+                      <option key={tm.id} value={tm.id}>
+                        {tm.name}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="job-owner">{f("owner")}</Label>
@@ -385,106 +380,70 @@ export function JobForm({
                   ))}
                 </Select>
               </div>
-            </div>
-            <MultiPicker id="job-managers" label={f("managers")} placeholder={f("managersPlaceholder")} values={draft.managers} onChange={(managers) => set({ managers })} search={searchPeople} disabled={readOnly} max={20} />
-          </Section>
+              <MultiPicker id="job-managers" label={f("managers")} placeholder={f("managersPlaceholder")} values={draft.managers} onChange={(managers) => set({ managers })} search={searchPeople} disabled={readOnly} max={20} />
+            </RailCard>
 
-          <Section id="process" title={t("sections.process")}>
-            <div className="grid gap-1.5">
-              <Label htmlFor="job-process">{f("process")}</Label>
-              <Select id="job-process" value={draft.process_id} aria-describedby="job-process-hint" onChange={(ev) => set({ process_id: ev.target.value })}>
-                {choices.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-              </Select>
-              <p id="job-process-hint" className="text-xs text-muted-foreground">
-                {!isNew && draft.process_id === job.process.id
-                  ? job.process.version === job.process.latest_version
-                    ? f("processVersion", { version: job.process.version })
-                    : f("processNewer", { version: job.process.version, latest: job.process.latest_version })
-                  : f("processHint")}
-              </p>
-            </div>
-            {process && (
-              <ol className="flex flex-wrap items-center gap-1.5 rounded-md border bg-surface-subtle p-3" aria-label={process.name}>
-                {process.stages.map((s, i) => (
-                  <li key={s.id} className="flex items-center gap-1.5">
-                    {i > 0 && <ChevronRightIcon className="size-3.5 text-subtle-foreground" aria-hidden />}
-                    <StageChip name={s.name} color={s.color} />
-                  </li>
-                ))}
-              </ol>
-            )}
-          </Section>
-
-          {pay && (
-            <Section id="pay" title={t("sections.pay")} hint={f("salaryHint")}>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Field id="job-salary-min" label={f("salaryMin")} type="number" inputMode="numeric" min={0} value={draft.salary_min} onChange={(ev) => set({ salary_min: ev.target.value })} />
-                <Field id="job-salary-max" label={f("salaryMax")} type="number" inputMode="numeric" min={0} value={draft.salary_max} onChange={(ev) => set({ salary_max: ev.target.value })} />
-                <div className="grid gap-1.5">
-                  <Label htmlFor="job-currency">{f("currency")}</Label>
-                  <Select id="job-currency" value={draft.salary_currency} onChange={(ev) => set({ salary_currency: ev.target.value })}>
-                    {[...new Set([draft.salary_currency, ...CURRENCIES])].map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
+            <RailCard title={t("sections.process")}>
+              <div className="grid gap-1.5">
+                <Label htmlFor="job-process">{f("process")}</Label>
+                <Select id="job-process" value={draft.process_id} aria-describedby="job-process-hint" onChange={(ev) => set({ process_id: ev.target.value })}>
+                  {choices.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+                </Select>
+                <p id="job-process-hint" className="text-xs text-muted-foreground">
+                  {!isNew && draft.process_id === job.process.id
+                    ? job.process.version === job.process.latest_version
+                      ? f("processVersion", { version: job.process.version })
+                      : f("processNewer", { version: job.process.version, latest: job.process.latest_version })
+                    : f("processHint")}
+                </p>
               </div>
-            </Section>
-          )}
+              {process && (
+                <ol className="flex flex-wrap gap-1" aria-label={process.name}>
+                  {process.stages.map((s) => (
+                    <li key={s.id}>
+                      <StageChip name={s.name} color={s.color} />
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </RailCard>
 
-          <Section id="notes" title={t("sections.notes")}>
-            <div className="grid gap-1.5">
-              <Label htmlFor="job-instructions">{f("instructions")}</Label>
-              <textarea id="job-instructions" rows={3} maxLength={5000} placeholder={f("instructionsPlaceholder")} value={draft.instructions} onChange={(ev) => set({ instructions: ev.target.value })} className={`${textarea} min-h-20`} />
-            </div>
-          </Section>
-          <p className="text-xs text-subtle-foreground">{t("credits")}</p>
-        </fieldset>
-      </div>
-
-      {!readOnly && tab === "overview" && (
-        // Sticky inside the content column: sits above the phone tab bar, beside the sidebar.
-        <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 mt-auto border-t bg-background/95 backdrop-blur md:bottom-0">
-          <div className="mx-auto flex w-full max-w-3xl items-center justify-end gap-2 p-3 md:px-5">
-            {dirty && (
-              <p className="me-auto text-sm text-muted-foreground" role="status">
-                {isNew ? t("notCreated") : t("unsaved")}
-              </p>
+            {pay && (
+              <RailCard title={t("sections.pay")} hint={f("salaryHint")}>
+                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem] gap-3">
+                  <Field id="job-salary-min" label={f("salaryMin")} type="number" inputMode="numeric" min={0} value={draft.salary_min} onChange={(ev) => set({ salary_min: ev.target.value })} />
+                  <Field id="job-salary-max" label={f("salaryMax")} type="number" inputMode="numeric" min={0} value={draft.salary_max} onChange={(ev) => set({ salary_max: ev.target.value })} />
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="job-currency">{f("currency")}</Label>
+                    <Select id="job-currency" value={draft.salary_currency} onChange={(ev) => set({ salary_currency: ev.target.value })}>
+                      {[...new Set([draft.salary_currency, ...CURRENCIES])].map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
+              </RailCard>
             )}
-            {isNew ? (
-              <Button variant="ghost" asChild>
-                <Link href="/jobs">{t("cancel")}</Link>
-              </Button>
-            ) : (
-              <Button variant="ghost" disabled={!dirty || saving} onClick={() => setDraft(fromJob(base))}>
-                {t("discard")}
-              </Button>
-            )}
-            <Button disabled={!dirty || saving} onClick={() => void save()}>
-              {saving && <Loader2Icon className="animate-spin" aria-hidden />}
-              {isNew ? t("create") : t("save")}
-            </Button>
           </div>
-        </div>
-      )}
+        </fieldset>
+        <p className="text-xs text-subtle-foreground">{t("credits")}</p>
+      </div>
     </>
   );
 }
 
-function Section({ id, title, hint, children }: { id: string; title: string; hint?: string; children: React.ReactNode }) {
+function RailCard({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="grid gap-4 rounded-lg border bg-surface p-4 md:p-5" aria-labelledby={`section-${id}`}>
+    <section className="grid gap-3 rounded-lg border bg-surface p-4">
       <div>
-        <h2 id={`section-${id}`} className="text-base font-semibold">
-          {title}
-        </h2>
-        {hint && <p className="mt-1 text-sm text-muted-foreground">{hint}</p>}
+        <h2 className="text-xs font-medium tracking-wide text-subtle-foreground uppercase">{title}</h2>
+        {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
       </div>
       {children}
     </section>
@@ -504,31 +463,5 @@ function Blocked({ title, message }: { title: string; message: string }) {
         </Link>
       </div>
     </>
-  );
-}
-
-function Activity({ items }: { items: JobHistoryItem[] }) {
-  const t = useTranslations("jobs");
-  const h = useTranslations("jobs.history");
-  if (items.length === 0) return <p className="text-sm text-muted-foreground">{h("empty")}</p>;
-  return (
-    <ol className="grid gap-0">
-      {items.map((ev, i) => (
-        <li key={i} className="relative grid gap-1 border-s ps-5 pb-5 last:pb-0">
-          <span aria-hidden className="absolute -start-1.5 top-1 size-3 rounded-full border-2 border-background bg-border" />
-          <p className="text-sm font-medium">{h(ev.action, { actor: ev.actor_name || h("someone") })}</p>
-          <time className="text-xs text-muted-foreground" dateTime={ev.at}>
-            {ev.when}
-          </time>
-          {ev.fields.length > 0 && (
-            <ul className="mt-1 grid gap-0.5 text-sm text-muted-foreground">
-              {ev.fields.map((field) => (
-                <li key={field}>{field === "status" && ev.status ? h("statusTo", { status: t(`status.${ev.status}`) }) : h(`field.${field}`)}</li>
-              ))}
-            </ul>
-          )}
-        </li>
-      ))}
-    </ol>
   );
 }
