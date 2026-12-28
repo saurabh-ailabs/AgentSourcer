@@ -11,8 +11,8 @@ import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { withUndo } from "@/lib/undo";
-import { RowMenu } from "../row-menu";
-import { useRun } from "../use-run";
+import { RowMenu } from "@/components/row-menu";
+import { useRun } from "@/lib/use-run";
 
 type Role = Schemas["Role"];
 type Scope = Role["scope"];

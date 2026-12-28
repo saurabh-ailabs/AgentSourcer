@@ -13,8 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { withUndo } from "@/lib/undo";
-import { RowMenu } from "../row-menu";
-import { useRun } from "../use-run";
+import { RowMenu } from "@/components/row-menu";
+import { useRun } from "@/lib/use-run";
 
 type Unit = Schemas["BusinessUnit"];
 // What the sheet is doing: adding (optionally inside a parent) or renaming.

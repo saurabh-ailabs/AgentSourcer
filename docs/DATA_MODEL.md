@@ -209,7 +209,8 @@ workspace.process_versions                      -- editing a process creates a n
 workspace.stages
   id PK · tenant_id · process_version_id (FK tenant) · name · position int
   type CHECK(sourced, screening, assessment, interview, offer, hired, rejected, custom)   -- A.1
-  color · sla_days? · auto_action jsonb?
+  color CHECK(slate, indigo, teal, sky, violet, pink, orange, lime)   -- DESIGN_SYSTEM §2.5
+  sla_days? CHECK(1–365) · auto_action jsonb?
   U (process_version_id, position)
 
 workspace.statuses
@@ -658,6 +659,7 @@ The `compliance` module runs each delete through the owning module's service (Ar
 | `careers.applications.candidate_id / pipeline_entry_id` | `bank.candidates` / `workspace.pipeline_entries` |
 | Every `tenant_id`, `*_by`, `owner_id`, `user_id` | `identity.tenants` / `identity.users` |
 | `identity.memberships.place_id` | `taxonomy.places` |
+| `workspace.processes.bu_id / team_id / owner_id` | `identity.business_units` / `identity.teams` / `identity.memberships` |
 | Every `*_file_id` | `core.files` |
 
 ---

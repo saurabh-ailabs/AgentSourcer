@@ -10,7 +10,7 @@ import { LocationFields, type Location } from "@/components/location-fields";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { memberId } from "@/lib/utils";
-import { useRun } from "../use-run";
+import { useRun } from "@/lib/use-run";
 
 export function ProfileForm({ user, profile }: { user: Schemas["User"]; profile: Schemas["Profile"] }) {
   const t = useTranslations("profile");
