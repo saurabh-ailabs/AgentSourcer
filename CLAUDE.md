@@ -8,13 +8,13 @@ Read the relevant document before changing behaviour. When code and docs disagre
 
 | Document | Decides |
 |---|---|
-| [PRD.md](PRD.md) | What to build (features, goals, scope). Single source of truth; no phases. |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | How it is built (stack, modules, isolation, hosting, growth path). |
-| [DATA_MODEL.md](DATA_MODEL.md) | Tables, columns, indexes, RLS policies, personal data map. |
-| [SOURCING_AI_SPEC.md](SOURCING_AI_SPEC.md) | Sourcing pipeline, scoring formula, LLM tasks, models, cost caps, evaluation gates. |
-| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Visual language: colour, type, spacing, motion, loading states, components, charts, voice. |
+| [PRD.md](docs/PRD.md) | What to build (features, goals, scope). Single source of truth; no phases. |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it is built (stack, modules, isolation, hosting, growth path). |
+| [DATA_MODEL.md](docs/DATA_MODEL.md) | Tables, columns, indexes, RLS policies, personal data map. |
+| [SOURCING_AI_SPEC.md](docs/SOURCING_AI_SPEC.md) | Sourcing pipeline, scoring formula, LLM tasks, models, cost caps, evaluation gates. |
+| [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Visual language: colour, type, spacing, motion, loading states, components, charts, voice. |
 
-The design docs sit at the repo root for now. If they move to `docs/`, update the links here.
+The design docs live in `docs/`; read them in the order of the table above.
 
 ## Stack
 
@@ -45,18 +45,20 @@ infra/                        Dockerfiles, docker-compose, render.yaml
 Working now:
 
 ```bash
-docker compose -f infra/docker-compose.yml up -d     # Postgres 16 + pgvector (roles: owner, app, shared_writer), Valkey/Redis
+docker compose -f infra/docker-compose.yml up -d     # Postgres 16 + pgvector (roles: owner, app, shared_writer), Valkey/Redis, Mailpit (local inbox: http://localhost:8025)
 cp .env.example apps/api/.env                        # optional; defaults match docker compose
 uv run --directory apps/api alembic upgrade head     # migrations run as the owner role
+uv run --directory apps/api python -m app.seed      # demo workspace (synthetic); its admin invite lands in Mailpit
 uv run --directory apps/api uvicorn app.main:app --reload
 uv run --directory apps/api pytest -q                # needs docker compose up; rebuilds the app_test database
 uv run --directory apps/api ruff check . && uv run --directory apps/api mypy
 pnpm install
 pnpm --filter web dev
 pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web build
+pnpm --filter api-client generate                    # after changing an API route or schema
 ```
 
-Added by later build steps (update this list when they land): `python -m app.seed`, `celery -A app.workers worker`, `lint-imports`, `pnpm --filter web test`, `pnpm --filter web e2e` (Playwright 390/820/1440 px), `pnpm --filter api-client generate`, `uv run python -m evals.run`.
+Added by later build steps (update this list when they land): `celery -A app.workers worker`, `lint-imports`, `pnpm --filter web test`, `pnpm --filter web e2e` (Playwright 390/820/1440 px), `uv run python -m evals.run`.
 
 Windows notes: run `pnpm` from PowerShell or cmd (its npm shim breaks in Git Bash); if `uv` is not found, it is in `~/.local/bin`. Next.js 16 changed APIs: read `apps/web/node_modules/next/dist/docs/` before writing Next code (see `apps/web/AGENTS.md`).
 
@@ -105,8 +107,8 @@ Windows notes: run `pnpm` from PowerShell or cmd (its npm shim breaks in Git Bas
 - Cache by content hash where the spec says so (brief, resume parse, synonyms). Use the batch API for bulk, non-urgent work.
 
 ### UI
-- **Follow [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md):** tokens only (no raw hex, sizes, radii or durations in components), the action colour for actions, the AI colour + sparkle only for AI, gradient only on AI moments, status never by colour alone. Never use a theme-specific colour: the 5 brand themes (DESIGN_SYSTEM §2.7) swap brand tokens only, and the default theme must not be assumed.
-- **Design before building a new screen:** draft it in Superdesign (project "Smart Source", always `--context-file DESIGN_SYSTEM.md`), get it approved on the canvas, then build. Charts follow the dataviz skill and the validated palette (DESIGN_SYSTEM §10).
+- **Follow [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md):** tokens only (no raw hex, sizes, radii or durations in components), the action colour for actions, the AI colour + sparkle only for AI, gradient only on AI moments, status never by colour alone. Never use a theme-specific colour: the 5 brand themes (DESIGN_SYSTEM §2.7) swap brand tokens only, and the default theme must not be assumed.
+- **Build screens straight from DESIGN_SYSTEM and the PRD**, using only its tokens; refine with the impeccable and ui-ux-pro-max skills; the user reviews screens themselves; take Playwright screenshots (390/820/1440 px) only of a screen the user names. **Use Figma only** for a screen, component or element that is confusing from a UX standpoint, or one the user dislikes after seeing it: then design it in the one Figma file "Smart Source" (one page per area; never start a second file), get it approved, then build. Diagrams: archify or diagram-design. Charts follow the dataviz skill and the validated palette (DESIGN_SYSTEM §10).
 - Every feature works on **phone, iPad and desktop** (PRD §12.1): tap targets ≥ 44px, a tap alternative for every drag-and-drop, nothing hover-only, filters in a bottom sheet on phone.
 - WCAG 2.1 AA. All user-facing strings go through next-intl (English only for now).
 - Long work runs in the background with progress (SSE) and never blocks the UI. Destructive and bulk actions offer undo.

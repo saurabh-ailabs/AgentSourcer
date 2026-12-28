@@ -129,7 +129,7 @@
 │   └── api-client/               TypeScript client generated from the API's OpenAPI spec
 ├── evals/                        AI quality and fairness test sets and runner (§7.6, §7.8)
 ├── infra/                        Dockerfiles, docker-compose (local), render.yaml
-└── docs/                         PRD.md, ARCHITECTURE.md, data model, ADRs
+└── docs/                         PRD, architecture, data model, sourcing/AI spec, design system, ADRs
 ```
 
 ### 4.2 Module rules (these make a later split possible)

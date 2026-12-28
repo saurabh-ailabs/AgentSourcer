@@ -1,0 +1,113 @@
+{
+  "app": {
+    "name": "Smart Source",
+    "skipToContent": "Skip to content"
+  },
+  "form": {
+    "email": "Work email",
+    "password": "Password",
+    "newPassword": "New password",
+    "fullName": "Full name",
+    "emailInvalid": "Enter a valid email address.",
+    "passwordShort": "Use at least 10 characters.",
+    "required": "This field is required.",
+    "genericError": "Something went wrong. Try again in a moment.",
+    "tooMany": "Too many attempts. Try again in 15 minutes.",
+    "emailPlaceholder": "name@company.com",
+    "passwordPlaceholder": "Enter your password",
+    "newPasswordPlaceholder": "Create a password",
+    "fullNamePlaceholder": "e.g. Priya Sharma",
+    "passwordRule": "At least 10 characters",
+    "checkMet": "(done)",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "or": "or"
+  },
+  "signIn": {
+    "title": "Welcome back",
+    "submit": "Sign in",
+    "forgot": "Forgot password?",
+    "useLink": "Email me a sign-in link",
+    "usePassword": "Sign in with password",
+    "sendLink": "Send sign-in link",
+    "wrongPassword": "Email or password is incorrect.",
+    "noAccount": "New here? Ask your admin for an invite.",
+    "body": "Sign in to your workspace."
+  },
+  "checkEmail": {
+    "title": "Check your email",
+    "link": "If {email} has an account, we've sent a sign-in link. It works once and expires in 15 minutes.",
+    "reset": "If {email} has an account, we've sent a link to choose a new password. It expires in 1 hour.",
+    "differentEmail": "Use a different email"
+  },
+  "magic": {
+    "title": "You're almost in",
+    "body": "Continue to sign in. The link works once and expires 15 minutes after it was sent.",
+    "submit": "Continue to sign in"
+  },
+  "badLink": {
+    "title": "This link doesn't work",
+    "body": "It may have expired or been used already. Ask for a new one and try again.",
+    "back": "Back to sign in"
+  },
+  "invite": {
+    "eyebrow": "You've been invited to join",
+    "body": "Add your name and create a password to get started.",
+    "sentTo": "Invite sent to {email}",
+    "submit": "Join workspace",
+    "existingBody": "You already have an account. Accept to add this workspace to it. You can switch between workspaces any time.",
+    "accept": "Accept invite"
+  },
+  "reset": {
+    "requestTitle": "Reset your password",
+    "requestBody": "Enter your work email and we'll send you a link to choose a new password.",
+    "requestSubmit": "Email me a reset link",
+    "title": "Choose a new password",
+    "body": "Choose a password you don't use elsewhere. Saving it signs you out on your other devices.",
+    "submit": "Save password and sign in",
+    "back": "Back to sign in"
+  },
+  "workspaces": {
+    "title": "Choose a workspace",
+    "body": "You belong to more than one workspace. You can switch any time from the menu.",
+    "noneTitle": "No workspace yet",
+    "noneBody": "Your account isn't part of a workspace. Ask your admin for an invite.",
+    "signOut": "Sign out"
+  },
+  "nav": {
+    "label": "Main",
+    "home": "Home",
+    "jobs": "Jobs",
+    "events": "Events",
+    "candidates": "Candidates",
+    "processes": "Processes",
+    "dashboards": "Dashboards",
+    "settings": "Settings",
+    "more": "More",
+    "expand": "Expand sidebar",
+    "collapse": "Collapse sidebar"
+  },
+  "userMenu": {
+    "open": "Account menu",
+    "theme": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "signOut": "Sign out",
+    "switchWorkspace": "Switch workspace"
+  },
+  "home": {
+    "title": "Home",
+    "emptyTitle": "Nothing here yet",
+    "emptyBody": "Your jobs, candidates and events will show up here once you add them."
+  },
+  "switchAccount": {
+    "title": "You're signed in as someone else",
+    "invite": "You're signed in as <b>{current}</b>, but this invite is for <b>{target}</b>.",
+    "magic": "You're signed in as <b>{current}</b>, but this sign-in link is for <b>{target}</b>.",
+    "reset": "You're signed in as <b>{current}</b>, but this reset link is for <b>{target}</b>.",
+    "continue": "Sign out and continue",
+    "stay": "Stay signed in",
+    "note": "The link stays valid until you use it."
+  }
+}

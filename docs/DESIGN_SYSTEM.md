@@ -6,7 +6,7 @@
 | Date | 2026-12-27 |
 | Based on | [PRD.md](PRD.md) §12 (UX, device support), [ARCHITECTURE.md](ARCHITECTURE.md) §3 (Tailwind + shadcn/ui, dnd-kit, Recharts, next-intl) |
 | Direction (decided) | **Calm & precise** base (dense, quiet, one accent at a time) with **warm & friendly** touches where they make the experience better · **5 brand themes** picked by the tenant admin, default **Indigo & Teal** (§2.7) · light/dark **follows the device** with a personal override · no reference product |
-| Tools | Superdesign (design drafts on canvas, `--context-file DESIGN_SYSTEM.md` on every call) · dataviz method (chart palette validated with its script, §10) |
+| Tools | Build from this document; impeccable and ui-ux-pro-max skills to critique and refine · Playwright screenshots at 390/820/1440 px · Figma (one file, "Smart Source") only for confusing or rejected screens · dataviz method (chart palette validated with its script, §10) |
 
 Product: a multi-tenant AI sourcing tool with a light ATS, used all day by recruiters on desktop, and on phone and iPad for reviews and quick actions. Key screens: Home ("My work"), Jobs list, Job page (Overview · Pipeline · Sourcing · Candidates · Dashboard · Activity), Sourcing results, Candidate profile, Events, Process editor, Talent Bank search, Dashboards, Settings, public Careers page.
 
@@ -352,4 +352,4 @@ Validator results: light — all hard checks pass (worst adjacent CVD ΔE 12.5, 
 | Key flows render and work at 390 px, 820 px, 1440 px in light and dark | Playwright screenshots + interactions (default theme); one screenshot per other brand theme of the job page and sourcing results |
 | Automated accessibility (contrast, roles, labels, focus) | `@axe-core/playwright` on every key page |
 | Reduced motion: no transforms or shimmer | Playwright with `reducedMotion: 'reduce'` |
-| Visual direction matches this document | Superdesign drafts reviewed on the canvas before each new screen is built |
+| Visual direction matches this document | The user reviews the built screens; Playwright screenshots of a screen on request; Figma design first only for screens that are confusing or that the user rejects |
