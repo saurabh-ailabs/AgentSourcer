@@ -506,6 +506,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jobs */
+        get: operations["jobs_jobs_get"];
+        put?: never;
+        /** Create Job */
+        post: operations["create_job_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job */
+        get: operations["job_jobs__job_id__get"];
+        /** Save Job */
+        put: operations["save_job_jobs__job_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job History */
+        get: operations["job_history_jobs__job_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/skills": {
         parameters: {
             query?: never;
@@ -656,6 +709,197 @@ export interface components {
             has_account: boolean;
             /** Full Name */
             full_name: string;
+        };
+        /** Job */
+        Job: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Title Id */
+            title_id: string | null;
+            /** Description */
+            description: string | null;
+            /** Exp Min */
+            exp_min: number | null;
+            /** Exp Max */
+            exp_max: number | null;
+            /** Work Mode */
+            work_mode: ("onsite" | "hybrid" | "remote") | null;
+            /** Locations */
+            locations: components["schemas"]["Place"][];
+            /** Openings */
+            openings: number;
+            /** Salary Visible */
+            salary_visible: boolean;
+            /** Salary Min */
+            salary_min: number | null;
+            /** Salary Max */
+            salary_max: number | null;
+            /** Salary Currency */
+            salary_currency: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "open" | "on_hold" | "closed_filled" | "closed_cancelled";
+            /** Target Date */
+            target_date: string | null;
+            /**
+             * Bu Id
+             * Format: uuid
+             */
+            bu_id: string;
+            /** Team Id */
+            team_id: string | null;
+            /**
+             * Owner Id
+             * Format: uuid
+             */
+            owner_id: string;
+            /** Hiring Manager Ids */
+            hiring_manager_ids: string[];
+            /** Must Skills */
+            must_skills: components["schemas"]["Skill"][];
+            /** Nice Skills */
+            nice_skills: components["schemas"]["Skill"][];
+            /** Education */
+            education: string[];
+            /** Certifications */
+            certifications: string[];
+            process: components["schemas"]["JobProcess"];
+            /** Additional Instructions */
+            additional_instructions: string | null;
+            /** Can Edit */
+            can_edit: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Closed At */
+            closed_at: string | null;
+        };
+        /** JobHistoryEntry */
+        JobHistoryEntry: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Actor Name */
+            actor_name: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated";
+            /** Fields */
+            fields: ("title" | "description" | "experience" | "work_mode" | "locations" | "openings" | "salary" | "status" | "target_date" | "bu" | "team" | "owner" | "hiring_managers" | "skills" | "qualifications" | "process" | "instructions")[];
+            /** Status */
+            status: ("draft" | "open" | "on_hold" | "closed_filled" | "closed_cancelled") | null;
+        };
+        /** JobIn */
+        JobIn: {
+            /** Title */
+            title: string;
+            /** Title Id */
+            title_id?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Exp Min */
+            exp_min?: number | null;
+            /** Exp Max */
+            exp_max?: number | null;
+            /** Work Mode */
+            work_mode?: ("onsite" | "hybrid" | "remote") | null;
+            /**
+             * Location Ids
+             * @default []
+             */
+            location_ids: number[];
+            /**
+             * Openings
+             * @default 1
+             */
+            openings: number;
+            /** Salary Min */
+            salary_min?: number | null;
+            /** Salary Max */
+            salary_max?: number | null;
+            /** Salary Currency */
+            salary_currency?: string | null;
+            /**
+             * Status
+             * @default draft
+             * @enum {string}
+             */
+            status: "draft" | "open" | "on_hold" | "closed_filled" | "closed_cancelled";
+            /** Target Date */
+            target_date?: string | null;
+            /**
+             * Bu Id
+             * Format: uuid
+             */
+            bu_id: string;
+            /** Team Id */
+            team_id?: string | null;
+            /** Owner Id */
+            owner_id?: string | null;
+            /**
+             * Hiring Manager Ids
+             * @default []
+             */
+            hiring_manager_ids: string[];
+            /**
+             * Must Skill Ids
+             * @default []
+             */
+            must_skill_ids: string[];
+            /**
+             * Nice Skill Ids
+             * @default []
+             */
+            nice_skill_ids: string[];
+            /**
+             * Education
+             * @default []
+             */
+            education: string[];
+            /**
+             * Certifications
+             * @default []
+             */
+            certifications: string[];
+            /**
+             * Process Id
+             * Format: uuid
+             */
+            process_id: string;
+            /** Additional Instructions */
+            additional_instructions?: string | null;
+        };
+        /** JobProcess */
+        JobProcess: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+            /** Latest Version */
+            latest_version: number;
         };
         /** LinkEmail */
         LinkEmail: {
@@ -2184,6 +2428,167 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jobs_jobs_get: {
+        parameters: {
+            query?: {
+                process_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_job_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_job_jobs__job_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_history_jobs__job_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobHistoryEntry"][];
+                };
             };
             /** @description Validation Error */
             422: {

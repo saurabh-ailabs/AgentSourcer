@@ -1,4 +1,4 @@
-"""Workspace: recruitment processes now; jobs and events later. The module's only entry point."""
+"""Workspace: recruitment processes and jobs; events later. The module's only entry point."""
 
 from typing import Any
 from uuid import UUID
@@ -10,10 +10,16 @@ from uuid_utils.compat import uuid7
 
 from app.core.tenant import tenant_session
 from app.modules.identity import service as identity
-from app.modules.identity.service import Access, CurrentSession, Forbidden, NotFound
+from app.modules.identity.service import Access, Conflict, CurrentSession, Forbidden, NotFound
+from app.modules.taxonomy import service as taxonomy
 from app.modules.workspace.schemas import (
     DetailField,
     HistoryEntry,
+    Job,
+    JobField,
+    JobHistoryEntry,
+    JobIn,
+    JobProcess,
     Process,
     ProcessIn,
     ProcessStatus,
@@ -69,8 +75,9 @@ _SELECT = ("SELECT p.id, p.name, p.description, p.visibility, p.bu_id, p.team_id
 
 
 def _process(s: Session, a: Access, permitted: bool, r: Any) -> Process:
-    # shortcut: no jobs table yet, so nothing is in use; count workspace.jobs in step 2d.
-    job_count = 0
+    job_count: int = s.execute(text(
+        "SELECT count(*) FROM workspace.jobs j JOIN workspace.process_versions v"
+        " ON v.id = j.process_version_id WHERE v.process_id = :p"), {"p": r.id}).scalar_one()
     status: ProcessStatus = ("archived" if r.archived_at else "in_use" if job_count
                              else "unused")
     return Process(id=r.id, name=r.name, description=r.description, visibility=r.visibility,
@@ -141,12 +148,12 @@ def _new_version(s: Session, current: CurrentSession, process_id: UUID,
     return version
 
 
-def _share_target_exists(s: Session, fn: Any) -> Any:
+def _refs_exist(s: Session, fn: Any) -> Any:
     try:
         with s.begin_nested():
             return fn()
     except IntegrityError:
-        raise NotFound from None  # the business unit or team isn't in this workspace
+        raise NotFound from None  # a referenced row (unit, team, person, place...) isn't there
 
 
 def create_process(current: CurrentSession, body: ProcessIn) -> Process:
@@ -155,7 +162,7 @@ def create_process(current: CurrentSession, body: ProcessIn) -> Process:
         raise Forbidden
     process_id = uuid7()
     with tenant_session(_tenant(current)) as s:
-        _share_target_exists(s, lambda: s.execute(
+        _refs_exist(s, lambda: s.execute(
             text("INSERT INTO workspace.processes (id, tenant_id, name, description, visibility,"
                  " bu_id, team_id, owner_id) VALUES (:id, :t, :n, :d, :vis, :b, :tm, :o)"),
             {"id": process_id, "t": current.tenant_id, "n": body.name.strip(),
@@ -180,7 +187,7 @@ def save_process(current: CurrentSession, process_id: UUID, body: ProcessIn) -> 
         r = _load(s, a, process_id)
         if not _edits(a, r, permitted) or r.archived_at is not None:
             raise Forbidden
-        _share_target_exists(s, lambda: s.execute(
+        _refs_exist(s, lambda: s.execute(
             text("UPDATE workspace.processes SET name = :n, description = :d, visibility = :vis,"
                  " bu_id = :b, team_id = :tm, updated_at = now() WHERE id = :id"),
             {"id": process_id, "n": body.name.strip(), "d": (body.description or "").strip()
@@ -246,3 +253,232 @@ def history(current: CurrentSession, process_id: UUID) -> list[HistoryEntry]:
                 "at": e.at, "actor_name": e.actor_name, "version": version, "fields": fields,
                 "action": e.action.removeprefix("process."), "changes": changes}))
         return entries[::-1]
+
+
+# --- Jobs (PRD §6.1) ---------------------------------------------------------------------
+# Seen by: whole-workspace access; a BU scope sees its units' jobs; a BU or team scope sees
+# its teams' jobs; everyone sees jobs they own or are a member of (hiring manager). Edited
+# with jobs.edit by anyone who sees it, into a unit and team within their reach.
+
+_JOB = ("SELECT j.*, p.id AS process_id, p.name AS process_name, v.version,"
+        " lv.version AS latest_version FROM workspace.jobs j"
+        " JOIN workspace.process_versions v ON v.id = j.process_version_id"
+        " JOIN workspace.processes p ON p.id = v.process_id"
+        " JOIN workspace.process_versions lv ON lv.id = p.current_version_id"
+        " WHERE (:all OR j.owner_id = :me OR j.bu_id = ANY(:bus) OR j.team_id = ANY(:teams)"
+        "  OR EXISTS (SELECT 1 FROM workspace.job_members m WHERE m.job_id = j.id"
+        "   AND m.user_id = :me))")
+_GROUPS: dict[JobField, tuple[str, ...]] = {
+    "title": ("title",), "description": ("description",), "experience": ("exp_min", "exp_max"),
+    "work_mode": ("work_mode",), "locations": ("locations",), "openings": ("openings",),
+    "salary": ("salary_min", "salary_max", "salary_currency"), "status": ("status",),
+    "target_date": ("target_date",), "bu": ("bu_id",), "team": ("team_id",),
+    "owner": ("owner_id",), "hiring_managers": ("hiring_manager_ids",),
+    "skills": ("must_skills", "nice_skills"), "qualifications": ("education", "certifications"),
+    "process": ("process",), "instructions": ("additional_instructions",)}
+
+
+def _scope_params(a: Access) -> dict[str, Any]:
+    return {"all": a.scope == "tenant", "me": a.user_id,
+            "bus": list(a.bu_ids) if a.scope == "bu" else [],
+            "teams": list(a.team_ids) if a.scope in ("bu", "team") else []}
+
+
+def _jobs(s: Session, current: CurrentSession, where: str, params: dict[str, Any]) -> list[Job]:
+    """Jobs the member can see, with their places, skills, qualifications and managers."""
+    a = identity.access(current)
+    rows = s.execute(text(_JOB + where + " ORDER BY j.updated_at DESC"),
+                     {**_scope_params(a), **params}).all()
+    ids = [r.id for r in rows]
+    locs = s.execute(text("SELECT job_id, place_id FROM workspace.job_locations"
+                          " WHERE job_id = ANY(:ids) ORDER BY position"), {"ids": ids}).all()
+    skills = s.execute(text("SELECT job_id, skill_id, importance FROM workspace.job_skills"
+                            " WHERE job_id = ANY(:ids) ORDER BY position"), {"ids": ids}).all()
+    quals = s.execute(text("SELECT job_id, kind, label FROM workspace.job_qualifications"
+                           " WHERE job_id = ANY(:ids) ORDER BY position"), {"ids": ids}).all()
+    managers = s.execute(text("SELECT job_id, user_id FROM workspace.job_members WHERE job_id ="
+                              " ANY(:ids) AND role = 'hiring_manager' ORDER BY user_id"),
+                         {"ids": ids}).all()
+    places = taxonomy.get_places([x.place_id for x in locs])
+    skill_by_id = taxonomy.get_skills([x.skill_id for x in skills])
+    editor = identity.has_permission(current, "jobs.edit")
+    pay = identity.has_permission(current, "salary.view")
+
+    def num(v: Any) -> float | None:
+        return None if v is None else float(v)
+
+    return [Job(
+        id=r.id, title=r.title, title_id=r.title_id, description=r.description,
+        exp_min=num(r.exp_min), exp_max=num(r.exp_max), work_mode=r.work_mode,
+        locations=[places[x.place_id] for x in locs if x.job_id == r.id],
+        openings=r.openings, salary_visible=pay,
+        salary_min=num(r.salary_min) if pay else None,
+        salary_max=num(r.salary_max) if pay else None,
+        salary_currency=r.salary_currency if pay else None,
+        status=r.status, target_date=r.target_date, bu_id=r.bu_id, team_id=r.team_id,
+        owner_id=r.owner_id,
+        hiring_manager_ids=[m.user_id for m in managers if m.job_id == r.id],
+        must_skills=[skill_by_id[x.skill_id] for x in skills
+                     if x.job_id == r.id and x.importance == "must"],
+        nice_skills=[skill_by_id[x.skill_id] for x in skills
+                     if x.job_id == r.id and x.importance == "nice"],
+        education=[q.label for q in quals if q.job_id == r.id and q.kind == "education"],
+        certifications=[q.label for q in quals
+                        if q.job_id == r.id and q.kind == "certification"],
+        process=JobProcess(id=r.process_id, name=r.process_name, version=r.version,
+                           latest_version=r.latest_version),
+        additional_instructions=r.additional_instructions, can_edit=editor,
+        created_at=r.created_at, updated_at=r.updated_at, closed_at=r.closed_at)
+        for r in rows]
+
+
+def list_jobs(current: CurrentSession, process_id: UUID | None = None) -> list[Job]:
+    # shortcut: no paging or search yet; add them when a workspace has a few hundred jobs.
+    with tenant_session(_tenant(current)) as s:
+        return _jobs(s, current, " AND (CAST(:p AS uuid) IS NULL OR p.id = :p)",
+                     {"p": process_id})
+
+
+def _job(s: Session, current: CurrentSession, job_id: UUID) -> Job:
+    found = _jobs(s, current, " AND j.id = :id", {"id": job_id})
+    if not found:
+        raise NotFound
+    return found[0]
+
+
+def get_job(current: CurrentSession, job_id: UUID) -> Job:
+    with tenant_session(_tenant(current)) as s:
+        return _job(s, current, job_id)
+
+
+def _check_placement(current: CurrentSession, a: Access, body: JobIn) -> None:
+    """The unit and team must be in the member's reach, and the team in that unit."""
+    if not (a.scope == "tenant" or body.bu_id in a.bu_ids | a.home_bu_ids):
+        raise Forbidden
+    if body.team_id is None:
+        return
+    team = next((t for t in identity.list_teams(current) if t.id == body.team_id), None)
+    if team is None or team.bu_id not in (None, body.bu_id):
+        raise NotFound
+    if not (body.team_id in a.team_ids or a.reaches_team(body.team_id, body.bu_id)):
+        raise Forbidden
+
+
+def _write_job(s: Session, current: CurrentSession, job_id: UUID, body: JobIn,
+               version_id: UUID, salary: tuple[Any, Any, Any], insert: bool) -> None:
+    title = " ".join(body.title.split())
+    values = {
+        "id": job_id, "t": current.tenant_id, "title": title,
+        "title_id": body.title_id or taxonomy.title_by_label(title),
+        "description": (body.description or "").strip() or None, "exp_min": body.exp_min,
+        "exp_max": body.exp_max, "work_mode": body.work_mode, "openings": body.openings,
+        "salary_min": salary[0], "salary_max": salary[1], "salary_currency": salary[2],
+        "status": body.status, "target_date": body.target_date, "bu_id": body.bu_id,
+        "team_id": body.team_id, "owner_id": body.owner_id or current.user_id,
+        "process_version_id": version_id,
+        "additional_instructions": (body.additional_instructions or "").strip() or None}
+    cols = [k for k in values if k not in ("id", "t")]
+    closed = "CASE WHEN :status LIKE 'closed%' THEN {} END"
+    if insert:
+        sql = (f"INSERT INTO workspace.jobs (id, tenant_id, created_by, closed_at,"
+               f" {', '.join(cols)}) VALUES (:id, :t, :me, {closed.format('now()')},"
+               f" :{', :'.join(cols)})")
+    else:
+        sets = ", ".join(f"{c} = :{c}" for c in cols)
+        sql = (f"UPDATE workspace.jobs SET {sets}, updated_at = now(),"
+               f" closed_at = {closed.format('coalesce(closed_at, now())')} WHERE id = :id")
+    t = current.tenant_id
+
+    def write() -> None:
+        s.execute(text(sql), {**values, "me": current.user_id})
+        for table in ("job_locations", "job_skills", "job_qualifications", "job_members"):
+            s.execute(text(f"DELETE FROM workspace.{table} WHERE job_id = :id"), {"id": job_id})
+        for i, place in enumerate(dict.fromkeys(body.location_ids)):
+            s.execute(text("INSERT INTO workspace.job_locations (tenant_id, job_id, place_id,"
+                           " position) VALUES (:t, :j, :p, :i)"),
+                      {"t": t, "j": job_id, "p": place, "i": i})
+        skills = [(x, "must") for x in dict.fromkeys(body.must_skill_ids)]
+        skills += [(x, "nice") for x in dict.fromkeys(body.nice_skill_ids)]
+        for i, (skill, importance) in enumerate(skills):
+            s.execute(text("INSERT INTO workspace.job_skills (tenant_id, job_id, skill_id,"
+                           " importance, position) VALUES (:t, :j, :s, :imp, :i)"),
+                      {"t": t, "j": job_id, "s": skill, "imp": importance, "i": i})
+        quals = [("education", x) for x in body.education]
+        quals += [("certification", x) for x in body.certifications]
+        for i, (kind, label) in enumerate(quals):
+            s.execute(text("INSERT INTO workspace.job_qualifications (id, tenant_id, job_id, kind,"
+                           " label, position) VALUES (:id, :t, :j, :k, :l, :i)"),
+                      {"id": uuid7(), "t": t, "j": job_id, "k": kind, "l": label.strip(),
+                       "i": i})
+        for user in dict.fromkeys(body.hiring_manager_ids):
+            s.execute(text("INSERT INTO workspace.job_members (tenant_id, job_id, user_id, role)"
+                           " VALUES (:t, :j, :u, 'hiring_manager')"),
+                      {"t": t, "j": job_id, "u": user})
+
+    _refs_exist(s, write)
+
+
+def _pick_process(s: Session, a: Access, process_id: UUID) -> UUID:
+    """The current version of a process the member can see; archived ones can't be picked."""
+    p = _load(s, a, process_id)
+    if p.archived_at is not None:
+        raise Conflict("process_archived")
+    version: UUID = p.current_version_id
+    return version
+
+
+def create_job(current: CurrentSession, body: JobIn) -> Job:
+    if not identity.has_permission(current, "jobs.edit"):
+        raise Forbidden
+    a = identity.access(current)
+    _check_placement(current, a, body)
+    salary = ((body.salary_min, body.salary_max, body.salary_currency)
+              if identity.has_permission(current, "salary.view") else (None, None, None))
+    job_id = uuid7()
+    with tenant_session(_tenant(current)) as s:
+        _write_job(s, current, job_id, body, _pick_process(s, a, body.process_id), salary,
+                   insert=True)
+        identity.audit(s, current, "job.created", "job", job_id, {"status": body.status})
+        return _job(s, current, job_id)
+
+
+def save_job(current: CurrentSession, job_id: UUID, body: JobIn) -> Job:
+    """Saves the whole job. It stays on its process version unless another process is picked;
+    without salary.view the salary is kept as it was."""
+    a = identity.access(current)
+    with tenant_session(_tenant(current)) as s:
+        before = _job(s, current, job_id)
+        if not before.can_edit:
+            raise Forbidden
+        if (body.bu_id, body.team_id) != (before.bu_id, before.team_id):
+            _check_placement(current, a, body)
+        version_id = (s.execute(text("SELECT process_version_id FROM workspace.jobs"
+                                     " WHERE id = :id"), {"id": job_id}).scalar_one()
+                      if body.process_id == before.process.id
+                      else _pick_process(s, a, body.process_id))
+        salary = ((body.salary_min, body.salary_max, body.salary_currency)
+                  if before.salary_visible else tuple(s.execute(text(
+                      "SELECT salary_min, salary_max, salary_currency FROM workspace.jobs"
+                      " WHERE id = :id"), {"id": job_id}).one()))
+        _write_job(s, current, job_id, body, version_id, salary, insert=False)
+        after = _job(s, current, job_id)
+        old, new = before.model_dump(), after.model_dump()
+        fields = [f for f, keys in _GROUPS.items() if any(old[k] != new[k] for k in keys)]
+        # Field keys and the status only: no titles, names or salaries in the audit log.
+        if fields:
+            meta = {"fields": ",".join(fields)}
+            if "status" in fields:
+                meta["status"] = after.status
+            identity.audit(s, current, "job.updated", "job", job_id, meta)
+        return after
+
+
+def job_history(current: CurrentSession, job_id: UUID) -> list[JobHistoryEntry]:
+    """Who changed what and when, newest first."""
+    with tenant_session(_tenant(current)) as s:
+        _job(s, current, job_id)
+        return [JobHistoryEntry.model_validate({
+            "at": e.at, "actor_name": e.actor_name, "action": e.action.removeprefix("job."),
+            "fields": [f for f in e.metadata.get("fields", "").split(",") if f],
+            "status": e.metadata.get("status")})
+            for e in identity.object_history(s, "job", job_id)][::-1]

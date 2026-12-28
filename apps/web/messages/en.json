@@ -141,7 +141,8 @@
       "locked": "The Tenant admin role can't be changed, so nobody loses admin access.",
       "built_in": "Built-in roles can't be deleted. You can edit or reset them.",
       "not_built_in": "Only built-in roles can be reset.",
-      "unknown_permission": "One of the permissions isn't recognised. Reload and try again."
+      "unknown_permission": "One of the permissions isn't recognised. Reload and try again.",
+      "process_archived": "That process is archived. Pick another one."
     },
     "profile": "My profile",
     "roles": "Roles"
@@ -438,7 +439,7 @@
       "history": "History"
     },
     "jobsEmptyTitle": "No jobs use this process yet",
-    "jobsEmptyBody": "Jobs set up with this process show here, with their status.",
+    "jobsEmptyBody": "No job uses this process yet. Pick it when you create a job.",
     "history": {
       "empty": "No history yet.",
       "someone": "Someone",
@@ -461,5 +462,137 @@
         "reordered": "Changed the order of stages"
       }
     }
+  },
+  "picker": {
+    "remove": "Remove {name}",
+    "noResults": "Nothing matches “{query}”.",
+    "searching": "Searching…",
+    "matched": "matches “{name}”",
+    "add": "Add “{name}”"
+  },
+  "jobs": {
+    "title": "Jobs",
+    "new": "New job",
+    "newTitle": "New job",
+    "back": "All jobs",
+    "emptyTitle": "No jobs yet",
+    "emptyBody": "Create a job to describe the role. Sourcing, pipelines and dashboards all start from a job.",
+    "status": {
+      "draft": "Draft",
+      "open": "Open",
+      "on_hold": "On hold",
+      "closed_filled": "Closed, filled",
+      "closed_cancelled": "Closed, cancelled"
+    },
+    "filter": {
+      "label": "Show jobs",
+      "all": "All",
+      "closed": "Closed",
+      "empty": "No jobs here."
+    },
+    "openings": "{count, plural, one {# opening} other {# openings}}",
+    "workMode": {
+      "onsite": "On-site",
+      "hybrid": "Hybrid",
+      "remote": "Remote"
+    },
+    "noLocation": "No location yet",
+    "tabs": {
+      "label": "Job sections",
+      "overview": "Overview",
+      "activity": "Activity"
+    },
+    "sections": {
+      "basics": "Basics",
+      "where": "Location and work mode",
+      "skills": "Skills",
+      "qualifications": "Qualifications",
+      "team": "Team",
+      "process": "Recruitment process",
+      "pay": "Salary",
+      "notes": "Instructions for sourcing"
+    },
+    "fields": {
+      "title": "Job title",
+      "titlePlaceholder": "e.g. Data Engineer",
+      "titleHint": "Pick a suggestion so sourcing knows other names for the role.",
+      "description": "Job description",
+      "descriptionPlaceholder": "Paste or write the job description.",
+      "expMin": "Experience from (years)",
+      "expMax": "to (years)",
+      "status": "Status",
+      "target": "Target date",
+      "openings": "Openings",
+      "locations": "Cities",
+      "locationsPlaceholder": "Search a city",
+      "workMode": "Work mode",
+      "workModeNone": "Choose…",
+      "must": "Must-have skills",
+      "nice": "Nice-to-have skills",
+      "skillsPlaceholder": "Search a skill, e.g. SQL",
+      "education": "Education",
+      "educationPlaceholder": "e.g. BSc Computer Science, then Enter",
+      "certifications": "Certifications",
+      "certificationsPlaceholder": "e.g. AWS Solutions Architect, then Enter",
+      "bu": "Business unit",
+      "team": "Team",
+      "noTeam": "No team",
+      "owner": "Owner",
+      "managers": "Hiring managers",
+      "managersPlaceholder": "Search people",
+      "process": "Process",
+      "processHint": "Candidates move through these stages. Archived processes can't be picked.",
+      "processVersion": "Runs on version {version}.",
+      "processNewer": "Version {latest} exists; this job stays on version {version}.",
+      "salaryMin": "Salary from",
+      "salaryMax": "to",
+      "currency": "Currency",
+      "salaryHint": "Private: only people allowed to see salaries see this.",
+      "instructions": "Additional instructions",
+      "instructionsPlaceholder": "e.g. prefer product companies; notice period under 30 days"
+    },
+    "required": "Needed before the job leaves Draft.",
+    "draftHint": "A draft needs only a title, business unit and process. The rest is needed once it's open.",
+    "missing": "To leave Draft, fill in: {fields}.",
+    "invalid": "Check the highlighted fields.",
+    "create": "Create job",
+    "save": "Save",
+    "discard": "Discard",
+    "cancel": "Cancel",
+    "unsaved": "Unsaved changes",
+    "notCreated": "Not created yet",
+    "created": "{title} created.",
+    "saved": "Saved.",
+    "noProcess": "Create a recruitment process first: every job needs one.",
+    "noUnit": "Create a business unit first: every job belongs to one.",
+    "readOnly": "You can view this job but not change it.",
+    "credits": "Job titles and skills: ESCO (European Commission) and O*NET (U.S. Department of Labor). Cities: GeoNames.",
+    "history": {
+      "empty": "No activity yet.",
+      "someone": "Someone",
+      "created": "{actor} created this job",
+      "updated": "{actor} made changes",
+      "statusTo": "Status changed to {status}",
+      "field": {
+        "title": "Changed the title",
+        "description": "Changed the description",
+        "experience": "Changed the experience range",
+        "work_mode": "Changed the work mode",
+        "locations": "Changed the cities",
+        "openings": "Changed the openings",
+        "salary": "Changed the salary",
+        "status": "Changed the status",
+        "target_date": "Changed the target date",
+        "bu": "Moved to another business unit",
+        "team": "Changed the team",
+        "owner": "Changed the owner",
+        "hiring_managers": "Changed the hiring managers",
+        "skills": "Changed the skills",
+        "qualifications": "Changed the qualifications",
+        "process": "Changed the process",
+        "instructions": "Changed the instructions"
+      }
+    },
+    "updated": "Updated {when}"
   }
 }

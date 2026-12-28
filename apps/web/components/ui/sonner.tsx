@@ -11,6 +11,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      // Clear of the sticky save bar (desktop) and of the tab bar plus save bar (phone).
+      offset={{ bottom: "5rem" }}
+      mobileOffset={{ bottom: "calc(8rem + env(safe-area-inset-bottom))" }}
       icons={{
         success: (
           <CircleCheckIcon className="size-4" />

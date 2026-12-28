@@ -32,6 +32,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { useRun } from "@/lib/use-run";
+import { JobList } from "../../jobs/job-list";
 import { ProcessStatusBadge } from "../process-list";
 
 type Process = Schemas["Process"];
@@ -86,12 +87,14 @@ export function ProcessEditor({
   process,
   start,
   history = [],
+  jobs = [],
   units,
   teams,
 }: {
   process: Process | null; // null: a new draft, created on the first save
   start: Source;
   history?: HistoryItem[];
+  jobs?: Schemas["Job"][];
   units: Schemas["BusinessUnit"][];
   teams: Schemas["Team"][];
 }) {
@@ -222,8 +225,8 @@ export function ProcessEditor({
 
         {tab === "jobs" && (
           <div role="tabpanel" id="panel-jobs" aria-labelledby="tab-jobs">
-            {/* shortcut: jobs arrive in step 2d; until then no process is in use. */}
-            <EmptyState icon={BriefcaseIcon} title={t("jobsEmptyTitle")} body={t("jobsEmptyBody")} />
+            {/* Only jobs this person can see; the count above includes every job. */}
+            {jobs.length ? <JobList jobs={jobs} canCreate={false} filters={false} /> : <EmptyState icon={BriefcaseIcon} title={t("jobsEmptyTitle")} body={t("jobsEmptyBody")} />}
           </div>
         )}
         {tab === "history" && (
