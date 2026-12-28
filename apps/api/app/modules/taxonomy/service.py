@@ -1,10 +1,13 @@
-"""Taxonomy: shared reference data (places now; skills and titles later). Read-only for the app."""
+"""Taxonomy: shared reference data (places, skills, job titles). Read-only for the app."""
+
+from typing import Literal
+from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.db import engine
-from app.modules.taxonomy.schemas import Place
+from app.modules.taxonomy.schemas import Place, Skill, Title
 
 _COLUMNS = "geonames_id AS id, name, country_code, timezone"
 
@@ -33,3 +36,52 @@ def get_places(ids: list[int]) -> dict[int, Place]:
         rows = s.execute(text(f"SELECT {_COLUMNS} FROM taxonomy.places"
                               " WHERE geonames_id = ANY(:ids)"), {"ids": ids})
         return {r.id: Place(**r._mapping) for r in rows}
+
+
+def _plain(query: str) -> str:
+    # LIKE wildcards are stripped, so a query is always plain text.
+    return " ".join(query.lower().replace("\\", "").replace("%", "").replace("_", "").split())
+
+
+def _search(kind: Literal["skill", "title"], query: str, limit: int) -> list[dict[str, object]]:
+    """Concepts with a name in any language matching the query: exact, then starts-with, then a
+    word that starts with it, then contains (3+ characters); shorter names first."""
+    q = _plain(query)
+    if not q:
+        return []
+    table, labels, owner = {"skill": ("skills", "skill_labels", "skill_id"),
+                            "title": ("titles", "title_labels", "title_id")}[kind]
+    extra = ", c.kind" if kind == "skill" else ""
+    # Under 3 characters the trigram index can't help, so only names starting with it.
+    pattern = f"%{q}%" if len(q) >= 3 else f"{q}%"
+    with Session(engine) as s:
+        rows = s.execute(text(  # noqa: S608 (table names are literals)
+            f"WITH m AS (SELECT DISTINCT ON (l.{owner}) l.{owner} AS id, l.label,"
+            "  CASE WHEN lower(l.label) = :q THEN 0 WHEN lower(l.label) LIKE :prefix THEN 1"
+            "   WHEN lower(l.label) LIKE :word THEN 2 ELSE 3 END AS rank"
+            f" FROM taxonomy.{labels} l WHERE lower(l.label) LIKE :pattern"
+            # Ties go to the concept's own name, then the shorter name.
+            f" ORDER BY l.{owner}, rank, l.is_preferred DESC, length(l.label), l.label)"
+            f" SELECT c.id, c.preferred_label AS label{extra}, m.label AS matched"
+            f" FROM m JOIN taxonomy.{table} c ON c.id = m.id"
+            " ORDER BY m.rank, length(m.label), c.preferred_label LIMIT :n"),
+            {"q": q, "prefix": f"{q}%", "word": f"% {q}%", "pattern": pattern, "n": limit})
+        return [{**r._mapping, "matched": None if r.matched.lower() == r.label.lower()
+                 else r.matched} for r in rows]
+
+
+def search_skills(query: str, limit: int = 10) -> list[Skill]:
+    return [Skill.model_validate(r) for r in _search("skill", query, limit)]
+
+
+def search_titles(query: str, limit: int = 10) -> list[Title]:
+    return [Title.model_validate(r) for r in _search("title", query, limit)]
+
+
+def get_skills(ids: list[UUID]) -> dict[UUID, Skill]:
+    if not ids:
+        return {}
+    with Session(engine) as s:
+        rows = s.execute(text("SELECT id, preferred_label AS label, kind FROM taxonomy.skills"
+                              " WHERE id = ANY(:ids)"), {"ids": ids})
+        return {r.id: Skill.model_validate(r._mapping) for r in rows}

@@ -509,12 +509,16 @@ Task configuration lives in YAML in the repository (Arch §8), not in the databa
 ## 13. `taxonomy` (global, read-only to the app)
 
 ```
-taxonomy.skills           id PK · esco_uri? U · preferred_label · kind CHECK(skill, knowledge, tool, language)
+taxonomy.skills           id uuid PK · esco_uri? U · preferred_label (English) · kind CHECK(skill, knowledge, tool, language)
 taxonomy.skill_labels     skill_id FK · lang char(2) · label · is_preferred bool · PK (skill_id, lang, label)
-                          GIN trgm (label) · IX (lower(label))          -- synonym and fuzzy lookup
+                          IX (lower(label) text_pattern_ops) · GIN trgm (lower(label))   -- synonym and fuzzy lookup
 taxonomy.skill_relations  parent_id · child_id · kind CHECK(broader, related) · PK (parent_id, child_id, kind)
-taxonomy.titles           id PK · esco_uri? · onet_code? · preferred_label · seniority_hint?
-taxonomy.title_labels     title_id FK · lang · label · PK (title_id, lang, label) · GIN trgm (label)
+taxonomy.titles           id uuid PK · esco_uri? U · onet_code? U · preferred_label · seniority_hint?
+                          -- ESCO and O*NET occupations are separate rows; matching goes through labels
+taxonomy.title_labels     title_id FK · lang · label · is_preferred bool · PK (title_id, lang, label)
+                          IX (lower(label) text_pattern_ops) · GIN trgm (lower(label))
+                          -- loaded by app.modules.taxonomy.load_esco (ESCO CSVs: en, ar, fr, de, es)
+                          -- and load_onet (O*NET 31.1, CC BY 4.0, credited in the UI); upserts, never deletes
 taxonomy.companies        id PK · name · normalized_name · domain? · aliases text[] · GIN trgm (normalized_name)
 taxonomy.places           geonames_id int PK · name · ascii_name · alt_names text[] · country_code char(2)
                           admin1? · lat · lon · population int · timezone (IANA)
