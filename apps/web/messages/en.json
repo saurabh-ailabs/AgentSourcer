@@ -627,7 +627,115 @@
       "sourcingBody": "Soon this searches your talent bank first, then free public sources, and returns ranked, explained candidates. You'll see the cost before anything runs.",
       "dashboardTitle": "No numbers yet",
       "dashboardBody": "Funnel, time in stage and source mix for this job appear here once candidates move through it.",
-      "skills": "Skills"
+      "skills": "Skills",
+      "events": "Events",
+      "addEvent": "Add to an event",
+      "addEventPlaceholder": "Search events",
+      "eventAdded": "Added to {name}",
+      "eventFailed": "Couldn't add the job to that event. Try again."
+    },
+    "eventAddFailed": "The job was created, but couldn't be added to the event. Add it from the event page."
+  },
+  "events": {
+    "title": "Events",
+    "new": "New event",
+    "back": "All events",
+    "emptyTitle": "No events yet",
+    "emptyBody": "Group jobs under a hiring drive, campus visit or project to track them together.",
+    "filter": {
+      "label": "Show events",
+      "all": "All",
+      "empty": "No events match this filter."
+    },
+    "jobCount": "{count, plural, =0 {No jobs} one {# job} other {# jobs}}",
+    "type": {
+      "hiring_drive": "Hiring drive",
+      "campus": "Campus",
+      "location": "Location",
+      "project": "Project",
+      "custom": "Other"
+    },
+    "status": {
+      "planned": "Planned",
+      "active": "Active",
+      "closed": "Closed"
+    },
+    "tabs": {
+      "label": "Event sections",
+      "jobs": "Jobs",
+      "candidates": "Candidates",
+      "dashboard": "Dashboard",
+      "activity": "Activity"
+    },
+    "newTitle": "New event",
+    "newBody": "Add jobs to it after you create it.",
+    "editTitle": "Edit event",
+    "create": "Create event",
+    "save": "Save changes",
+    "saved": "Event saved",
+    "created": "{name} created",
+    "fields": {
+      "required": "Enter a name",
+      "endBeforeStart": "The end date can't be before the start date",
+      "name": "Name",
+      "namePlaceholder": "e.g. Bengaluru tech drive, March",
+      "type": "Type",
+      "status": "Status",
+      "start": "Starts",
+      "end": "Ends",
+      "description": "Description",
+      "descriptionPlaceholder": "What this event is for and who it's for",
+      "locations": "Cities",
+      "locationsPlaceholder": "Search for a city",
+      "units": "Business units",
+      "unitsPlaceholder": "Search business units",
+      "unitsHint": "People in these units can see the event.",
+      "owner": "Owner",
+      "team": "Team",
+      "noTeam": "No team",
+      "process": "Default process",
+      "noProcess": "None",
+      "processHint": "New jobs created from this event start with this process."
+    },
+    "view": {
+      "edit": "Edit",
+      "newJob": "New job",
+      "owner": "Owner: {name}",
+      "addJob": "Add a job",
+      "addJobPlaceholder": "Search your jobs",
+      "added": "Added {title}",
+      "addFailed": "Couldn't add the job. Try again.",
+      "removed": "Removed {title} from this event",
+      "removeFailed": "Couldn't remove the job. It's back in the list.",
+      "remove": "Remove",
+      "removeLabel": "Remove {title} from this event",
+      "noJobsTitle": "No jobs in this event",
+      "noJobsBody": "Add an existing job above, or create a new one.",
+      "candidatesTitle": "Candidates come later",
+      "candidatesBody": "You'll see everyone in this event's jobs here once pipelines are built.",
+      "dashboardTitle": "Dashboard comes later",
+      "dashboardBody": "Event numbers appear here once candidates move through jobs."
+    },
+    "history": {
+      "empty": "Nothing has changed yet.",
+      "someone": "Someone",
+      "aJob": "a job",
+      "created": "{actor} created the event",
+      "updated": "{actor} changed the event",
+      "job_added": "{actor} added {title}",
+      "job_removed": "{actor} removed {title}",
+      "field": {
+        "name": "Name",
+        "description": "Description",
+        "type": "Type",
+        "dates": "Dates",
+        "locations": "Cities",
+        "units": "Business units",
+        "owner": "Owner",
+        "team": "Team",
+        "process": "Default process",
+        "status": "Status"
+      }
     }
   }
 }

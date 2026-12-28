@@ -22,8 +22,9 @@ export function JobStatusBadge({ status }: { status: Status }) {
   return <StatusBadge icon={icon} label={t(status)} tone={status === "open" ? "info" : "muted"} />;
 }
 
-// Jobs as cards: title, status, where, openings and process. Also the process page's Jobs tab.
-export function JobList({ jobs, canCreate, filters = true }: { jobs: Job[]; canCreate: boolean; filters?: boolean }) {
+// Jobs as cards: title, status, where, openings and process. Also the process and event pages' Jobs tab.
+// `action` adds a control to each card (the event page's Remove), drawn above the card's link.
+export function JobList({ jobs, canCreate, filters = true, action }: { jobs: Job[]; canCreate: boolean; filters?: boolean; action?: (job: Job) => React.ReactNode }) {
   const t = useTranslations("jobs");
   const locale = useLocale();
   const [filter, setFilter] = useState<Filter>("all");
@@ -82,6 +83,7 @@ export function JobList({ jobs, canCreate, filters = true }: { jobs: Job[]; canC
               <span aria-hidden>·</span>
               <span className="break-words">{j.process.name}</span>
             </p>
+            {action && <div className="relative z-1 -mb-1 flex justify-end">{action(j)}</div>}
           </li>
         ))}
       </ul>

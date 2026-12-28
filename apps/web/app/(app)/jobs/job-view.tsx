@@ -3,14 +3,17 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowLeftIcon, ChartColumnIcon, ChevronDownIcon, KanbanIcon, PencilIcon, SparklesIcon, UsersIcon } from "lucide-react";
+import { toast } from "sonner";
+import { ArrowLeftIcon, CalendarDaysIcon, ChartColumnIcon, ChevronDownIcon, KanbanIcon, PencilIcon, SparklesIcon, UsersIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { cn } from "cn";
 import { EmptyState } from "@/components/empty-state";
 import { placeLabel } from "@/components/location-fields";
 import { PageHeader } from "@/components/page-header";
+import { SearchBox } from "@/components/search-picker";
 import { StageChip, type StageColor } from "@/components/stage-chip";
 import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
 import { JobForm } from "./job-form";
 import { JobStatusBadge } from "./job-list";
 
@@ -33,7 +36,7 @@ const DOT: Record<StageColor, string> = {
 };
 
 // The job page: read by default, Edit swaps in the form (Figma "Job · view" / "Job · edit").
-export function JobView({ job: initial, history, updated, ...lists }: Lists & { job: Job; history: JobHistoryItem[]; updated: string }) {
+export function JobView({ job: initial, history, updated, events, ...lists }: Lists & { job: Job; history: JobHistoryItem[]; updated: string; events: Schemas["Event"][] }) {
   const t = useTranslations("jobs");
   const v = useTranslations("jobs.view");
   const locale = useLocale();
@@ -70,6 +73,18 @@ export function JobView({ job: initial, history, updated, ...lists }: Lists & { 
           : null;
   const experience = job.exp_min !== null && job.exp_max !== null ? v("years", { min: job.exp_min, max: job.exp_max }) : null;
   const none = <span className="text-subtle-foreground">{v("none")}</span>;
+  // Events this job can join: ones I can edit that don't have it yet.
+  const searchEvents = (q: string) =>
+    events
+      .filter((x) => x.can_edit && !job.events.some((je) => je.id === x.id) && x.name.toLowerCase().includes(q.toLowerCase()))
+      .slice(0, 8)
+      .map((x) => ({ id: x.id, label: x.name }));
+  async function joinEvent(id: string, name: string) {
+    const res = await api.POST("/events/{event_id}/jobs", { params: { path: { event_id: id } }, body: { job_id: job.id } });
+    if (!res.response.ok) return toast.error(v("eventFailed"));
+    setJob({ ...job, events: [...job.events, { id, name }] });
+    toast.success(v("eventAdded", { name }));
+  }
   const actions = (
     <>
       {job.can_edit && (
@@ -193,6 +208,30 @@ export function JobView({ job: initial, history, updated, ...lists }: Lists & { 
                     </li>
                   ))}
                 </ol>
+              </Fold>
+              <Fold title={v("events")} summary={job.events.map((x) => x.name).join(", ")}>
+                {job.events.length ? (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {job.events.map((x) => (
+                      <li key={x.id}>
+                        <Link href={`/events/${x.id}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-md border bg-surface-subtle px-2 text-sm break-words hover:border-subtle-foreground focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none md:min-h-8">
+                          <CalendarDaysIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                          {x.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm">{none}</p>
+                )}
+                {events.some((x) => x.can_edit) && (
+                  <div className="grid gap-1.5">
+                    <label htmlFor="job-add-event" className="text-sm text-muted-foreground">
+                      {v("addEvent")}
+                    </label>
+                    <SearchBox id="job-add-event" placeholder={v("addEventPlaceholder")} search={searchEvents} onPick={(o) => void joinEvent(o.id, o.label)} />
+                  </div>
+                )}
               </Fold>
               {job.salary_visible && (
                 <Fold title={t("sections.pay")} summary={salary ?? ""}>

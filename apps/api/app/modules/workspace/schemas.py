@@ -167,6 +167,11 @@ class JobProcess(BaseModel):
     stages: list["Stage"]  # of the job's version, not the latest
 
 
+class EventRef(BaseModel):
+    id: UUID
+    name: str
+
+
 class Job(BaseModel):
     id: UUID
     title: str
@@ -192,6 +197,7 @@ class Job(BaseModel):
     education: list[str]
     certifications: list[str]
     process: JobProcess
+    events: list[EventRef]  # the ones this member can see
     additional_instructions: str | None
     can_edit: bool
     created_at: datetime
@@ -205,3 +211,60 @@ class JobHistoryEntry(BaseModel):
     action: Literal["created", "updated"]
     fields: list[JobField]
     status: JobStatus | None  # the new status, when it changed
+
+
+# --- Events (PRD §6.2) ----------------------------------------------------------------------
+EventType = Literal["hiring_drive", "campus", "location", "project", "custom"]
+EventStatus = Literal["planned", "active", "closed"]
+EventField = Literal["name", "description", "type", "dates", "locations", "units", "owner",
+                     "team", "process", "status"]
+
+
+class EventIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=2000)
+    type: EventType
+    status: EventStatus = "planned"
+    start_date: date | None = None
+    end_date: date | None = None
+    location_ids: list[int] = Field(default=[], max_length=20)
+    bu_ids: list[UUID] = Field(default=[], max_length=20)
+    owner_id: UUID | None = None  # defaults to the person creating it
+    team_id: UUID | None = None
+    default_process_id: UUID | None = None  # given to new jobs created inside the event
+
+    @model_validator(mode="after")
+    def _dates(self) -> "EventIn":
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValueError("end_date must be on or after start_date")
+        return self
+
+
+class Event(BaseModel):
+    id: UUID
+    name: str
+    description: str | None
+    type: EventType
+    status: EventStatus
+    start_date: date | None
+    end_date: date | None
+    locations: list[Place]
+    bu_ids: list[UUID]
+    owner_id: UUID
+    team_id: UUID | None
+    default_process_id: UUID | None
+    job_count: int  # every job in it, including ones this member can't see
+    can_edit: bool
+    updated_at: datetime
+
+
+class EventJobIn(BaseModel):
+    job_id: UUID
+
+
+class EventHistoryEntry(BaseModel):
+    at: datetime
+    actor_name: str
+    action: Literal["created", "updated", "job_added", "job_removed"]
+    fields: list[EventField]
+    job_title: str | None  # for job_added/removed, when the member can still see the job

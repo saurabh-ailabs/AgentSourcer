@@ -265,6 +265,11 @@ workspace.event_jobs       tenant_id · event_id · job_id · position int · PK
 workspace.event_locations  tenant_id · event_id · place_id · PK (event_id, place_id)
 workspace.event_bus        tenant_id · event_id · bu_id · PK (event_id, bu_id)
 ```
+- Who sees an event: tenant scope, its owner, members of its team, or (BU scope) members of one of its `event_bus`. Jobs and events owned by a team are open to every member of that team, whatever their role's scope (PRD §3.3).
+- Editing an event needs `events.edit` and that visibility. Adding or removing a job also needs the job to be visible to you; it never changes the job.
+- `end_date` ≥ `start_date` (CHECK). A new job started from an event takes its `default_process_id` and is added to the event after it is created (two calls, not one transaction).
+- Activity comes from `audit_log` (`event.created`, `event.updated` with field keys, `event.job_added` / `event.job_removed` with the job id).
+- Not built yet: `archived_at` use, `position` ordering in the UI.
 
 ### 6.4 Pipelines (§6.3–§6.6, §7.5)
 ```
