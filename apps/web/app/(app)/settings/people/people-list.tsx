@@ -16,8 +16,8 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { initials, memberId } from "@/lib/utils";
-import { RowMenu } from "../row-menu";
-import { useRun } from "../use-run";
+import { RowMenu } from "@/components/row-menu";
+import { useRun } from "@/lib/use-run";
 
 type Member = Schemas["Member"];
 type Role = Schemas["Role"];
@@ -87,23 +87,23 @@ export function PeopleList({
               <div className="grid min-w-0 flex-1 gap-1 md:grid-cols-[minmax(0,1fr)_10rem_13rem] md:items-center md:gap-4">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
-                    <span className="truncate">{name}</span>
+                    <span className="break-words">{name}</span>
                     {self && <span className="text-xs font-normal text-muted-foreground">({c("you")})</span>}
                     {m.status === "invited" && <StatusBadge icon={MailIcon} label={t("invited")} tone="info" />}
                     {off && <StatusBadge icon={BanIcon} label={t("deactivated")} tone="muted" />}
                   </p>
-                  <p className="truncate text-sm text-muted-foreground">
+                  <p className="text-sm break-words text-muted-foreground">
                     <span className="font-mono text-xs">{memberId(m.number)}</span>
                     {m.full_name && <> · {m.email}</>}
                   </p>
                 </div>
-                <p className="truncate text-sm text-muted-foreground">
+                <p className="text-sm break-words text-muted-foreground">
                   {m.role_name}
                   {m.bu_id && <> · {units.find((u) => u.id === m.bu_id)?.name}</>}
                 </p>
-                <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-                  {(m.place || m.timezone) && <MapPinIcon className="size-3.5 shrink-0" aria-hidden />}
-                  <span className="truncate">
+                <p className="flex min-w-0 items-start gap-1.5 text-sm text-muted-foreground">
+                  {(m.place || m.timezone) && <MapPinIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />}
+                  <span className="min-w-0 break-words">
                     {m.place && placeLabel(m.place, locale)}
                     {m.place && m.timezone && " · "}
                     {m.timezone && <span suppressHydrationWarning>{l("localTime", { time: localTime(m.timezone, locale) })}</span>}

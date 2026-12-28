@@ -185,6 +185,9 @@ Built-in roles (tenants can clone them and create custom roles):
 - **System templates** to start from: "Standard Tech Hiring", "Campus Hiring", "Volume / BPO Hiring", "Executive Search".
 - Build processes in a drag-and-drop editor (reorder stages and statuses, add or remove, preview).
 - **Editing a process that jobs already use:** adding stages and statuses is always allowed. Removing one that has candidates in it requires choosing where those candidates move. A change shows its impact ("affects 12 jobs, 340 candidates") before saving. Processes are versioned.
+- **Process status** (shown on each process, with a filter): **In use** (at least one job uses it), **Not used yet** (no job uses it), **Archived** (kept for the record; new jobs can't pick it, jobs already on it carry on, and it can't be edited until restored). Archiving never deletes; it can be undone and restored.
+- **History:** each process shows who changed what and when: created, renamed, description or sharing changed, stages added, removed, changed or reordered (with the version it made), archived and restored.
+- **Jobs tab:** each process lists the jobs that use it, with their status.
 - **Transitions:** any stage to any stage by default. Optional rules restrict transitions.
 - Every move is recorded: who, when, from → to, and an optional reason or note. Rejection reasons are a configurable list.
 

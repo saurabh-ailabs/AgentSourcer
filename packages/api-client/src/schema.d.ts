@@ -418,6 +418,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/process-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Templates */
+        get: operations["templates_process_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/processes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Processes */
+        get: operations["processes_processes_get"];
+        put?: never;
+        /** Create Process */
+        post: operations["create_process_processes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/processes/{process_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Process */
+        get: operations["process_processes__process_id__get"];
+        /** Save Process */
+        put: operations["save_process_processes__process_id__put"];
+        post?: never;
+        /** Archive Process */
+        delete: operations["archive_process_processes__process_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/processes/{process_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Process History */
+        get: operations["process_history_processes__process_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/processes/{process_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Process */
+        post: operations["restore_process_processes__process_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -481,6 +569,27 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HistoryEntry */
+        HistoryEntry: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Actor Name */
+            actor_name: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "archived" | "restored";
+            /** Version */
+            version: number | null;
+            /** Fields */
+            fields: ("name" | "description" | "sharing")[];
+            /** Changes */
+            changes: components["schemas"]["StageChange"][];
         };
         /** Invite */
         Invite: {
@@ -609,6 +718,70 @@ export interface components {
             /** Timezone */
             timezone: string;
         };
+        /** Process */
+        Process: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "tenant" | "bu" | "team" | "private";
+            /** Bu Id */
+            bu_id: string | null;
+            /** Team Id */
+            team_id: string | null;
+            /**
+             * Owner Id
+             * Format: uuid
+             */
+            owner_id: string;
+            /** Version */
+            version: number;
+            /** Stages */
+            stages: components["schemas"]["Stage"][];
+            /** Can Edit */
+            can_edit: boolean;
+            /** Archived */
+            archived: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "in_use" | "unused" | "archived";
+            /** Job Count */
+            job_count: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ProcessIn */
+        ProcessIn: {
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "tenant" | "bu" | "team" | "private";
+            /** Bu Id */
+            bu_id?: string | null;
+            /** Team Id */
+            team_id?: string | null;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Stages */
+            stages: components["schemas"]["StageIn"][];
+        };
         /**
          * Profile
          * @description Who someone is in the current workspace: number, location, working timezone.
@@ -676,6 +849,94 @@ export interface components {
             /** Permissions */
             permissions: string[];
         };
+        /** Stage */
+        Stage: {
+            /** Name */
+            name: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "sourced" | "screening" | "assessment" | "interview" | "offer" | "hired" | "rejected" | "custom";
+            /**
+             * Color
+             * @enum {string}
+             */
+            color: "slate" | "indigo" | "teal" | "sky" | "violet" | "pink" | "orange" | "lime";
+            /** Sla Days */
+            sla_days?: number | null;
+            /** Statuses */
+            statuses: components["schemas"]["Status"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** StageChange */
+        StageChange: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "added" | "removed" | "changed" | "reordered";
+            /** Stage */
+            stage?: string | null;
+        };
+        /** StageIn */
+        StageIn: {
+            /** Name */
+            name: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "sourced" | "screening" | "assessment" | "interview" | "offer" | "hired" | "rejected" | "custom";
+            /**
+             * Color
+             * @enum {string}
+             */
+            color: "slate" | "indigo" | "teal" | "sky" | "violet" | "pink" | "orange" | "lime";
+            /** Sla Days */
+            sla_days?: number | null;
+            /** Statuses */
+            statuses: components["schemas"]["StatusIn"][];
+        };
+        /** Status */
+        Status: {
+            /** Name */
+            name: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "not_started" | "in_progress" | "completed" | "failed_dropped";
+            /**
+             * Is Default
+             * @default false
+             */
+            is_default: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** StatusIn */
+        StatusIn: {
+            /** Name */
+            name: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "not_started" | "in_progress" | "completed" | "failed_dropped";
+            /**
+             * Is Default
+             * @default false
+             */
+            is_default: boolean;
+        };
         /** SwitchWorkspace */
         SwitchWorkspace: {
             /**
@@ -712,6 +973,17 @@ export interface components {
             lead_user_id?: string | null;
             /** Member Ids */
             member_ids?: string[];
+        };
+        /** Template */
+        Template: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Stages */
+            stages: components["schemas"]["StageIn"][];
         };
         /** TokenOnly */
         TokenOnly: {
@@ -1610,6 +1882,234 @@ export interface operations {
             header?: never;
             path: {
                 team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    templates_process_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"][];
+                };
+            };
+        };
+    };
+    processes_processes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Process"][];
+                };
+            };
+        };
+    };
+    create_process_processes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Process"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    process_processes__process_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                process_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Process"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_process_processes__process_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                process_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Process"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_process_processes__process_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                process_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    process_history_processes__process_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                process_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_process_processes__process_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                process_id: string;
             };
             cookie?: never;
         };

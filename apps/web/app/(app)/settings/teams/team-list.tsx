@@ -16,8 +16,8 @@ import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { withUndo } from "@/lib/undo";
 import { initials } from "@/lib/utils";
-import { RowMenu } from "../row-menu";
-import { useRun } from "../use-run";
+import { RowMenu } from "@/components/row-menu";
+import { useRun } from "@/lib/use-run";
 
 type Team = Schemas["Team"];
 type Member = Schemas["Member"];
@@ -97,11 +97,11 @@ export function TeamList({
               <li key={team.id} className="flex flex-col gap-4 rounded-lg border bg-surface p-4">
                 <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{team.name}</p>
+                    <p className="text-sm font-medium break-words">{team.name}</p>
                     {unit && (
                       <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                        <Building2Icon className="size-3.5" aria-hidden />
-                        <span className="truncate">{unit}</span>
+                        <Building2Icon className="size-3.5 shrink-0" aria-hidden />
+                        <span className="min-w-0 break-words">{unit}</span>
                       </p>
                     )}
                   </div>
@@ -116,7 +116,7 @@ export function TeamList({
                   )}
                 </div>
                 <div className="mt-auto flex items-center justify-between gap-3">
-                  <p className="min-w-0 truncate text-xs text-muted-foreground">
+                  <p className="min-w-0 text-xs break-words text-muted-foreground">
                     {lead ? t("leadLabel", { name: nameOf(lead) }) : t("membersCount", { count: people.length })}
                   </p>
                   {people.length > 0 && (

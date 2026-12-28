@@ -209,7 +209,8 @@ workspace.process_versions                      -- editing a process creates a n
 workspace.stages
   id PK · tenant_id · process_version_id (FK tenant) · name · position int
   type CHECK(sourced, screening, assessment, interview, offer, hired, rejected, custom)   -- A.1
-  color · sla_days? · auto_action jsonb?
+  color CHECK(slate, indigo, teal, sky, violet, pink, orange, lime)   -- DESIGN_SYSTEM §2.5
+  sla_days? CHECK(1–365) · auto_action jsonb?
   U (process_version_id, position)
 
 workspace.statuses
@@ -224,6 +225,8 @@ workspace.transition_rules                      -- none for a version = any stag
 workspace.rejection_reasons
   id PK · tenant_id · label · position int · active bool
 ```
+Process status is derived, not stored: `archived_at` set → archived; else any job on it → in use; else not used yet. History comes from `identity.audit_log` (actions `process.created/updated/archived/restored`, metadata = changed field keys and the new version number, never names) plus a stage diff between consecutive `process_versions`.
+
 System templates ("Standard Tech Hiring" and the others) live as JSON in the code and are **copied** into a tenant when used, so there are no cross-tenant template rows.
 
 ### 6.2 Jobs (§6.1)
@@ -658,6 +661,7 @@ The `compliance` module runs each delete through the owning module's service (Ar
 | `careers.applications.candidate_id / pipeline_entry_id` | `bank.candidates` / `workspace.pipeline_entries` |
 | Every `tenant_id`, `*_by`, `owner_id`, `user_id` | `identity.tenants` / `identity.users` |
 | `identity.memberships.place_id` | `taxonomy.places` |
+| `workspace.processes.bu_id / team_id / owner_id` | `identity.business_units` / `identity.teams` / `identity.memberships` |
 | Every `*_file_id` | `core.files` |
 
 ---

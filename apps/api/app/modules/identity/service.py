@@ -21,6 +21,7 @@ from app.core.db import engine
 from app.core.mail import send_email
 from app.core.tenant import tenant_session
 from app.modules.identity.schemas import (
+    AuditEntry,
     BusinessUnit,
     BusinessUnitIn,
     Invite,
@@ -549,6 +550,7 @@ class Access:
     user_id: UUID
     bu_ids: frozenset[UUID]  # business units in reach (scope bu or team)
     team_ids: frozenset[UUID]  # teams the member is in
+    home_bu_ids: frozenset[UUID] = frozenset()  # their own unit and its parent, any scope
 
     def reaches_bu(self, bu_id: UUID | None) -> bool:
         return self.scope == "tenant" or (bu_id is not None and bu_id in self.bu_ids)
@@ -567,6 +569,13 @@ def _access(s: Session, user_id: UUID) -> Access:
                          " WHERE m.user_id = :u AND m.status = 'active'"), {"u": user_id}).first()
     if row is None:
         return Access("own_assigned", user_id, frozenset(), frozenset())
+    # Something shared with "Engineering" is seen by people in Engineering and its sub-units.
+    home: set[UUID] = set()
+    if row.bu_id:
+        home = set(s.execute(text("SELECT id FROM identity.business_units WHERE id = :b UNION"
+                                  " SELECT parent_id FROM identity.business_units"
+                                  " WHERE id = :b AND parent_id IS NOT NULL"),
+                             {"b": row.bu_id}).scalars())
     teams = s.execute(text("SELECT t.id, t.bu_id FROM identity.teams t JOIN identity.team_members"
                            " tm ON tm.team_id = t.id WHERE tm.user_id = :u"), {"u": user_id}).all()
     bus: set[UUID] = set()
@@ -576,7 +585,8 @@ def _access(s: Session, user_id: UUID) -> Access:
                                  " WHERE id = :b OR parent_id = :b"), {"b": row.bu_id}).scalars())
     elif row.scope == "team":
         bus = {t.bu_id for t in teams if t.bu_id}
-    return Access(row.scope, user_id, frozenset(bus), frozenset(t.id for t in teams))
+    return Access(row.scope, user_id, frozenset(bus), frozenset(t.id for t in teams),
+                  frozenset(home))
 
 
 def access(current: CurrentSession) -> Access:
@@ -592,6 +602,23 @@ def _tenant(current: CurrentSession, permission: str | None = None) -> UUID:
     if current.tenant_id is None or (permission and not has_permission(current, permission)):
         raise Forbidden
     return current.tenant_id
+
+
+def audit(s: Session, current: CurrentSession, action: str, object_type: str,
+          object_id: UUID, metadata: dict[str, str] | None = None) -> None:
+    """Write an audit entry in the caller's transaction (other modules pass their session)."""
+    _audit(s, current, action, object_type, object_id, metadata)
+
+
+def object_history(s: Session, object_type: str, object_id: UUID) -> list[AuditEntry]:
+    """Audit rows for one object, oldest first, in the caller's tenant session."""
+    rows = s.execute(text(
+        "SELECT a.created_at, a.action, a.metadata, coalesce(nullif(u.full_name, ''), u.email,"
+        " '') AS actor FROM identity.audit_log a LEFT JOIN identity.users u ON u.id = a.actor_id"
+        " WHERE a.object_type = :ot AND a.object_id = :oid ORDER BY a.id"),
+        {"ot": object_type, "oid": object_id}).all()
+    return [AuditEntry(at=r.created_at, actor_name=r.actor, action=r.action,
+                       metadata={k: str(v) for k, v in r.metadata.items()}) for r in rows]
 
 
 def _audit(s: Session, current: CurrentSession, action: str, object_type: str,
