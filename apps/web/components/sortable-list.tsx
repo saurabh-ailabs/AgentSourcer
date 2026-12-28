@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { useTranslations } from "next-intl";
 import {
   closestCenter,
@@ -45,6 +46,9 @@ export function SortableList<T extends { key: string }>({
     total: items.length,
   });
 
+  // A React id keeps dnd-kit's generated aria ids the same on server and browser.
+  const id = useId();
+
   function onDragEnd({ active, over }: DragEndEvent) {
     if (!over || active.id === over.id) return;
     const from = items.findIndex((i) => i.key === active.id);
@@ -54,6 +58,7 @@ export function SortableList<T extends { key: string }>({
 
   return (
     <DndContext
+      id={id}
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={[verticalOnly]}

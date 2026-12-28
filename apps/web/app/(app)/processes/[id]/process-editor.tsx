@@ -11,6 +11,7 @@ import {
   ArrowUpIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  BriefcaseIcon,
   GripVerticalIcon,
   Loader2Icon,
   PlusIcon,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import type { Schemas } from "api-client";
 import { cn } from "cn";
+import { EmptyState } from "@/components/empty-state";
 import { Field } from "@/components/form";
 import { PageHeader } from "@/components/page-header";
 import { SharingFields, type Sharing } from "@/components/sharing-fields";
@@ -29,8 +31,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
+import { useRun } from "@/lib/use-run";
+import { ProcessStatusBadge } from "../process-list";
 
 type Process = Schemas["Process"];
+export type HistoryItem = Schemas["HistoryEntry"] & { when: string }; // `when` is formatted on the server
 type StageIn = Schemas["StageIn"];
 type StatusIn = Schemas["StatusIn"];
 // Editor rows carry a stable key for dragging and React; the API never sees it.
@@ -80,11 +85,13 @@ const move = <T,>(list: T[], from: number, to: number) => {
 export function ProcessEditor({
   process,
   start,
+  history = [],
   units,
   teams,
 }: {
   process: Process | null; // null: a new draft, created on the first save
   start: Source;
+  history?: HistoryItem[];
   units: Schemas["BusinessUnit"][];
   teams: Schemas["Team"][];
 }) {
@@ -97,7 +104,10 @@ export function ProcessEditor({
   const [version, setVersion] = useState(process?.version ?? 0);
   const [open, setOpen] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
-  const readOnly = !isNew && !process.can_edit;
+  const [tab, setTab] = useState<"setup" | "jobs" | "history">("setup");
+  const { run, pending: restoring } = useRun();
+  const archived = !isNew && process.status === "archived";
+  const readOnly = !isNew && (!process.can_edit || archived);
   const dirty = useMemo(() => isNew || JSON.stringify(toBody(draft)) !== JSON.stringify(toBody(fromProcess(base))), [isNew, draft, base]);
 
   // Leaving with unsaved changes asks first.
@@ -159,8 +169,69 @@ export function ProcessEditor({
           <ArrowLeftIcon className="size-4" aria-hidden />
           {t("back")}
         </Link>
-        {readOnly && <p className="rounded-md border bg-surface-subtle p-3 text-sm text-muted-foreground">{t("readOnly")}</p>}
+        {!isNew && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <ProcessStatusBadge status={process.status} />
+            <span>{t("version", { version })}</span>
+            <span aria-hidden>·</span>
+            <span>{t("jobCount", { count: process.job_count })}</span>
+          </div>
+        )}
+        {archived ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-surface-subtle p-3">
+            <p className="text-sm text-muted-foreground">{t("archivedBanner")}</p>
+            {process.can_edit && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={restoring}
+                onClick={async () => {
+                  const err = await run(() => api.POST("/processes/{process_id}/restore", { params: { path: { process_id: process.id } } }));
+                  if (err) toast.error(err);
+                  else toast.success(t("restored", { name: process.name }));
+                }}
+              >
+                {t("restore")}
+              </Button>
+            )}
+          </div>
+        ) : (
+          readOnly && <p className="rounded-md border bg-surface-subtle p-3 text-sm text-muted-foreground">{t("readOnly")}</p>
+        )}
         {isNew && <p className="rounded-md border bg-surface-subtle p-3 text-sm text-muted-foreground">{t("notSavedYet")}</p>}
+
+        {!isNew && (
+          <div role="tablist" aria-label={t("tabs.label")} className="-mb-2 flex gap-6 overflow-x-auto border-b">
+            {(["setup", "jobs", "history"] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                id={`tab-${key}`}
+                aria-selected={tab === key}
+                aria-controls={`panel-${key}`}
+                onClick={() => setTab(key)}
+                className="flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none aria-selected:border-primary aria-selected:font-medium aria-selected:text-foreground"
+              >
+                {t(`tabs.${key}`)}
+                {key === "jobs" && <span className="rounded-sm bg-surface-subtle px-1.5 text-xs tabular-nums text-muted-foreground">{process.job_count}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {tab === "jobs" && (
+          <div role="tabpanel" id="panel-jobs" aria-labelledby="tab-jobs">
+            {/* shortcut: jobs arrive in step 2d; until then no process is in use. */}
+            <EmptyState icon={BriefcaseIcon} title={t("jobsEmptyTitle")} body={t("jobsEmptyBody")} />
+          </div>
+        )}
+        {tab === "history" && (
+          <div role="tabpanel" id="panel-history" aria-labelledby="tab-history">
+            <HistoryList items={history} />
+          </div>
+        )}
+        <div role={isNew ? undefined : "tabpanel"} id="panel-setup" aria-labelledby={isNew ? undefined : "tab-setup"} hidden={tab !== "setup"} className="grid gap-6">
 
         <section className="grid gap-4 rounded-lg border bg-surface p-4 md:p-5" aria-labelledby="details">
           <h2 id="details" className="text-base font-semibold">
@@ -229,6 +300,7 @@ export function ProcessEditor({
             </Button>
           )}
         </section>
+        </div>
       </div>
 
       {!readOnly && (
@@ -253,6 +325,37 @@ export function ProcessEditor({
         </div>
       )}
     </>
+  );
+}
+
+function HistoryList({ items }: { items: HistoryItem[] }) {
+  const t = useTranslations("processes.history");
+  if (items.length === 0) return <p className="text-sm text-muted-foreground">{t("empty")}</p>;
+  return (
+    <ol className="grid gap-0">
+      {items.map((e, i) => (
+        <li key={i} className="relative grid gap-1 border-s ps-5 pb-5 last:pb-0">
+          <span aria-hidden className="absolute -start-1.5 top-1 size-3 rounded-full border-2 border-background bg-border" />
+          <p className="text-sm">
+            <span className="font-medium">{t(`action.${e.action}`, { actor: e.actor_name || t("someone") })}</span>
+            {e.version !== null && <span className="text-muted-foreground"> · {t("version", { version: e.version })}</span>}
+          </p>
+          <time className="text-xs text-muted-foreground" dateTime={e.at}>
+            {e.when}
+          </time>
+          {(e.fields.length > 0 || e.changes.length > 0) && (
+            <ul className="mt-1 grid gap-0.5 text-sm text-muted-foreground">
+              {e.fields.map((f) => (
+                <li key={f}>{t(`field.${f}`)}</li>
+              ))}
+              {e.changes.map((c, j) => (
+                <li key={j}>{t(`change.${c.kind}`, { stage: c.stage ?? "" })}</li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ol>
   );
 }
 

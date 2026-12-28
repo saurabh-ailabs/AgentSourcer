@@ -4,7 +4,7 @@ from fastapi import APIRouter
 
 from app.api.deps import Current
 from app.modules.workspace import service as workspace
-from app.modules.workspace.schemas import Process, ProcessIn, Template
+from app.modules.workspace.schemas import HistoryEntry, Process, ProcessIn, Template
 
 # Forbidden → 403, NotFound → 404, Conflict → 409: mapped once in main.py.
 router = APIRouter(tags=["processes"])
@@ -28,6 +28,11 @@ def create_process(body: ProcessIn, current: Current) -> Process:
 @router.get("/processes/{process_id}")
 def process(process_id: UUID, current: Current) -> Process:
     return workspace.get_process(current, process_id)
+
+
+@router.get("/processes/{process_id}/history")
+def process_history(process_id: UUID, current: Current) -> list[HistoryEntry]:
+    return workspace.history(current, process_id)
 
 
 @router.put("/processes/{process_id}")

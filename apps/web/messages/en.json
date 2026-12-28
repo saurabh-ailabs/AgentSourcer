@@ -411,6 +411,55 @@
     "cancel": "Cancel",
     "created": "{name} created",
     "notSavedYet": "This process isn't saved yet. Change anything you need, then press Create process.",
-    "notCreated": "Not created yet"
+    "notCreated": "Not created yet",
+    "status": {
+      "in_use": "In use",
+      "unused": "Not used yet",
+      "archived": "Archived"
+    },
+    "filter": {
+      "label": "Show processes",
+      "all": "All",
+      "empty": "No processes here.",
+      "hint": {
+        "in_use": "Jobs are running on these processes.",
+        "unused": "Ready to use. No job uses them yet.",
+        "archived": "Kept for the record. New jobs can't use them, and jobs already on one carry on."
+      }
+    },
+    "jobCount": "{count, plural, =0 {No jobs} one {# job} other {# jobs}}",
+    "restore": "Restore",
+    "restored": "{name} restored",
+    "archivedBanner": "This process is archived. New jobs can't use it and it can't be edited. Restore it to make changes.",
+    "tabs": {
+      "label": "Process sections",
+      "setup": "Setup",
+      "jobs": "Jobs",
+      "history": "History"
+    },
+    "jobsEmptyTitle": "No jobs use this process yet",
+    "jobsEmptyBody": "Jobs set up with this process show here, with their status.",
+    "history": {
+      "empty": "No history yet.",
+      "someone": "Someone",
+      "version": "saved as version {version}",
+      "action": {
+        "created": "{actor} created this process",
+        "updated": "{actor} made changes",
+        "archived": "{actor} archived it",
+        "restored": "{actor} restored it"
+      },
+      "field": {
+        "name": "Renamed the process",
+        "description": "Changed the description",
+        "sharing": "Changed who it's shared with"
+      },
+      "change": {
+        "added": "Added stage “{stage}”",
+        "removed": "Removed stage “{stage}”",
+        "changed": "Changed stage “{stage}”",
+        "reordered": "Changed the order of stages"
+      }
+    }
   }
 }

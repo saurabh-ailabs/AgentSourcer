@@ -225,6 +225,8 @@ workspace.transition_rules                      -- none for a version = any stag
 workspace.rejection_reasons
   id PK · tenant_id · label · position int · active bool
 ```
+Process status is derived, not stored: `archived_at` set → archived; else any job on it → in use; else not used yet. History comes from `identity.audit_log` (actions `process.created/updated/archived/restored`, metadata = changed field keys and the new version number, never names) plus a stage diff between consecutive `process_versions`.
+
 System templates ("Standard Tech Hiring" and the others) live as JSON in the code and are **copied** into a tenant when used, so there are no cross-tenant template rows.
 
 ### 6.2 Jobs (§6.1)

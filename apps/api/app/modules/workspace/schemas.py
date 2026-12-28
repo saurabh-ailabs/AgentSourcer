@@ -10,6 +10,9 @@ StageType = Literal["sourced", "screening", "assessment", "interview", "offer", 
 Category = Literal["not_started", "in_progress", "completed", "failed_dropped"]
 StageColor = Literal["slate", "indigo", "teal", "sky", "violet", "pink", "orange", "lime"]
 Visibility = Literal["tenant", "bu", "team", "private"]
+# in_use: jobs use it; unused: no job yet; archived: kept, but new jobs can't pick it.
+ProcessStatus = Literal["in_use", "unused", "archived"]
+DetailField = Literal["name", "description", "sharing"]
 
 
 class StatusIn(BaseModel):
@@ -72,7 +75,23 @@ class Process(BaseModel):
     stages: list[Stage]
     can_edit: bool
     archived: bool
+    status: ProcessStatus
+    job_count: int
     updated_at: datetime
+
+
+class StageChange(BaseModel):
+    kind: Literal["added", "removed", "changed", "reordered"]
+    stage: str | None = None  # None for "reordered"
+
+
+class HistoryEntry(BaseModel):
+    at: datetime
+    actor_name: str
+    action: Literal["created", "updated", "archived", "restored"]
+    version: int | None  # set when this change made a new version
+    fields: list[DetailField]
+    changes: list[StageChange]  # stage changes against the version before
 
 
 class Template(BaseModel):

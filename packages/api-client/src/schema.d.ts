@@ -472,6 +472,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/processes/{process_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Process History */
+        get: operations["process_history_processes__process_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/processes/{process_id}/restore": {
         parameters: {
             query?: never;
@@ -552,6 +569,27 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HistoryEntry */
+        HistoryEntry: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Actor Name */
+            actor_name: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "archived" | "restored";
+            /** Version */
+            version: number | null;
+            /** Fields */
+            fields: ("name" | "description" | "sharing")[];
+            /** Changes */
+            changes: components["schemas"]["StageChange"][];
         };
         /** Invite */
         Invite: {
@@ -714,6 +752,13 @@ export interface components {
             /** Archived */
             archived: boolean;
             /**
+             * Status
+             * @enum {string}
+             */
+            status: "in_use" | "unused" | "archived";
+            /** Job Count */
+            job_count: number;
+            /**
              * Updated At
              * Format: date-time
              */
@@ -827,6 +872,16 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /** StageChange */
+        StageChange: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "added" | "removed" | "changed" | "reordered";
+            /** Stage */
+            stage?: string | null;
         };
         /** StageIn */
         StageIn: {
@@ -2006,6 +2061,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    process_history_processes__process_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                process_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryEntry"][];
+                };
             };
             /** @description Validation Error */
             422: {

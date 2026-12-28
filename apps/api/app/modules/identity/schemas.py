@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 from zoneinfo import available_timezones
@@ -177,3 +178,11 @@ class TeamIn(BaseModel):
     bu_id: UUID | None = None
     lead_user_id: UUID | None = None
     member_ids: list[UUID] = Field(default_factory=list, max_length=500)
+
+
+class AuditEntry(BaseModel):
+    """One audit log row about an object, with the actor's display name for history screens."""
+    at: datetime
+    actor_name: str
+    action: str
+    metadata: dict[str, str]

@@ -5,13 +5,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Building2Icon, EyeIcon, GlobeIcon, LockIcon, PencilIcon, PlusIcon, UsersIcon, WorkflowIcon } from "lucide-react";
+import {
+  ArchiveIcon,
+  Building2Icon,
+  CircleCheckIcon,
+  CircleDashedIcon,
+  EyeIcon,
+  GlobeIcon,
+  LockIcon,
+  PencilIcon,
+  PlusIcon,
+  UsersIcon,
+  WorkflowIcon,
+} from "lucide-react";
 import type { Schemas } from "api-client";
 import { EmptyState } from "@/components/empty-state";
 import { Field } from "@/components/form";
 import { FormSheet } from "@/components/form-sheet";
 import { SharingFields, type Sharing } from "@/components/sharing-fields";
 import { StageChip } from "@/components/stage-chip";
+import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { withUndo } from "@/lib/undo";
@@ -22,6 +35,15 @@ type Process = Schemas["Process"];
 type Template = Schemas["Template"];
 
 export const SHARING_ICON = { tenant: GlobeIcon, bu: Building2Icon, team: UsersIcon, private: LockIcon };
+
+type Status = Process["status"];
+const FILTERS = ["all", "in_use", "unused", "archived"] as const;
+
+export function ProcessStatusBadge({ status }: { status: Status }) {
+  const t = useTranslations("processes.status");
+  const icon = { in_use: CircleCheckIcon, unused: CircleDashedIcon, archived: ArchiveIcon }[status];
+  return <StatusBadge icon={icon} label={t(status)} tone={status === "in_use" ? "info" : "muted"} />;
+}
 
 export function ProcessList({
   processes,
@@ -40,12 +62,33 @@ export function ProcessList({
   const c = useTranslations("common");
   const { run } = useRun();
   const [creating, setCreating] = useState(false);
-  const [hidden, setHidden] = useState<string[]>([]);
-  const visible = processes.filter((p) => !hidden.includes(p.id));
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
+  // Archive and restore show at once; the server list catches up on the next load.
+  const [changed, setChanged] = useState<Record<string, Status>>({});
+  const all = processes.map((p) => ({ ...p, status: changed[p.id] ?? p.status }));
+  const count = (f: (typeof FILTERS)[number]) => all.filter((p) => f === "all" || p.status === f).length;
+  // Archived ones sit last under All.
+  const visible = all
+    .filter((p) => filter === "all" || p.status === filter)
+    .sort((a, b) => Number(a.status === "archived") - Number(b.status === "archived"));
+  const mark = (id: string, status?: Status) =>
+    setChanged((c) => {
+      const next = { ...c };
+      if (status) next[id] = status;
+      else delete next[id];
+      return next;
+    });
+
+  async function restore(p: Process) {
+    const err = await run(() => api.POST("/processes/{process_id}/restore", { params: { path: { process_id: p.id } } }));
+    if (err) return toast.error(err);
+    mark(p.id, p.job_count ? "in_use" : "unused");
+    toast.success(t("restored", { name: p.name }));
+  }
 
   function archive(p: Process) {
-    setHidden((h) => [...h, p.id]);
-    const restore = () => setHidden((h) => h.filter((id) => id !== p.id));
+    mark(p.id, "archived");
+    const restore = () => mark(p.id);
     withUndo({
       message: t("archived", { name: p.name }),
       undoLabel: c("undo"),
@@ -69,11 +112,30 @@ export function ProcessList({
 
   return (
     <section className="grid gap-4">
-      {visible.length === 0 ? (
+      {processes.length === 0 ? (
         <EmptyState icon={WorkflowIcon} title={t("emptyTitle")} body={t("emptyBody")} action={newButton} />
       ) : (
         <>
-          <div className="flex justify-end">{newButton}</div>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            {/* Filters, not page tabs: buttons that say which one is on. */}
+            <div role="group" aria-label={t("filter.label")} className="-mb-px flex max-w-full gap-5 overflow-x-auto border-b">
+              {FILTERS.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={filter === f}
+                  onClick={() => setFilter(f)}
+                  className="flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none aria-pressed:border-primary aria-pressed:font-medium aria-pressed:text-foreground"
+                >
+                  {f === "all" ? t("filter.all") : t(`status.${f}`)}
+                  <span className="rounded-sm bg-surface-subtle px-1.5 text-xs tabular-nums text-muted-foreground">{count(f)}</span>
+                </button>
+              ))}
+            </div>
+            {newButton}
+          </div>
+          {filter !== "all" && <p className="text-sm text-muted-foreground">{t(`filter.hint.${filter}`)}</p>}
+          {visible.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{t("filter.empty")}</p>}
           <ul className="grid gap-3 md:grid-cols-2">
             {visible.map((p) => {
               const Icon = SHARING_ICON[p.visibility];
@@ -92,9 +154,17 @@ export function ProcessList({
                         </span>
                       </p>
                     </div>
+                    <ProcessStatusBadge status={p.status} />
                     {p.can_edit && (
-                      <div className="relative">
-                        <RowMenu name={p.name} items={[{ label: t("archive"), onSelect: () => archive(p), destructive: true }]} />
+                      <div className="relative -my-1">
+                        <RowMenu
+                          name={p.name}
+                          items={[
+                            p.status === "archived"
+                              ? { label: t("restore"), onSelect: () => void restore(p) }
+                              : { label: t("archive"), onSelect: () => archive(p), destructive: true },
+                          ]}
+                        />
                       </div>
                     )}
                   </div>
@@ -105,13 +175,16 @@ export function ProcessList({
                       </li>
                     ))}
                   </ol>
-                  {/* A visible way in; the whole card is also a link. */}
-                  <Button variant="secondary" size="sm" className="relative w-fit" asChild>
-                    <Link href={`/processes/${p.id}`} aria-label={`${p.can_edit ? t("edit") : t("view")}: ${p.name}`} tabIndex={-1}>
-                      {p.can_edit ? <PencilIcon aria-hidden /> : <EyeIcon aria-hidden />}
-                      {p.can_edit ? t("edit") : t("view")}
-                    </Link>
-                  </Button>
+                  <div className="mt-auto flex items-center justify-between gap-2">
+                    {/* A visible way in; the whole card is also a link. */}
+                    <Button variant="secondary" size="sm" className="relative w-fit" asChild>
+                      <Link href={`/processes/${p.id}`} aria-label={`${editable(p) ? t("edit") : t("view")}: ${p.name}`} tabIndex={-1}>
+                        {editable(p) ? <PencilIcon aria-hidden /> : <EyeIcon aria-hidden />}
+                        {editable(p) ? t("edit") : t("view")}
+                      </Link>
+                    </Button>
+                    <span className="text-xs text-muted-foreground">{t("jobCount", { count: p.job_count })}</span>
+                  </div>
                 </li>
               );
             })}
@@ -122,6 +195,8 @@ export function ProcessList({
     </section>
   );
 }
+
+const editable = (p: Process) => p.can_edit && p.status !== "archived";
 
 function CreateSheet({
   templates,

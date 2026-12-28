@@ -21,6 +21,7 @@ from app.core.db import engine
 from app.core.mail import send_email
 from app.core.tenant import tenant_session
 from app.modules.identity.schemas import (
+    AuditEntry,
     BusinessUnit,
     BusinessUnitIn,
     Invite,
@@ -607,6 +608,17 @@ def audit(s: Session, current: CurrentSession, action: str, object_type: str,
           object_id: UUID, metadata: dict[str, str] | None = None) -> None:
     """Write an audit entry in the caller's transaction (other modules pass their session)."""
     _audit(s, current, action, object_type, object_id, metadata)
+
+
+def object_history(s: Session, object_type: str, object_id: UUID) -> list[AuditEntry]:
+    """Audit rows for one object, oldest first, in the caller's tenant session."""
+    rows = s.execute(text(
+        "SELECT a.created_at, a.action, a.metadata, coalesce(nullif(u.full_name, ''), u.email,"
+        " '') AS actor FROM identity.audit_log a LEFT JOIN identity.users u ON u.id = a.actor_id"
+        " WHERE a.object_type = :ot AND a.object_id = :oid ORDER BY a.id"),
+        {"ot": object_type, "oid": object_id}).all()
+    return [AuditEntry(at=r.created_at, actor_name=r.actor, action=r.action,
+                       metadata={k: str(v) for k, v in r.metadata.items()}) for r in rows]
 
 
 def _audit(s: Session, current: CurrentSession, action: str, object_type: str,

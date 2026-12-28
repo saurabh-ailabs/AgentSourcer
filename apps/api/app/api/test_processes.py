@@ -90,10 +90,32 @@ def test_archive_and_restore(client: TestClient) -> None:
     ws = make_workspace(permissions=EDIT)
     sign_in(client, ws["user"])
     p = create(client, {"name": "Old", "visibility": "tenant"}).json()
+    assert p["status"] == "unused" and p["job_count"] == 0
     assert client.delete(f"/processes/{p['id']}").status_code == 204
-    assert client.get("/processes").json() == []
+    # Archived processes stay listed (with their status) and can't be edited until restored.
+    assert [x["status"] for x in client.get("/processes").json()] == ["archived"]
+    assert client.put(f"/processes/{p['id']}", json=as_body(p)).status_code == 403
     assert client.post(f"/processes/{p['id']}/restore").status_code == 204
-    assert [x["name"] for x in client.get("/processes").json()] == ["Old"]
+    assert [x["status"] for x in client.get("/processes").json()] == ["unused"]
+
+
+def test_history(client: TestClient) -> None:
+    ws = make_workspace(permissions=EDIT)
+    sign_in(client, ws["user"])
+    two = ONE_STAGE + [{**ONE_STAGE[0], "name": "Screen"}]
+    p = create(client, {"name": "H", "visibility": "tenant", "stages": two}).json()
+    client.put(f"/processes/{p['id']}", json=as_body(p))  # no change: no entry
+    body = {**as_body(p), "name": "H2", "visibility": "private"}
+    body["stages"] = [{**body["stages"][1], "sla_days": 5}, {**body["stages"][0], "name": "Fresh"}]
+    client.put(f"/processes/{p['id']}", json=body)
+    client.delete(f"/processes/{p['id']}")
+    h = client.get(f"/processes/{p['id']}/history").json()
+    assert [(e["action"], e["version"]) for e in h] == [
+        ("archived", None), ("updated", 2), ("created", 1)]
+    assert h[1]["fields"] == ["name", "sharing"]
+    assert {(c["kind"], c["stage"]) for c in h[1]["changes"]} == {
+        ("added", "Fresh"), ("removed", "New"), ("changed", "Screen")}
+    assert h[2]["actor_name"] and h[2]["changes"] == []
 
 
 def test_sharing_and_edit_rights(client: TestClient) -> None:
@@ -134,6 +156,7 @@ def test_other_tenants_processes_are_not_found(client: TestClient) -> None:
     assert client.get(f"/processes/{p['id']}").status_code == 404
     assert client.put(f"/processes/{p['id']}", json=as_body(p)).status_code == 404
     assert client.delete(f"/processes/{p['id']}").status_code == 404
+    assert client.get(f"/processes/{p['id']}/history").status_code == 404
     assert client.get("/processes").json() == []
     # Sharing with another tenant's business unit is refused.
     foreign = create(client, {"name": "x", "visibility": "bu",

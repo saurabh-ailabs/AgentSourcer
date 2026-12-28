@@ -12,9 +12,13 @@ from app.core.tenant import tenant_session
 from app.modules.identity import service as identity
 from app.modules.identity.service import Access, CurrentSession, Forbidden, NotFound
 from app.modules.workspace.schemas import (
+    DetailField,
+    HistoryEntry,
     Process,
     ProcessIn,
+    ProcessStatus,
     Stage,
+    StageChange,
     StageIn,
     Status,
     Template,
@@ -65,10 +69,15 @@ _SELECT = ("SELECT p.id, p.name, p.description, p.visibility, p.bu_id, p.team_id
 
 
 def _process(s: Session, a: Access, permitted: bool, r: Any) -> Process:
+    # shortcut: no jobs table yet, so nothing is in use; count workspace.jobs in step 2d.
+    job_count = 0
+    status: ProcessStatus = ("archived" if r.archived_at else "in_use" if job_count
+                             else "unused")
     return Process(id=r.id, name=r.name, description=r.description, visibility=r.visibility,
                    bu_id=r.bu_id, team_id=r.team_id, owner_id=r.owner_id, version=r.version,
                    stages=_stages(s, r.current_version_id), can_edit=_edits(a, r, permitted),
-                   archived=r.archived_at is not None, updated_at=r.updated_at)
+                   archived=r.archived_at is not None, status=status, job_count=job_count,
+                   updated_at=r.updated_at)
 
 
 def list_templates() -> list[Template]:
@@ -79,7 +88,7 @@ def list_processes(current: CurrentSession) -> list[Process]:
     a = identity.access(current)
     permitted = identity.has_permission(current, "processes.edit")
     with tenant_session(_tenant(current)) as s:
-        rows = s.execute(text(_SELECT + " WHERE p.archived_at IS NULL ORDER BY lower(p.name)"))
+        rows = s.execute(text(_SELECT + " ORDER BY lower(p.name)"))
         return [_process(s, a, permitted, r) for r in rows if _sees(a, r)]
 
 
@@ -104,12 +113,14 @@ def _tenant(current: CurrentSession) -> UUID:
 
 
 def _new_version(s: Session, current: CurrentSession, process_id: UUID,
-                 stages: list[StageIn]) -> UUID:
+                 stages: list[StageIn]) -> int:
     version_id = uuid7()
-    s.execute(text("INSERT INTO workspace.process_versions (id, tenant_id, process_id, version,"
-                   " created_by) VALUES (:id, :t, :p, (SELECT coalesce(max(version), 0) + 1"
-                   " FROM workspace.process_versions WHERE process_id = :p), :u)"),
-              {"id": version_id, "t": current.tenant_id, "p": process_id, "u": current.user_id})
+    version: int = s.execute(text(
+        "INSERT INTO workspace.process_versions (id, tenant_id, process_id, version,"
+        " created_by) VALUES (:id, :t, :p, (SELECT coalesce(max(version), 0) + 1"
+        " FROM workspace.process_versions WHERE process_id = :p), :u) RETURNING version"),
+        {"id": version_id, "t": current.tenant_id, "p": process_id,
+         "u": current.user_id}).scalar_one()
     for position, stage in enumerate(stages):
         stage_id = uuid7()
         s.execute(text("INSERT INTO workspace.stages (id, tenant_id, process_version_id, name,"
@@ -127,7 +138,7 @@ def _new_version(s: Session, current: CurrentSession, process_id: UUID,
                        "d": status.is_default})
     s.execute(text("UPDATE workspace.processes SET current_version_id = :v, updated_at = now()"
                    " WHERE id = :p"), {"v": version_id, "p": process_id})
-    return version_id
+    return version
 
 
 def _share_target_exists(s: Session, fn: Any) -> Any:
@@ -150,8 +161,9 @@ def create_process(current: CurrentSession, body: ProcessIn) -> Process:
             {"id": process_id, "t": current.tenant_id, "n": body.name.strip(),
              "d": (body.description or "").strip() or None, "vis": body.visibility,
              "b": body.bu_id, "tm": body.team_id, "o": current.user_id}))
-        _new_version(s, current, process_id, body.stages)
-        identity.audit(s, current, "process.created", "process", process_id)
+        version = _new_version(s, current, process_id, body.stages)
+        identity.audit(s, current, "process.created", "process", process_id,
+                       {"version": str(version)})
     return get_process(current, process_id)
 
 
@@ -173,9 +185,18 @@ def save_process(current: CurrentSession, process_id: UUID, body: ProcessIn) -> 
                  " bu_id = :b, team_id = :tm, updated_at = now() WHERE id = :id"),
             {"id": process_id, "n": body.name.strip(), "d": (body.description or "").strip()
              or None, "vis": body.visibility, "b": body.bu_id, "tm": body.team_id}))
+        checks: list[tuple[DetailField, bool]] = [
+            ("name", r.name != body.name.strip()),
+            ("description", (r.description or "") != (body.description or "").strip()),
+            ("sharing", (r.visibility, r.bu_id, r.team_id)
+             != (body.visibility, body.bu_id, body.team_id))]
+        fields = [f for f, changed in checks if changed]
+        meta = {"fields": ",".join(fields)} if fields else {}
         if _structure(_stages(s, r.current_version_id)) != _structure(body.stages):
-            _new_version(s, current, process_id, body.stages)
-        identity.audit(s, current, "process.updated", "process", process_id)
+            meta["version"] = str(_new_version(s, current, process_id, body.stages))
+        # Field keys and a version number only: names stay out of the audit log.
+        if meta:
+            identity.audit(s, current, "process.updated", "process", process_id, meta)
     return get_process(current, process_id)
 
 
@@ -192,3 +213,36 @@ def set_archived(current: CurrentSession, process_id: UUID, archived: bool) -> N
         identity.audit(s, current, "process.archived" if archived else "process.restored",
                        "process", process_id)
 
+
+
+def _diff(old: list[Stage], new: list[Stage]) -> list[StageChange]:
+    """Stage changes between two versions, matched by stage name."""
+    before = {st.name: st for st in old}
+    after = {st.name: st for st in new}
+    changes = [StageChange(kind="added", stage=n) for n in after if n not in before]
+    changes += [StageChange(kind="removed", stage=n) for n in before if n not in after]
+    changes += [StageChange(kind="changed", stage=n) for n in after
+                if n in before and _structure([before[n]]) != _structure([after[n]])]
+    if [n for n in before if n in after] != [n for n in after if n in before]:
+        changes.append(StageChange(kind="reordered"))
+    return changes
+
+
+def history(current: CurrentSession, process_id: UUID) -> list[HistoryEntry]:
+    """Who changed what and when, newest first; stage changes come from the saved versions."""
+    a = identity.access(current)
+    with tenant_session(_tenant(current)) as s:
+        _load(s, a, process_id)
+        versions: dict[int, UUID] = dict(s.execute(text(
+            "SELECT version, id FROM workspace.process_versions WHERE process_id = :p"),
+            {"p": process_id}).all())
+        entries = []
+        for e in identity.object_history(s, "process", process_id):
+            version = int(e.metadata["version"]) if "version" in e.metadata else None
+            changes = (_diff(_stages(s, versions[version - 1]), _stages(s, versions[version]))
+                       if version and version - 1 in versions else [])
+            fields = [f for f in e.metadata.get("fields", "").split(",") if f]
+            entries.append(HistoryEntry.model_validate({
+                "at": e.at, "actor_name": e.actor_name, "version": version, "fields": fields,
+                "action": e.action.removeprefix("process."), "changes": changes}))
+        return entries[::-1]
