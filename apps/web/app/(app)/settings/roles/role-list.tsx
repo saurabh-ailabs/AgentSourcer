@@ -28,6 +28,9 @@ const GROUPS = {
   data: ["data.export", "audit.view"],
 } as const;
 
+// next-intl reads dots as nesting, so "users.manage" is stored as "users_manage".
+const key = (permission: string) => permission.replace(".", "_");
+
 // What the sheet edits: an existing role, or a new one (blank or copied).
 type Draft = { id?: string; name: string; scope: Scope; permissions: string[] };
 
@@ -206,8 +209,8 @@ function RoleSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
                       onChange={() => toggle(p)}
                     />
                     <span className="grid gap-0.5">
-                      <span className="text-sm font-medium">{t(`perm.${p}`)}</span>
-                      <span className="text-xs text-muted-foreground">{t(`permHint.${p}`)}</span>
+                      <span className="text-sm font-medium">{t(`perm.${key(p)}`)}</span>
+                      <span className="text-xs text-muted-foreground">{t(`permHint.${key(p)}`)}</span>
                     </span>
                   </label>
                 </li>
