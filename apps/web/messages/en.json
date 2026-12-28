@@ -312,7 +312,7 @@
     "title": "Processes",
     "new": "New process",
     "newTitle": "New process",
-    "newBody": "Start from a template and change anything later. Jobs use a process to move candidates through stages.",
+    "newBody": "Pick a starting point. You can change everything on the next screen; nothing is saved until you create it.",
     "startFrom": "Start from",
     "blank": "Blank",
     "blankBody": "One stage to build on.",
@@ -323,7 +323,7 @@
     "emptyBody": "Start from a template such as Standard Tech Hiring, then rename stages to fit how your team hires.",
     "stagesCount": "{count, plural, one {# stage} other {# stages}}",
     "version": "Version {version}",
-    "archived": "{name} archived",
+    "archived": "{name} archived. Nothing is deleted.",
     "archive": "Archive",
     "open": "Open",
     "sharing": "Shared with",
@@ -404,6 +404,13 @@
     "movedOver": "{name} is now at position {position} of {total}.",
     "dropped": "{name} dropped at position {position} of {total}.",
     "cancelled": "Reordering cancelled. {name} is back where it was.",
-    "dragStatus": "Drag {name} to reorder"
+    "dragStatus": "Drag {name} to reorder",
+    "continue": "Continue",
+    "edit": "Edit",
+    "view": "View",
+    "cancel": "Cancel",
+    "created": "{name} created",
+    "notSavedYet": "This process isn't saved yet. Change anything you need, then press Create process.",
+    "notCreated": "Not created yet"
   }
 }

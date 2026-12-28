@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Building2Icon, GlobeIcon, LockIcon, PlusIcon, UsersIcon, WorkflowIcon } from "lucide-react";
+import { Building2Icon, EyeIcon, GlobeIcon, LockIcon, PencilIcon, PlusIcon, UsersIcon, WorkflowIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { EmptyState } from "@/components/empty-state";
 import { Field } from "@/components/form";
@@ -105,6 +105,13 @@ export function ProcessList({
                       </li>
                     ))}
                   </ol>
+                  {/* A visible way in; the whole card is also a link. */}
+                  <Button variant="secondary" size="sm" className="relative w-fit" asChild>
+                    <Link href={`/processes/${p.id}`} aria-label={`${p.can_edit ? t("edit") : t("view")}: ${p.name}`} tabIndex={-1}>
+                      {p.can_edit ? <PencilIcon aria-hidden /> : <EyeIcon aria-hidden />}
+                      {p.can_edit ? t("edit") : t("view")}
+                    </Link>
+                  </Button>
                 </li>
               );
             })}
@@ -129,13 +136,11 @@ function CreateSheet({
 }) {
   const t = useTranslations("processes");
   const f = useTranslations("form");
-  const e403 = useTranslations("settings.errors");
   const router = useRouter();
   const [template, setTemplate] = useState<string | null>(templates[0]?.key ?? null);
   const [name, setName] = useState(templates[0]?.name ?? "");
   const [sharing, setSharing] = useState<Sharing>({ visibility: "tenant", bu_id: null, team_id: null });
   const [error, setError] = useState<string>();
-  const [saving, setSaving] = useState(false);
 
   function pick(key: string | null) {
     // Keep a name the user typed; otherwise follow the template.
@@ -144,19 +149,20 @@ function CreateSheet({
     setTemplate(key);
   }
 
-  async function submit(e: React.FormEvent) {
+  // Nothing is saved here: the editor creates the process when the user presses Create.
+  function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return setError(f("required"));
-    setSaving(true);
-    const { data, response } = await api.POST("/processes", { body: { name: name.trim(), template, ...sharing } });
-    setSaving(false);
-    if (!data) return setError(response.status === 403 ? e403("forbidden") : f("genericError"));
-    router.push(`/processes/${data.id}`);
+    const q = new URLSearchParams({ name: name.trim(), visibility: sharing.visibility });
+    if (template) q.set("template", template);
+    if (sharing.bu_id) q.set("bu_id", sharing.bu_id);
+    if (sharing.team_id) q.set("team_id", sharing.team_id);
+    router.push(`/processes/new?${q}`);
   }
 
   const options = [...templates.map((x) => ({ key: x.key, name: x.name, body: x.description, stages: x.stages })), { key: null, name: t("blank"), body: t("blankBody"), stages: [] }];
   return (
-    <FormSheet open onOpenChange={(o) => !o && onClose()} title={t("newTitle")} description={t("newBody")} submitLabel={t("create")} pending={saving} onSubmit={submit}>
+    <FormSheet open onOpenChange={(o) => !o && onClose()} title={t("newTitle")} description={t("newBody")} submitLabel={t("continue")} pending={false} onSubmit={submit}>
       <fieldset className="grid gap-2">
         <legend className="mb-1.5 text-sm font-medium">{t("startFrom")}</legend>
         {options.map((o) => (

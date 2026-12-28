@@ -37,15 +37,25 @@ type StatusIn = Schemas["StatusIn"];
 type DStatus = StatusIn & { key: string };
 type DStage = Omit<StageIn, "statuses"> & { key: string; statuses: DStatus[] };
 type Draft = { name: string; description: string; sharing: Sharing; stages: DStage[] };
+// A saved process, or a new draft from a template (no ids yet).
+type Source = Omit<Schemas["ProcessIn"], "stages"> & {
+  stages: (Omit<StageIn, "statuses"> & { id?: string; statuses: (StatusIn & { id?: string })[] })[];
+};
 
 const TYPES: StageIn["type"][] = ["sourced", "screening", "assessment", "interview", "offer", "hired", "rejected", "custom"];
 const CATEGORIES: StatusIn["category"][] = ["not_started", "in_progress", "completed", "failed_dropped"];
 
-const fromProcess = (p: Process): Draft => ({
+// New rows get index-based keys so server and browser render the same ids.
+const fromProcess = (p: Source): Draft => ({
   name: p.name,
   description: p.description ?? "",
-  sharing: { visibility: p.visibility, bu_id: p.bu_id, team_id: p.team_id },
-  stages: p.stages.map((s) => ({ ...s, key: s.id, statuses: s.statuses.map((x) => ({ ...x, key: x.id })) })),
+  sharing: { visibility: p.visibility, bu_id: p.bu_id ?? null, team_id: p.team_id ?? null },
+  stages: p.stages.map((s, i) => ({
+    ...s,
+    sla_days: s.sla_days ?? null,
+    key: s.id ?? `n${i}`,
+    statuses: s.statuses.map((x, j) => ({ ...x, key: x.id ?? `n${i}-${j}` })),
+  })),
 });
 
 const toBody = (d: Draft): Schemas["ProcessIn"] => ({
@@ -69,22 +79,26 @@ const move = <T,>(list: T[], from: number, to: number) => {
 
 export function ProcessEditor({
   process,
+  start,
   units,
   teams,
 }: {
-  process: Process;
+  process: Process | null; // null: a new draft, created on the first save
+  start: Source;
   units: Schemas["BusinessUnit"][];
   teams: Schemas["Team"][];
 }) {
   const t = useTranslations("processes");
+  const e = useTranslations("settings.errors");
   const router = useRouter();
-  const [draft, setDraft] = useState(() => fromProcess(process));
-  const [saved, setSaved] = useState(() => JSON.stringify(toBody(fromProcess(process))));
-  const [version, setVersion] = useState(process.version);
+  const isNew = process === null;
+  const [base, setBase] = useState<Source>(start);
+  const [draft, setDraft] = useState(() => fromProcess(start));
+  const [version, setVersion] = useState(process?.version ?? 0);
   const [open, setOpen] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
-  const readOnly = !process.can_edit;
-  const dirty = useMemo(() => JSON.stringify(toBody(draft)) !== saved, [draft, saved]);
+  const readOnly = !isNew && !process.can_edit;
+  const dirty = useMemo(() => isNew || JSON.stringify(toBody(draft)) !== JSON.stringify(toBody(fromProcess(base))), [isNew, draft, base]);
 
   // Leaving with unsaved changes asks first.
   useEffect(() => {
@@ -120,25 +134,33 @@ export function ProcessEditor({
       return toast.error(t("invalid"));
     }
     setSaving(true);
+    if (isNew) {
+      const { data, response } = await api.POST("/processes", { body });
+      setSaving(false);
+      if (!data) return toast.error(response.status === 403 ? e("forbidden") : t("invalid"));
+      toast.success(t("created", { name: data.name }));
+      return router.replace(`/processes/${data.id}`);
+    }
     const { data } = await api.PUT("/processes/{process_id}", { params: { path: { process_id: process.id } }, body });
     setSaving(false);
     if (!data) return toast.error(t("invalid"));
     toast.success(data.version !== version ? t("savedVersion", { version: data.version }) : t("saved"));
     setVersion(data.version);
+    setBase(data);
     setDraft(fromProcess(data));
-    setSaved(JSON.stringify(toBody(fromProcess(data))));
     router.refresh();
   }
 
   return (
     <>
-      <PageHeader title={draft.name || process.name} />
+      <PageHeader title={draft.name || t("newTitle")} />
       <div className="mx-auto grid w-full max-w-3xl gap-6 p-4 md:p-5 xl:p-6">
         <Link href="/processes" className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeftIcon className="size-4" aria-hidden />
           {t("back")}
         </Link>
         {readOnly && <p className="rounded-md border bg-surface-subtle p-3 text-sm text-muted-foreground">{t("readOnly")}</p>}
+        {isNew && <p className="rounded-md border bg-surface-subtle p-3 text-sm text-muted-foreground">{t("notSavedYet")}</p>}
 
         <section className="grid gap-4 rounded-lg border bg-surface p-4 md:p-5" aria-labelledby="details">
           <h2 id="details" className="text-base font-semibold">
@@ -213,13 +235,19 @@ export function ProcessEditor({
         // Sticky inside the content column: sits above the phone tab bar, beside the sidebar.
         <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 mt-auto border-t bg-background/95 backdrop-blur md:bottom-0">
           <div className="mx-auto flex w-full max-w-3xl items-center justify-end gap-2 p-3 md:px-5">
-            {dirty && <p className="me-auto text-sm text-muted-foreground" role="status">{t("unsaved")}</p>}
-            <Button variant="ghost" disabled={!dirty || saving} onClick={() => setDraft(fromProcess(process))}>
-              {t("discard")}
-            </Button>
+            {dirty && <p className="me-auto text-sm text-muted-foreground" role="status">{isNew ? t("notCreated") : t("unsaved")}</p>}
+            {isNew ? (
+              <Button variant="ghost" asChild>
+                <Link href="/processes">{t("cancel")}</Link>
+              </Button>
+            ) : (
+              <Button variant="ghost" disabled={!dirty || saving} onClick={() => setDraft(fromProcess(base))}>
+                {t("discard")}
+              </Button>
+            )}
             <Button disabled={!dirty || saving} onClick={() => void save()}>
               {saving && <Loader2Icon className="animate-spin" aria-hidden />}
-              {t("save")}
+              {isNew ? t("create") : t("save")}
             </Button>
           </div>
         </div>

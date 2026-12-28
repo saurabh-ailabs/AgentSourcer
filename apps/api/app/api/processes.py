@@ -4,7 +4,7 @@ from fastapi import APIRouter
 
 from app.api.deps import Current
 from app.modules.workspace import service as workspace
-from app.modules.workspace.schemas import Process, ProcessCreate, ProcessIn, Template
+from app.modules.workspace.schemas import Process, ProcessIn, Template
 
 # Forbidden → 403, NotFound → 404, Conflict → 409: mapped once in main.py.
 router = APIRouter(tags=["processes"])
@@ -21,7 +21,7 @@ def processes(current: Current) -> list[Process]:
 
 
 @router.post("/processes", status_code=201)
-def create_process(body: ProcessCreate, current: Current) -> Process:
+def create_process(body: ProcessIn, current: Current) -> Process:
     return workspace.create_process(current, body)
 
 

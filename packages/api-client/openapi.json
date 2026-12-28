@@ -1111,7 +1111,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProcessCreate"
+                "$ref": "#/components/schemas/ProcessIn"
               }
             }
           },
@@ -1954,67 +1954,6 @@
           "updated_at"
         ],
         "title": "Process"
-      },
-      "ProcessCreate": {
-        "properties": {
-          "visibility": {
-            "type": "string",
-            "enum": [
-              "tenant",
-              "bu",
-              "team",
-              "private"
-            ],
-            "title": "Visibility"
-          },
-          "bu_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bu Id"
-          },
-          "team_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Team Id"
-          },
-          "name": {
-            "type": "string",
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Name"
-          },
-          "template": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Template"
-          }
-        },
-        "type": "object",
-        "required": [
-          "visibility",
-          "name"
-        ],
-        "title": "ProcessCreate"
       },
       "ProcessIn": {
         "properties": {

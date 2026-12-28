@@ -13,14 +13,13 @@ from app.modules.identity import service as identity
 from app.modules.identity.service import Access, CurrentSession, Forbidden, NotFound
 from app.modules.workspace.schemas import (
     Process,
-    ProcessCreate,
     ProcessIn,
     Stage,
     StageIn,
     Status,
     Template,
 )
-from app.modules.workspace.templates import BLANK, BY_KEY, TEMPLATES
+from app.modules.workspace.templates import TEMPLATES
 
 # --- Processes (PRD §6.3) ----------------------------------------------------------------
 # Seen by: the owner, whole-workspace access, and whoever it is shared with (the workspace,
@@ -139,23 +138,20 @@ def _share_target_exists(s: Session, fn: Any) -> Any:
         raise NotFound from None  # the business unit or team isn't in this workspace
 
 
-def create_process(current: CurrentSession, body: ProcessCreate) -> Process:
+def create_process(current: CurrentSession, body: ProcessIn) -> Process:
+    """Called once, when the user first saves; templates are copied in the browser."""
     if not identity.has_permission(current, "processes.edit"):
         raise Forbidden
-    if body.template is not None and body.template not in BY_KEY:
-        raise NotFound
-    stages = BY_KEY[body.template].stages if body.template else BLANK
     process_id = uuid7()
     with tenant_session(_tenant(current)) as s:
         _share_target_exists(s, lambda: s.execute(
-            text("INSERT INTO workspace.processes (id, tenant_id, name, visibility, bu_id,"
-                 " team_id, owner_id) VALUES (:id, :t, :n, :vis, :b, :tm, :o)"),
+            text("INSERT INTO workspace.processes (id, tenant_id, name, description, visibility,"
+                 " bu_id, team_id, owner_id) VALUES (:id, :t, :n, :d, :vis, :b, :tm, :o)"),
             {"id": process_id, "t": current.tenant_id, "n": body.name.strip(),
-             "vis": body.visibility, "b": body.bu_id, "tm": body.team_id,
-             "o": current.user_id}))
-        _new_version(s, current, process_id, stages)
-        identity.audit(s, current, "process.created", "process", process_id,
-                       {"template": body.template or "blank"})
+             "d": (body.description or "").strip() or None, "vis": body.visibility,
+             "b": body.bu_id, "tm": body.team_id, "o": current.user_id}))
+        _new_version(s, current, process_id, body.stages)
+        identity.audit(s, current, "process.created", "process", process_id)
     return get_process(current, process_id)
 
 

@@ -84,5 +84,3 @@ TEMPLATES = [
                  _OFFER, _HIRED, _REJECTED,
              ]),
 ]
-BY_KEY = {t.key: t for t in TEMPLATES}
-BLANK = [_stage("New", "sourced", "slate", [("Pending", NS)])]

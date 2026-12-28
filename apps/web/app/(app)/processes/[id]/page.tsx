@@ -13,5 +13,5 @@ export default async function ProcessPage({ params }: PageProps<"/processes/[id]
     api.GET("/teams", { cache: "no-store" }),
   ]);
   if (!process.data) notFound();
-  return <ProcessEditor process={process.data} units={units.data ?? []} teams={teams.data ?? []} />;
+  return <ProcessEditor process={process.data} start={process.data} units={units.data ?? []} teams={teams.data ?? []} />;
 }

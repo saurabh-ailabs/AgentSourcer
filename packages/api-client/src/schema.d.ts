@@ -719,22 +719,6 @@ export interface components {
              */
             updated_at: string;
         };
-        /** ProcessCreate */
-        ProcessCreate: {
-            /**
-             * Visibility
-             * @enum {string}
-             */
-            visibility: "tenant" | "bu" | "team" | "private";
-            /** Bu Id */
-            bu_id?: string | null;
-            /** Team Id */
-            team_id?: string | null;
-            /** Name */
-            name: string;
-            /** Template */
-            template?: string | null;
-        };
         /** ProcessIn */
         ProcessIn: {
             /**
@@ -1915,7 +1899,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProcessCreate"];
+                "application/json": components["schemas"]["ProcessIn"];
             };
         };
         responses: {

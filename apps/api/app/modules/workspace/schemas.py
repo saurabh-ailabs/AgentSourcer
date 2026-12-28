@@ -51,11 +51,6 @@ class ProcessIn(Sharing):
     stages: list[StageIn] = Field(min_length=1, max_length=30)
 
 
-class ProcessCreate(Sharing):
-    name: str = Field(min_length=1, max_length=120)
-    template: str | None = None  # a template key; None starts with one stage
-
-
 class Status(StatusIn):
     id: UUID
 
