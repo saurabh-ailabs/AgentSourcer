@@ -11,7 +11,7 @@ from uuid_utils.compat import uuid7
 
 @dataclass
 class Concept:
-    key: str  # ESCO URI or O*NET-SOC code
+    key: str  # ESCO URI, O*NET-SOC code or O*NET tool name
     preferred_label: str
     kind: str = "skill"  # skills only
     labels: set[tuple[str, str, bool]] = field(default_factory=set)  # (lang, label, preferred)
@@ -27,7 +27,8 @@ def _chunks(rows: list[dict[str, object]], size: int = 5000) -> list[list[dict[s
 
 
 def upsert(c: Connection, table: Literal["skills", "titles"],
-           key: Literal["esco_uri", "onet_code"], items: list[Concept]) -> dict[str, UUID]:
+           key: Literal["esco_uri", "onet_code", "onet_tool"],
+           items: list[Concept]) -> dict[str, UUID]:
     """Upserts concepts and replaces their labels; returns key → id."""
     ids: dict[str, UUID] = {r[0]: r[1] for r in c.execute(text(  # noqa: S608 (literals only)
         f"SELECT {key}, id FROM taxonomy.{table} WHERE {key} IS NOT NULL"))}

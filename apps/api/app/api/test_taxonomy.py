@@ -49,8 +49,32 @@ def test_skill_search(client: TestClient) -> None:
     assert search("%_") == []
 
 
+def test_own_name_beats_another_skills_synonym(client: TestClient) -> None:
+    sign_in(client, make_workspace()["user"])
+    pm = Concept("test:pm", "project management")
+    pm.add("en", "project management", True)
+    other = Concept("test:pc", "project commissioning")
+    other.add("en", "project commissioning", True)
+    other.add("en", "project management")  # ESCO really lists this
+    with create_engine(settings.migration_database_url).begin() as c:
+        upsert(c, "skills", "esco_uri", [pm, other])
+    found = client.get("/skills", params={"q": "project man"}).json()
+    assert [s["label"] for s in found[:2]] == ["project management", "project commissioning"]
+
+
 def test_title_search(client: TestClient) -> None:
     sign_in(client, make_workspace()["user"])
     titles = client.get("/titles", params={"q": "java dev"}).json()
     assert [(t["label"], t["matched"]) for t in titles] == [("Software Developers",
                                                             "Java Developer")]
+
+
+def test_whole_word_beats_start_of_longer_word(client: TestClient) -> None:
+    sign_in(client, make_workspace()["user"])
+    tools = [Concept(n, n, "tool") for n in ("ExcelTrans Translator", "Microsoft Excel")]
+    for t in tools:
+        t.add("en", t.key, True)
+    with create_engine(settings.migration_database_url).begin() as c:
+        upsert(c, "skills", "onet_tool", tools)
+    found = client.get("/skills", params={"q": "excel"}).json()
+    assert [s["label"] for s in found] == ["Microsoft Excel", "ExcelTrans Translator"]

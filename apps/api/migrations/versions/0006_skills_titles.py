@@ -17,11 +17,14 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("""
+    -- ESCO skills, plus O*NET software tools ESCO lacks (Kubernetes, React...) as kind 'tool'.
     CREATE TABLE taxonomy.skills (
       id uuid PRIMARY KEY,
       esco_uri text UNIQUE,
+      onet_tool text UNIQUE,
       preferred_label text NOT NULL,
-      kind text NOT NULL CHECK (kind IN ('skill', 'knowledge', 'tool', 'language'))
+      kind text NOT NULL CHECK (kind IN ('skill', 'knowledge', 'tool', 'language')),
+      CHECK (esco_uri IS NOT NULL OR onet_tool IS NOT NULL)
     );
 
     -- Every name a skill goes by, per language: synonym and fuzzy lookup.

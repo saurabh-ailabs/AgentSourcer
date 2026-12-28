@@ -1,5 +1,6 @@
 """Taxonomy: shared reference data (places, skills, job titles). Read-only for the app."""
 
+import re
 from typing import Literal
 from uuid import UUID
 
@@ -44,8 +45,9 @@ def _plain(query: str) -> str:
 
 
 def _search(kind: Literal["skill", "title"], query: str, limit: int) -> list[dict[str, object]]:
-    """Concepts with a name in any language matching the query: exact, then starts-with, then a
-    word that starts with it, then contains (3+ characters); shorter names first."""
+    """Concepts with a name in any language matching the query: exact, then the query as a whole
+    word ("Microsoft Excel" for "excel"), then starts-with, then a word that starts with it, then
+    contains (3+ characters); shorter names first."""
     q = _plain(query)
     if not q:
         return []
@@ -56,16 +58,19 @@ def _search(kind: Literal["skill", "title"], query: str, limit: int) -> list[dic
     pattern = f"%{q}%" if len(q) >= 3 else f"{q}%"
     with Session(engine) as s:
         rows = s.execute(text(  # noqa: S608 (table names are literals)
-            f"WITH m AS (SELECT DISTINCT ON (l.{owner}) l.{owner} AS id, l.label,"
-            "  CASE WHEN lower(l.label) = :q THEN 0 WHEN lower(l.label) LIKE :prefix THEN 1"
-            "   WHEN lower(l.label) LIKE :word THEN 2 ELSE 3 END AS rank"
+            f"WITH m AS (SELECT DISTINCT ON (l.{owner}) l.{owner} AS id, l.label, l.is_preferred,"
+            "  CASE WHEN lower(l.label) = :q THEN 0 WHEN lower(l.label) ~ :whole THEN 1"
+            "   WHEN lower(l.label) LIKE :prefix THEN 2 WHEN lower(l.label) LIKE :word THEN 3"
+            "   ELSE 4 END AS rank"
             f" FROM taxonomy.{labels} l WHERE lower(l.label) LIKE :pattern"
             # Ties go to the concept's own name, then the shorter name.
             f" ORDER BY l.{owner}, rank, l.is_preferred DESC, length(l.label), l.label)"
             f" SELECT c.id, c.preferred_label AS label{extra}, m.label AS matched"
             f" FROM m JOIN taxonomy.{table} c ON c.id = m.id"
-            " ORDER BY m.rank, length(m.label), c.preferred_label LIMIT :n"),
-            {"q": q, "prefix": f"{q}%", "word": f"% {q}%", "pattern": pattern, "n": limit})
+            # Across concepts too: a concept's own name beats another concept's synonym.
+            " ORDER BY m.rank, m.is_preferred DESC, length(m.label), c.preferred_label LIMIT :n"),
+            {"q": q, "whole": rf"\m{re.escape(q)}\M", "prefix": f"{q}%", "word": f"% {q}%",
+             "pattern": pattern, "n": limit})
         return [{**r._mapping, "matched": None if r.matched.lower() == r.label.lower()
                  else r.matched} for r in rows]
 

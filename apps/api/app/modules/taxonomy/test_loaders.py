@@ -80,3 +80,8 @@ def test_onet_parse() -> None:
              "Short Title": "", "Source(s)": "08"}]
     [title] = load_onet.parse(occ, jobs)
     assert title.labels == {("en", "Software Developers", True), ("en", "Java Developer", False)}
+
+
+def test_onet_tools_skip_names_esco_has() -> None:
+    rows = [{"Workplace Example": n} for n in ("Kubernetes", "Python", " Kubernetes ", "")]
+    assert [t.key for t in load_onet.tools(rows, known={"python"})] == ["Kubernetes"]

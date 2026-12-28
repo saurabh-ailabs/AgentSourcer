@@ -509,7 +509,8 @@ Task configuration lives in YAML in the repository (Arch §8), not in the databa
 ## 13. `taxonomy` (global, read-only to the app)
 
 ```
-taxonomy.skills           id uuid PK · esco_uri? U · preferred_label (English) · kind CHECK(skill, knowledge, tool, language)
+taxonomy.skills           id uuid PK · esco_uri? U · onet_tool? U · preferred_label (English) · kind CHECK(skill, knowledge, tool, language)
+                          -- ESCO skills, plus O*NET software tools ESCO lacks (kind tool; skipped when ESCO has the name)
 taxonomy.skill_labels     skill_id FK · lang char(2) · label · is_preferred bool · PK (skill_id, lang, label)
                           IX (lower(label) text_pattern_ops) · GIN trgm (lower(label))   -- synonym and fuzzy lookup
 taxonomy.skill_relations  parent_id · child_id · kind CHECK(broader, related) · PK (parent_id, child_id, kind)
