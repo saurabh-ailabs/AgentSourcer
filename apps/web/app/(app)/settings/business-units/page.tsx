@@ -6,5 +6,11 @@ export default async function BusinessUnitsPage() {
   const me = await getMe();
   if (!me) redirect("/sign-in");
   const { data } = await (await serverApi()).GET("/business-units", { cache: "no-store" });
-  return <UnitList units={data ?? []} canManage={me.permissions.includes("bu.manage")} />;
+  return (
+    <UnitList
+      units={data ?? []}
+      canManage={me.permissions.includes("bu.manage")}
+      wholeWorkspace={me.profile?.scope === "tenant"}
+    />
+  );
 }

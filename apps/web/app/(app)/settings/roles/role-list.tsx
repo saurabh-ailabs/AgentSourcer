@@ -66,7 +66,7 @@ export function RoleList({ roles, canManage }: { roles: Role[]; canManage: boole
       <div className="flex items-center justify-between gap-4">
         <p className="max-w-prose text-sm text-muted-foreground">{t("body")}</p>
         {canManage && (
-          <Button onClick={() => setDraft({ name: "", scope: "team", permissions: [] })}>
+          <Button onClick={() => setDraft({ name: "", scope: "tenant", permissions: [] })}>
             <PlusIcon aria-hidden />
             {t("add")}
           </Button>
@@ -198,9 +198,17 @@ function RoleSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
             <ul className="divide-y rounded-md border">
               {perms.map((p) => (
                 <li key={p}>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 hover:bg-surface-subtle">
-                    <input type="checkbox" className="size-4 accent-primary" checked={picked.includes(p)} onChange={() => toggle(p)} />
-                    <span className="text-sm">{t(`perm.${p}`)}</span>
+                  <label className="flex min-h-11 cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-surface-subtle">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-4 shrink-0 accent-primary"
+                      checked={picked.includes(p)}
+                      onChange={() => toggle(p)}
+                    />
+                    <span className="grid gap-0.5">
+                      <span className="text-sm font-medium">{t(`perm.${p}`)}</span>
+                      <span className="text-xs text-muted-foreground">{t(`permHint.${p}`)}</span>
+                    </span>
                   </label>
                 </li>
               ))}

@@ -246,11 +246,82 @@ def test_own_profile_and_place_search(client: TestClient) -> None:
     assert [p["name"] for p in client.get("/places", params={"q": "Bomb"}).json()] == ["Mumbai"]
     assert client.get("/places", params={"q": "%"}).json() == []
     r = client.patch("/me/profile", json={"full_name": "Renamed", "place_id": LONDON,
-                                          "timezone": "Europe/London"})
+                                          "timezone": "Europe/London", "scope": "tenant",
+                             "reach_bu_ids": []})
     assert r.status_code == 204
     me = client.get("/me").json()
     assert me["user"]["full_name"] == "Renamed"
     assert me["profile"] == {"number": 1, "place": {"id": LONDON, "name": "London",
                                                     "country_code": "GB",
                                                     "timezone": "Europe/London"},
-                             "timezone": "Europe/London"}
+                             "timezone": "Europe/London", "scope": "tenant",
+                             "reach_bu_ids": []}
+
+
+# --- Data access (role scope, PRD §3.2) --------------------------------------------------
+
+def scoped_member(tenant: UUID, scope: str, bu_id: str | None = None) -> UUID:
+    """A member whose role manages BUs and teams, limited to `scope`."""
+    user = add_member(tenant)
+    with tenant_session(tenant) as s:
+        s.execute(text("UPDATE identity.roles SET scope = :s, permissions = :p WHERE id ="
+                       " (SELECT role_id FROM identity.memberships WHERE user_id = :u)"),
+                  {"s": scope, "p": ["bu.manage", "teams.manage"], "u": user})
+        s.execute(text("UPDATE identity.memberships SET bu_id = :b WHERE user_id = :u"),
+                  {"b": bu_id, "u": user})
+    return user
+
+
+def test_business_unit_scope_limits_changes(client: TestClient) -> None:
+    ws = make_workspace(permissions=ADMIN)
+    sign_in(client, ws["user"])
+    eng = client.post("/business-units", json={"name": "Engineering"}).json()["id"]
+    sales = client.post("/business-units", json={"name": "Sales"}).json()["id"]
+    sales_team = client.post("/teams", json={"name": "Sales team", "bu_id": sales}).json()["id"]
+    client.post("/auth/logout")
+
+    sign_in(client, scoped_member(ws["tenant"], "bu", eng))
+    web = client.post("/business-units", json={"name": "Web", "parent_id": eng})
+    assert web.status_code == 201
+    assert client.post("/business-units", json={"name": "Top"}).status_code == 403
+    assert client.patch(f"/business-units/{sales}", json={"name": "x"}).status_code == 403
+    reach = {b["name"]: b["can_manage"] for b in client.get("/business-units").json()}
+    assert reach == {"Engineering": True, "Web": True, "Sales": False}
+    mine = client.post("/teams", json={"name": "Platform", "bu_id": eng})
+    assert mine.status_code == 201
+    assert client.post("/teams", json={"name": "No unit"}).status_code == 403
+    assert client.post("/teams", json={"name": "S", "bu_id": sales}).status_code == 403
+    assert client.put(f"/teams/{sales_team}", json={"name": "x"}).status_code == 403
+    moved = client.put(f"/teams/{mine.json()['id']}", json={"name": "Platform", "bu_id": sales})
+    assert moved.status_code == 403
+    assert client.delete(f"/teams/{sales_team}").status_code == 403
+
+
+def test_team_scope_edits_only_own_teams(client: TestClient) -> None:
+    ws = make_workspace(permissions=ADMIN)
+    lead = scoped_member(ws["tenant"], "team")
+    sign_in(client, ws["user"])
+    own = client.post("/teams", json={"name": "Own", "member_ids": [str(lead)]}).json()["id"]
+    other = client.post("/teams", json={"name": "Other"}).json()["id"]
+    client.post("/auth/logout")
+    sign_in(client, lead)
+    body = {"name": "Own", "member_ids": [str(lead)]}
+    assert client.put(f"/teams/{own}", json=body).status_code == 200
+    assert client.put(f"/teams/{other}", json={"name": "x"}).status_code == 403
+    assert client.post("/teams", json={"name": "New"}).status_code == 403
+    assert {t["name"]: t["can_manage"] for t in client.get("/teams").json()} == {
+        "Own": True, "Other": False}
+
+
+def test_member_business_unit(client: TestClient) -> None:
+    ws = make_workspace(permissions=ADMIN)
+    other = add_member(ws["tenant"])
+    sign_in(client, ws["user"])
+    eng = client.post("/business-units", json={"name": "Engineering"}).json()["id"]
+    assert client.patch(f"/members/{other}", json={"bu_id": eng}).status_code == 204
+    person = next(m for m in client.get("/members").json() if m["user_id"] == str(other))
+    assert person["bu_id"] == eng
+    # A unit someone belongs to can't be deleted from under them.
+    assert client.delete(f"/business-units/{eng}").json()["detail"] == "in_use"
+    assert client.patch(f"/members/{other}", json={"bu_id": None}).status_code == 204
+    assert client.delete(f"/business-units/{eng}").status_code == 204

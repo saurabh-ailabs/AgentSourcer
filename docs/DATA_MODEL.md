@@ -144,7 +144,9 @@ identity.platform_admins
 identity.roles
   id PK · tenant_id · name · system_key? CHECK(tenant_admin, recruitment_lead, recruiter, hiring_manager, viewer)
   permissions text[]                           -- Appendix A.6
-  scope CHECK(tenant, bu, team, own_assigned)  -- data scope (§3.2)
+  scope CHECK(tenant, bu, team, own_assigned)  -- data scope (§3.2), enforced by identity.access():
+     -- tenant: everything · bu: their membership's BU (+ its sub-units) · team: teams they're in
+     -- (+ those teams' BUs) · own_assigned: only records assigned to them. New roles default to tenant.
   U (tenant_id, name)
   -- The 5 built-in roles are copied into each tenant at creation, so tenants can customise them
   -- (including Hiring Manager access, §3.2) without affecting other tenants.
@@ -154,6 +156,7 @@ identity.memberships
   invited_by? · joined_at? · digest_email bool default false          -- §5.7
   number int                                   -- readable per-workspace ID, shown as U-0001
   place_id? FK taxonomy.places · timezone?     -- where they work; timezone defaults from the place
+  bu_id? (FK tenant)                           -- their business unit, for scope 'bu' (§3.2 data scope)
   U (tenant_id, user_id) · U (tenant_id, number) · IX (user_id)
   -- Name lives on users (one account, many workspaces): admins set it only until the person
   -- joins. Location and timezone are per workspace, editable by the admin and the person.

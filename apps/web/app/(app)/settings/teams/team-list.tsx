@@ -25,16 +25,23 @@ type Unit = Schemas["BusinessUnit"];
 
 const nameOf = (m: Member) => m.full_name || m.email;
 
+// canManage: holds teams.manage. Each team's can_manage says whether it is within their
+// reach. New teams: anywhere with whole-workspace access, else only in a business unit in
+// reach; "their teams" access edits existing teams only.
 export function TeamList({
   teams,
   members,
   units,
   canManage,
+  scope,
+  reachBuIds,
 }: {
   teams: Team[];
   members: Member[];
   units: Unit[];
   canManage: boolean;
+  scope: Schemas["Profile"]["scope"];
+  reachBuIds: string[];
 }) {
   const t = useTranslations("teams");
   const c = useTranslations("common");
@@ -44,6 +51,8 @@ export function TeamList({
   const byId = new Map(members.map((m) => [m.user_id, m]));
   const unitName = (id?: string | null) => units.find((u) => u.id === id)?.name;
   const visible = teams.filter((team) => !hidden.includes(team.id));
+  const placeable = scope === "tenant" ? units : scope === "bu" ? units.filter((u) => reachBuIds.includes(u.id)) : [];
+  const canAdd = canManage && (scope === "tenant" || placeable.length > 0);
 
   function remove(team: Team) {
     setHidden((h) => [...h, team.id]);
@@ -62,7 +71,7 @@ export function TeamList({
     });
   }
 
-  const addButton = canManage && (
+  const addButton = canAdd && (
     <Button onClick={() => setEditing("new")}>
       <PlusIcon aria-hidden />
       {t("add")}
@@ -96,7 +105,7 @@ export function TeamList({
                       </p>
                     )}
                   </div>
-                  {canManage && (
+                  {team.can_manage && (
                     <RowMenu
                       name={team.name}
                       items={[
@@ -133,6 +142,8 @@ export function TeamList({
           team={editing === "new" ? undefined : editing}
           members={members.filter((m) => m.status !== "deactivated")}
           units={units}
+          placeable={placeable.map((u) => u.id)}
+          anyUnit={scope === "tenant"}
           onClose={() => setEditing(null)}
         />
       )}
@@ -140,13 +151,30 @@ export function TeamList({
   );
 }
 
-function TeamSheet({ team, members, units, onClose }: { team?: Team; members: Member[]; units: Unit[]; onClose: () => void }) {
+function TeamSheet({
+  team,
+  members,
+  units,
+  placeable,
+  anyUnit,
+  onClose,
+}: {
+  team?: Team;
+  members: Member[];
+  units: Unit[];
+  placeable: string[];
+  anyUnit: boolean;
+  onClose: () => void;
+}) {
   const t = useTranslations("teams");
   const c = useTranslations("common");
   const f = useTranslations("form");
   const { run, pending } = useRun();
   const [name, setName] = useState(team?.name ?? "");
-  const [buId, setBuId] = useState(team?.bu_id ?? "");
+  // Without whole-workspace access a team must sit in a business unit in reach.
+  const [buId, setBuId] = useState(team ? (team.bu_id ?? "") : anyUnit ? "" : (placeable[0] ?? ""));
+  // Units it may move to, plus where it already is.
+  const options = units.filter((u) => placeable.includes(u.id) || u.id === team?.bu_id);
   const [leadId, setLeadId] = useState(team?.lead_user_id ?? "");
   const [picked, setPicked] = useState<string[]>(team?.member_ids ?? []);
   const [query, setQuery] = useState("");
@@ -189,8 +217,8 @@ function TeamSheet({ team, members, units, onClose }: { team?: Team; members: Me
       <div className="grid gap-1.5">
         <Label htmlFor="team-bu">{t("bu")}</Label>
         <Select id="team-bu" value={buId} onChange={(e) => setBuId(e.target.value)}>
-          <option value="">{c("none")}</option>
-          {units.map((u) => (
+          {(anyUnit || (team && !team.bu_id)) && <option value="">{c("none")}</option>}
+          {options.map((u) => (
             <option key={u.id} value={u.id}>
               {u.parent_id ? `— ${u.name}` : u.name}
             </option>

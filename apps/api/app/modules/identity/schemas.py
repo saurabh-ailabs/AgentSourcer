@@ -72,6 +72,7 @@ class Invite(BaseModel):
     full_name: str | None = Field(default=None, max_length=200)  # used for a new account only
     place_id: int | None = None
     timezone: Timezone = None
+    bu_id: UUID | None = None
 
 
 class Workspace(BaseModel):
@@ -92,6 +93,8 @@ class Profile(BaseModel):
     number: int
     place: Place | None
     timezone: str | None
+    scope: Scope  # their role's data access
+    reach_bu_ids: list[UUID]  # business units in reach when scope is bu or team
 
 
 class ProfileUpdate(BaseModel):
@@ -135,6 +138,7 @@ class Member(BaseModel):
     number: int
     place: Place | None
     timezone: str | None
+    bu_id: UUID | None
 
 
 class MemberUpdate(BaseModel):
@@ -144,12 +148,14 @@ class MemberUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=1, max_length=200)  # until they join
     place_id: int | None = None
     timezone: Timezone = None
+    bu_id: UUID | None = None  # their business unit, for "their business unit" data access
 
 
 class BusinessUnit(BaseModel):
     id: UUID
     name: str
     parent_id: UUID | None
+    can_manage: bool  # the viewer may rename or delete it, or add sub-units
 
 
 class BusinessUnitIn(BaseModel):
@@ -163,6 +169,7 @@ class Team(BaseModel):
     bu_id: UUID | None
     lead_user_id: UUID | None
     member_ids: list[UUID]
+    can_manage: bool  # the viewer may edit or delete it
 
 
 class TeamIn(BaseModel):

@@ -21,15 +21,18 @@ import { useRun } from "../use-run";
 
 type Member = Schemas["Member"];
 type Role = Schemas["Role"];
+type Unit = Schemas["BusinessUnit"];
 
 export function PeopleList({
   members,
   roles,
+  units,
   meId,
   canManage,
 }: {
   members: Member[];
   roles: Role[];
+  units: Unit[];
   meId: string;
   canManage: boolean;
 }) {
@@ -94,7 +97,10 @@ export function PeopleList({
                     {m.full_name && <> · {m.email}</>}
                   </p>
                 </div>
-                <p className="truncate text-sm text-muted-foreground">{m.role_name}</p>
+                <p className="truncate text-sm text-muted-foreground">
+                  {m.role_name}
+                  {m.bu_id && <> · {units.find((u) => u.id === m.bu_id)?.name}</>}
+                </p>
                 <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
                   {(m.place || m.timezone) && <MapPinIcon className="size-3.5 shrink-0" aria-hidden />}
                   <span className="truncate">
@@ -126,8 +132,10 @@ export function PeopleList({
         })}
       </ul>
 
-      {canManage && inviting && <InviteSheet roles={roles} onClose={() => setInviting(false)} />}
-      {canManage && editing && <EditSheet key={editing.user_id} member={editing} roles={roles} onClose={() => setEditing(null)} />}
+      {canManage && inviting && <InviteSheet roles={roles} units={units} onClose={() => setInviting(false)} />}
+      {canManage && editing && (
+        <EditSheet key={editing.user_id} member={editing} roles={roles} units={units} onClose={() => setEditing(null)} />
+      )}
     </section>
   );
 }
@@ -148,7 +156,32 @@ function RoleSelect({ roles, value, onChange }: { roles: Role[]; value: string; 
   );
 }
 
-function InviteSheet({ roles, onClose }: { roles: Role[]; onClose: () => void }) {
+function UnitSelect({ units, value, onChange }: { units: Unit[]; value: string; onChange: (id: string) => void }) {
+  const t = useTranslations("people");
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor="person-bu">{t("bu")}</Label>
+      <Select id="person-bu" value={value} onChange={(e) => onChange(e.target.value)} aria-describedby="person-bu-hint">
+        <option value="">{t("buNone")}</option>
+        {units.map((u) => (
+          <option key={u.id} value={u.id}>
+            {u.parent_id ? `— ${u.name}` : u.name}
+          </option>
+        ))}
+      </Select>
+      <p id="person-bu-hint" className="text-xs text-muted-foreground">
+        {t("buHint")}
+      </p>
+    </div>
+  );
+}
+
+// Top-level units, each followed by its sub-units, so the picker reads as a tree.
+function ordered(units: Unit[]) {
+  return units.filter((u) => !u.parent_id).flatMap((top) => [top, ...units.filter((u) => u.parent_id === top.id)]);
+}
+
+function InviteSheet({ roles, units, onClose }: { roles: Role[]; units: Unit[]; onClose: () => void }) {
   const t = useTranslations("people");
   const f = useTranslations("form");
   const { run, pending } = useRun();
@@ -156,6 +189,7 @@ function InviteSheet({ roles, onClose }: { roles: Role[]; onClose: () => void })
   const [name, setName] = useState("");
   const [roleId, setRoleId] = useState(roles.find((r) => r.system_key === "recruiter")?.id ?? roles[0]?.id ?? "");
   const [location, setLocation] = useState<Location>({ place: null, timezone: null });
+  const [buId, setBuId] = useState("");
   const [error, setError] = useState<string>();
 
   async function submit(e: React.FormEvent) {
@@ -169,6 +203,7 @@ function InviteSheet({ roles, onClose }: { roles: Role[]; onClose: () => void })
           full_name: name.trim() || null,
           place_id: location.place?.id ?? null,
           timezone: location.timezone,
+          bu_id: buId || null,
         },
       }),
     );
@@ -209,12 +244,13 @@ function InviteSheet({ roles, onClose }: { roles: Role[]; onClose: () => void })
         onChange={(e) => setName(e.target.value)}
       />
       <RoleSelect roles={roles} value={roleId} onChange={setRoleId} />
+      <UnitSelect units={ordered(units)} value={buId} onChange={setBuId} />
       <LocationFields value={location} onChange={setLocation} />
     </FormSheet>
   );
 }
 
-function EditSheet({ member, roles, onClose }: { member: Member; roles: Role[]; onClose: () => void }) {
+function EditSheet({ member, roles, units, onClose }: { member: Member; roles: Role[]; units: Unit[]; onClose: () => void }) {
   const t = useTranslations("people");
   const c = useTranslations("common");
   const f = useTranslations("form");
@@ -224,6 +260,7 @@ function EditSheet({ member, roles, onClose }: { member: Member; roles: Role[]; 
   const [name, setName] = useState(member.full_name);
   const [roleId, setRoleId] = useState(member.role_id);
   const [location, setLocation] = useState<Location>({ place: member.place, timezone: member.timezone });
+  const [buId, setBuId] = useState(member.bu_id ?? "");
   const [error, setError] = useState<string>();
 
   async function submit(e: React.FormEvent) {
@@ -237,6 +274,7 @@ function EditSheet({ member, roles, onClose }: { member: Member; roles: Role[]; 
           ...(roleId !== member.role_id ? { role_id: roleId } : {}),
           place_id: location.place?.id ?? null,
           timezone: location.timezone,
+          bu_id: buId || null,
         },
       }),
     );
@@ -266,6 +304,7 @@ function EditSheet({ member, roles, onClose }: { member: Member; roles: Role[]; 
         error={error}
       />
       <RoleSelect roles={roles} value={roleId} onChange={setRoleId} />
+      <UnitSelect units={ordered(units)} value={buId} onChange={setBuId} />
       <LocationFields value={location} onChange={setLocation} />
     </FormSheet>
   );

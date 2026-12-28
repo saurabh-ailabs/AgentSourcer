@@ -133,7 +133,7 @@
       "self": "You can't change your own access. Ask another admin.",
       "name_taken": "That name is already used here.",
       "too_deep": "Business units nest one level only.",
-      "in_use": "It's still in use. Move its sub-units and teams first.",
+      "in_use": "It's still in use. Move its sub-units, teams and people first.",
       "forbidden": "You don't have permission to do this.",
       "generic": "Something went wrong. Try again in a moment.",
       "already_member": "This person is already in the workspace.",
@@ -172,7 +172,10 @@
     "edit": "Edit details",
     "editTitle": "Edit person",
     "updated": "Details updated",
-    "yourProfile": "Edit your profile"
+    "yourProfile": "Edit your profile",
+    "bu": "Business unit",
+    "buNone": "None",
+    "buHint": "Used when their role can only see their business unit."
   },
   "units": {
     "add": "Add business unit",
@@ -233,16 +236,16 @@
     "permissionCount": "{count, plural, =0 {No permissions} one {# permission} other {# permissions}}",
     "scope": "Data access",
     "scopes": {
-      "tenant": "Whole workspace",
+      "tenant": "Everything in the workspace",
       "bu": "Their business unit",
       "team": "Their teams",
-      "own_assigned": "Only jobs assigned to them"
+      "own_assigned": "Only jobs given to them"
     },
     "scopeHints": {
-      "tenant": "Sees every job, event and candidate.",
-      "bu": "Sees work in their business unit.",
-      "team": "Sees work owned by their teams.",
-      "own_assigned": "Sees only jobs they're assigned to, like a hiring manager."
+      "tenant": "Sees and manages all jobs, events, teams and business units.",
+      "bu": "Sees work in the business unit set on their profile, including its sub-units.",
+      "team": "Sees work owned by the teams they're in.",
+      "own_assigned": "Sees only the jobs they're assigned to, like a hiring manager."
     },
     "permissions": "Permissions",
     "groups": {
@@ -254,26 +257,48 @@
       "data": "Data and audit"
     },
     "perm": {
-      "users.manage": "Invite and manage people",
-      "roles.manage": "Create and edit roles",
+      "users.manage": "Manage people",
+      "roles.manage": "Manage roles",
       "billing.manage": "Manage billing",
       "careers.manage": "Edit the careers page",
-      "integrations.manage": "Connect integrations",
+      "integrations.manage": "Connect other tools",
       "bu.manage": "Manage business units",
       "teams.manage": "Manage teams",
-      "processes.edit": "Edit recruitment processes",
+      "processes.edit": "Set up hiring processes",
       "jobs.edit": "Create and edit jobs",
       "events.edit": "Create and edit events",
-      "sourcing.run": "Run AI sourcing",
-      "pipeline.move": "Move candidates between stages",
-      "feedback.give": "Add notes and scorecards",
+      "sourcing.run": "Find candidates with AI",
+      "pipeline.move": "Move candidates",
+      "feedback.give": "Give feedback",
       "comms.send": "Email candidates",
       "candidates.view": "View candidates",
       "dashboards.view": "View dashboards",
-      "contacts.view": "See candidate contact details",
-      "salary.view": "See salary details",
-      "data.export": "Export data",
-      "audit.view": "View the audit log"
+      "contacts.view": "See contact details",
+      "salary.view": "See salaries",
+      "data.export": "Download data",
+      "audit.view": "See the activity log"
+    },
+    "permHint": {
+      "users.manage": "Invite people, change their role and location, or turn off their access.",
+      "roles.manage": "Create roles like this one and choose what each role can do.",
+      "billing.manage": "See the plan and usage, and update payment details.",
+      "careers.manage": "Change the public page where candidates see open jobs and apply.",
+      "integrations.manage": "Link job boards, calendars, email and HR systems.",
+      "bu.manage": "Add, rename or remove business units within their reach.",
+      "teams.manage": "Create teams and choose who's in them, within their reach.",
+      "processes.edit": "Decide the stages a candidate goes through, such as screening, interview and offer.",
+      "jobs.edit": "Open new jobs, write the description and change job details.",
+      "events.edit": "Run hiring drives and campus events that group several jobs.",
+      "sourcing.run": "Search the Talent Bank and free sources for matching people. Uses credits.",
+      "pipeline.move": "Move a candidate to the next stage, or reject them.",
+      "feedback.give": "Write notes and interview scorecards on candidates.",
+      "comms.send": "Send emails to candidates from the app.",
+      "candidates.view": "Open candidate profiles and see who's in each job's pipeline.",
+      "dashboards.view": "See hiring numbers and reports.",
+      "contacts.view": "See candidates' email addresses and phone numbers once they're in a pipeline.",
+      "salary.view": "See salary ranges on jobs and candidates' expected pay.",
+      "data.export": "Download lists of candidates, jobs and reports as files.",
+      "audit.view": "See who changed what, and when, across the workspace."
     }
   },
   "profile": {

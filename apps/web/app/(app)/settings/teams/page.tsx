@@ -17,6 +17,8 @@ export default async function TeamsPage() {
       members={members.data ?? []}
       units={units.data ?? []}
       canManage={me.permissions.includes("teams.manage")}
+      scope={me.profile?.scope ?? "own_assigned"}
+      reachBuIds={me.profile?.reach_bu_ids ?? []}
     />
   );
 }

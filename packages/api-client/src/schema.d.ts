@@ -459,6 +459,8 @@ export interface components {
             name: string;
             /** Parent Id */
             parent_id: string | null;
+            /** Can Manage */
+            can_manage: boolean;
         };
         /** BusinessUnitIn */
         BusinessUnitIn: {
@@ -498,6 +500,8 @@ export interface components {
             place_id?: number | null;
             /** Timezone */
             timezone?: string | null;
+            /** Bu Id */
+            bu_id?: string | null;
         };
         /** InviteDetails */
         InviteDetails: {
@@ -563,6 +567,8 @@ export interface components {
             place: components["schemas"]["Place"] | null;
             /** Timezone */
             timezone: string | null;
+            /** Bu Id */
+            bu_id: string | null;
         };
         /**
          * MemberUpdate
@@ -579,6 +585,8 @@ export interface components {
             place_id?: number | null;
             /** Timezone */
             timezone?: string | null;
+            /** Bu Id */
+            bu_id?: string | null;
         };
         /** PasswordLogin */
         PasswordLogin: {
@@ -611,6 +619,13 @@ export interface components {
             place: components["schemas"]["Place"] | null;
             /** Timezone */
             timezone: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "tenant" | "bu" | "team" | "own_assigned";
+            /** Reach Bu Ids */
+            reach_bu_ids: string[];
         };
         /** ProfileUpdate */
         ProfileUpdate: {
@@ -684,6 +699,8 @@ export interface components {
             lead_user_id: string | null;
             /** Member Ids */
             member_ids: string[];
+            /** Can Manage */
+            can_manage: boolean;
         };
         /** TeamIn */
         TeamIn: {

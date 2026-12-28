@@ -33,6 +33,7 @@ from app.modules.identity.schemas import (
     ProfileUpdate,
     Role,
     RoleIn,
+    Scope,
     Team,
     TeamIn,
     User,
@@ -285,6 +286,9 @@ def invite_user(current: CurrentSession, body: Invite) -> None:
         if s.execute(text("SELECT 1 FROM identity.roles WHERE id = :r"),
                      {"r": body.role_id}).first() is None:
             raise NotFound  # role not in this workspace
+        if body.bu_id and s.execute(text("SELECT 1 FROM identity.business_units WHERE id = :b"),
+                                    {"b": body.bu_id}).first() is None:
+            raise NotFound
         user = _user_by_email(s, body.email)
         if user is None:
             user_id = uuid7()
@@ -299,13 +303,14 @@ def invite_user(current: CurrentSession, body: Invite) -> None:
         # Sending again to someone still invited refreshes their role and location.
         s.execute(
             text("INSERT INTO identity.memberships (id, tenant_id, user_id, role_id, status,"
-                 " invited_by, number, place_id, timezone)"
-                 " VALUES (:id, :t, :u, :r, 'invited', :by, :num, :p, :tz)"
+                 " invited_by, number, place_id, timezone, bu_id)"
+                 " VALUES (:id, :t, :u, :r, 'invited', :by, :num, :p, :tz, :b)"
                  " ON CONFLICT (tenant_id, user_id) DO UPDATE SET role_id = EXCLUDED.role_id,"
-                 " place_id = EXCLUDED.place_id, timezone = EXCLUDED.timezone"),
+                 " place_id = EXCLUDED.place_id, timezone = EXCLUDED.timezone,"
+                 " bu_id = EXCLUDED.bu_id"),
             {"id": uuid7(), "t": tenant_id, "u": user_id, "r": body.role_id,
              "by": current.user_id, "num": _next_number(s, tenant_id), "p": body.place_id,
-             "tz": body.timezone},
+             "tz": body.timezone, "b": body.bu_id},
         )
         token = _issue_token(s, user_id, "invite", invite_tenant_id=tenant_id)
         name = s.execute(text("SELECT name FROM identity.tenants WHERE id = :t"),
@@ -442,8 +447,11 @@ def get_me(current: CurrentSession) -> Me:
         if m:
             permissions = m.permissions
             places = taxonomy.get_places([m.place_id] if m.place_id else [])
+            with tenant_session(workspace.id) as s:
+                reach = _access(s, current.user_id)
             profile = Profile(number=m.number, place=places.get(m.place_id),
-                              timezone=m.timezone)
+                              timezone=m.timezone, scope=reach.scope,
+                              reach_bu_ids=sorted(reach.bu_ids))
     return Me(user=User(id=u.id, email=u.email, full_name=u.full_name), workspace=workspace,
               profile=profile, permissions=permissions, workspaces=spaces)
 
@@ -527,9 +535,58 @@ def create_workspace(name: str, slug: str, region: str, timezone: str, currency:
 
 
 # --- Organisation: members, business units, teams (PRD §5.3–5.5) ------------------------
-# Lists are open to every member (pickers need them); changes need the matching permission.
-# shortcut: bu.manage and teams.manage apply to the whole workspace; Recruitment Lead's
-# "own BU only" (PRD §3.2) comes with data scopes, when jobs exist.
+# Lists are open to every member (pickers need them). A change needs the permission AND
+# the item inside the member's data access (their role's scope, PRD §3.2).
+
+
+@dataclass(frozen=True)
+class Access:
+    """What a member can reach, from their role's data scope (PRD §3.2). Every module
+    that lists or changes scoped records (business units, teams; jobs and events later)
+    asks this, so narrowing a role takes effect everywhere at once."""
+
+    scope: Scope
+    user_id: UUID
+    bu_ids: frozenset[UUID]  # business units in reach (scope bu or team)
+    team_ids: frozenset[UUID]  # teams the member is in
+
+    def reaches_bu(self, bu_id: UUID | None) -> bool:
+        return self.scope == "tenant" or (bu_id is not None and bu_id in self.bu_ids)
+
+    def reaches_team(self, team_id: UUID | None, bu_id: UUID | None) -> bool:
+        if self.scope == "tenant":
+            return True
+        if self.scope == "bu":
+            return bu_id is not None and bu_id in self.bu_ids
+        return self.scope == "team" and team_id is not None and team_id in self.team_ids
+
+
+def _access(s: Session, user_id: UUID) -> Access:
+    row = s.execute(text("SELECT r.scope, m.bu_id FROM identity.memberships m"
+                         " JOIN identity.roles r ON r.tenant_id = m.tenant_id AND r.id = m.role_id"
+                         " WHERE m.user_id = :u AND m.status = 'active'"), {"u": user_id}).first()
+    if row is None:
+        return Access("own_assigned", user_id, frozenset(), frozenset())
+    teams = s.execute(text("SELECT t.id, t.bu_id FROM identity.teams t JOIN identity.team_members"
+                           " tm ON tm.team_id = t.id WHERE tm.user_id = :u"), {"u": user_id}).all()
+    bus: set[UUID] = set()
+    if row.scope == "bu" and row.bu_id:
+        # Their unit and, for a top-level unit, its sub-units.
+        bus = set(s.execute(text("SELECT id FROM identity.business_units"
+                                 " WHERE id = :b OR parent_id = :b"), {"b": row.bu_id}).scalars())
+    elif row.scope == "team":
+        bus = {t.bu_id for t in teams if t.bu_id}
+    return Access(row.scope, user_id, frozenset(bus), frozenset(t.id for t in teams))
+
+
+def access(current: CurrentSession) -> Access:
+    with tenant_session(_tenant(current)) as s:
+        return _access(s, current.user_id)
+
+
+def _can(s: Session, current: CurrentSession, permission: str) -> Access | None:
+    """The member's access if they hold the permission, else None."""
+    return _access(s, current.user_id) if has_permission(current, permission) else None
 
 def _tenant(current: CurrentSession, permission: str | None = None) -> UUID:
     if current.tenant_id is None or (permission and not has_permission(current, permission)):
@@ -633,7 +690,7 @@ def list_members(current: CurrentSession) -> list[Member]:
     with tenant_session(_tenant(current)) as s:
         rows = s.execute(text(
             "SELECT m.user_id, u.full_name, u.email, m.role_id, r.name AS role_name, m.status,"
-            " m.number, m.place_id, m.timezone"
+            " m.number, m.place_id, m.timezone, m.bu_id"
             " FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id"
             " JOIN identity.roles r ON r.tenant_id = m.tenant_id AND r.id = m.role_id"
             " ORDER BY m.status = 'deactivated', lower(u.full_name), u.email")).all()
@@ -662,12 +719,16 @@ def update_member(current: CurrentSession, user_id: UUID, change: MemberUpdate) 
                 raise Conflict("has_account")
             s.execute(text("UPDATE identity.users SET full_name = :n WHERE id = :u"),
                       {"n": change.full_name.strip(), "u": user_id})
-        for column in ("place_id", "timezone"):
+        if change.bu_id is not None and s.execute(
+                text("SELECT 1 FROM identity.business_units WHERE id = :b"),
+                {"b": change.bu_id}).first() is None:
+            raise NotFound
+        for column in ("place_id", "timezone", "bu_id"):
             if column in sent:
                 s.execute(text(f"UPDATE identity.memberships SET {column} = :v"
                                " WHERE user_id = :u"),
                           {"v": getattr(change, column), "u": user_id})
-        if sent & {"full_name", "place_id", "timezone"}:
+        if sent & {"full_name", "place_id", "timezone", "bu_id"}:
             _audit(s, current, "member.profile_changed", "user", user_id)
         if change.role_id is not None:
             if s.execute(text("SELECT 1 FROM identity.roles WHERE id = :r"),
@@ -691,9 +752,21 @@ def update_member(current: CurrentSession, user_id: UUID, change: MemberUpdate) 
 
 def list_business_units(current: CurrentSession) -> list[BusinessUnit]:
     with tenant_session(_tenant(current)) as s:
+        can = _can(s, current, "bu.manage")
         rows = s.execute(text("SELECT id, name, parent_id FROM identity.business_units"
                               " ORDER BY lower(name)"))
-        return [BusinessUnit(id=r.id, name=r.name, parent_id=r.parent_id) for r in rows]
+        return [BusinessUnit(id=r.id, name=r.name, parent_id=r.parent_id,
+                             can_manage=bool(can and can.reaches_bu(r.id))) for r in rows]
+
+
+def _bu_in_reach(s: Session, current: CurrentSession, bu_id: UUID | None) -> None:
+    """bu_id None means a new top-level unit, which needs whole-workspace access."""
+    if bu_id is not None and s.execute(text("SELECT 1 FROM identity.business_units"
+                                            " WHERE id = :b"), {"b": bu_id}).first() is None:
+        raise NotFound
+    can = _can(s, current, "bu.manage")
+    if can is None or not can.reaches_bu(bu_id):
+        raise Forbidden
 
 
 def _bu_write(s: Session, sql: str, params: dict[str, Any]) -> Any:
@@ -713,19 +786,18 @@ def create_business_unit(current: CurrentSession, body: BusinessUnitIn) -> Busin
     tenant_id = _tenant(current, "bu.manage")
     bu_id = uuid7()
     with tenant_session(tenant_id) as s:
-        if body.parent_id and s.execute(
-                text("SELECT 1 FROM identity.business_units WHERE id = :p"),
-                {"p": body.parent_id}).first() is None:
-            raise NotFound
+        _bu_in_reach(s, current, body.parent_id)
         _bu_write(s, "INSERT INTO identity.business_units (id, tenant_id, name, parent_id)"
                      " VALUES (:id, :t, :n, :p)",
                   {"id": bu_id, "t": tenant_id, "n": body.name.strip(), "p": body.parent_id})
         _audit(s, current, "bu.created", "business_unit", bu_id)
-    return BusinessUnit(id=bu_id, name=body.name.strip(), parent_id=body.parent_id)
+    return BusinessUnit(id=bu_id, name=body.name.strip(), parent_id=body.parent_id,
+                        can_manage=True)
 
 
 def rename_business_unit(current: CurrentSession, bu_id: UUID, name: str) -> None:
     with tenant_session(_tenant(current, "bu.manage")) as s:
+        _bu_in_reach(s, current, bu_id)
         r = _bu_write(s, "UPDATE identity.business_units SET name = :n WHERE id = :id",
                       {"n": name.strip(), "id": bu_id})
         if r.rowcount == 0:
@@ -735,7 +807,8 @@ def rename_business_unit(current: CurrentSession, bu_id: UUID, name: str) -> Non
 
 def delete_business_unit(current: CurrentSession, bu_id: UUID) -> None:
     with tenant_session(_tenant(current, "bu.manage")) as s:
-        # Refused while sub-units or teams point at it (foreign keys), so nothing is orphaned.
+        _bu_in_reach(s, current, bu_id)
+        # Refused while sub-units, teams or people point at it (foreign keys): nothing orphaned.
         r = _bu_write(s, "DELETE FROM identity.business_units WHERE id = :id", {"id": bu_id})
         if r.rowcount == 0:
             raise NotFound
@@ -750,7 +823,24 @@ def list_teams(current: CurrentSession) -> list[Team]:
             " AS member_ids FROM identity.teams t"
             " LEFT JOIN identity.team_members tm ON tm.team_id = t.id"
             " GROUP BY t.id ORDER BY lower(t.name)"))
-        return [Team(**r._mapping) for r in rows]
+        can = _can(s, current, "teams.manage")
+        return [Team(**r._mapping, can_manage=bool(can and can.reaches_team(r.id, r.bu_id)))
+                for r in rows]
+
+
+def _team_in_reach(s: Session, current: CurrentSession, team_id: UUID | None,
+                   bu_id: UUID | None) -> None:
+    """team_id None means a new team. Moving a team checks both its old and new place."""
+    can = _can(s, current, "teams.manage")
+    if team_id is not None:
+        old = s.execute(text("SELECT bu_id FROM identity.teams WHERE id = :id"),
+                        {"id": team_id}).first()
+        if old is None:
+            raise NotFound
+        if can is None or not can.reaches_team(team_id, old.bu_id):
+            raise Forbidden
+    if can is None or not can.reaches_team(team_id, bu_id):
+        raise Forbidden
 
 
 def _save_team(s: Session, tenant_id: UUID, team_id: UUID, body: TeamIn, insert: bool) -> Team:
@@ -780,12 +870,13 @@ def _save_team(s: Session, tenant_id: UUID, team_id: UUID, body: TeamIn, insert:
         s.execute(text("INSERT INTO identity.team_members (tenant_id, team_id, user_id)"
                        " VALUES (:t, :id, :u)"), {"t": tenant_id, "id": team_id, "u": user_id})
     return Team(id=team_id, name=body.name.strip(), bu_id=body.bu_id,
-                lead_user_id=body.lead_user_id, member_ids=sorted(members))
+                lead_user_id=body.lead_user_id, member_ids=sorted(members), can_manage=True)
 
 
 def create_team(current: CurrentSession, body: TeamIn) -> Team:
     tenant_id = _tenant(current, "teams.manage")
     with tenant_session(tenant_id) as s:
+        _team_in_reach(s, current, None, body.bu_id)
         team = _save_team(s, tenant_id, uuid7(), body, insert=True)
         _audit(s, current, "team.created", "team", team.id)
     return team
@@ -794,6 +885,7 @@ def create_team(current: CurrentSession, body: TeamIn) -> Team:
 def update_team(current: CurrentSession, team_id: UUID, body: TeamIn) -> Team:
     tenant_id = _tenant(current, "teams.manage")
     with tenant_session(tenant_id) as s:
+        _team_in_reach(s, current, team_id, body.bu_id)
         team = _save_team(s, tenant_id, team_id, body, insert=False)
         _audit(s, current, "team.updated", "team", team_id)
     return team
@@ -801,6 +893,9 @@ def update_team(current: CurrentSession, team_id: UUID, body: TeamIn) -> Team:
 
 def delete_team(current: CurrentSession, team_id: UUID) -> None:
     with tenant_session(_tenant(current, "teams.manage")) as s:
+        old = s.execute(text("SELECT bu_id FROM identity.teams WHERE id = :id"),
+                        {"id": team_id}).first()
+        _team_in_reach(s, current, team_id, old.bu_id if old else None)
         if s.execute(text("DELETE FROM identity.teams WHERE id = :id RETURNING id"),
                      {"id": team_id}).first() is None:
             raise NotFound
