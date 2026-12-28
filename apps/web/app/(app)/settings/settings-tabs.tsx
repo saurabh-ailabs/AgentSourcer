@@ -5,7 +5,9 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 const TABS = [
+  { href: "/settings/profile", key: "profile" },
   { href: "/settings/people", key: "people" },
+  { href: "/settings/roles", key: "roles" },
   { href: "/settings/business-units", key: "businessUnits" },
   { href: "/settings/teams", key: "teams" },
 ] as const;

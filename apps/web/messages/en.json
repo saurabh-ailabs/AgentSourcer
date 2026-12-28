@@ -118,7 +118,10 @@
     "undo": "Undo",
     "none": "None",
     "actions": "Actions for {name}",
-    "you": "You"
+    "you": "You",
+    "duplicate": "Duplicate",
+    "copyOf": "{name} (copy)",
+    "saved": "Changes saved"
   },
   "settings": {
     "title": "Settings",
@@ -130,10 +133,18 @@
       "self": "You can't change your own access. Ask another admin.",
       "name_taken": "That name is already used here.",
       "too_deep": "Business units nest one level only.",
-      "in_use": "It's still in use. Move its sub-units and teams first.",
+      "in_use": "It's still in use. Move its sub-units, teams and people first.",
       "forbidden": "You don't have permission to do this.",
-      "generic": "Something went wrong. Try again in a moment."
-    }
+      "generic": "Something went wrong. Try again in a moment.",
+      "already_member": "This person is already in the workspace.",
+      "has_account": "They've already joined, so only they can change their name.",
+      "locked": "The Tenant admin role can't be changed, so nobody loses admin access.",
+      "built_in": "Built-in roles can't be deleted. You can edit or reset them.",
+      "not_built_in": "Only built-in roles can be reset.",
+      "unknown_permission": "One of the permissions isn't recognised. Reload and try again."
+    },
+    "profile": "My profile",
+    "roles": "Roles"
   },
   "people": {
     "invite": "Invite people",
@@ -153,7 +164,18 @@
     "reactivatedToast": "{name} was reactivated",
     "roleChanged": "Role updated",
     "count": "{count, plural, one {# person} other {# people}}",
-    "pendingName": "Invite pending"
+    "pendingName": "Invite pending",
+    "name": "Full name",
+    "namePlaceholder": "e.g. Priya Sharma",
+    "nameHint": "Optional. They can change it when they join.",
+    "nameLocked": "Only they can change their name now that they've joined.",
+    "edit": "Edit details",
+    "editTitle": "Edit person",
+    "updated": "Details updated",
+    "yourProfile": "Edit your profile",
+    "bu": "Business unit",
+    "buNone": "None",
+    "buHint": "Used when their role can only see their business unit."
   },
   "units": {
     "add": "Add business unit",
@@ -186,5 +208,104 @@
     "deleted": "{name} deleted",
     "emptyTitle": "No teams yet",
     "emptyBody": "Create a team to share jobs and events with the people who work on them."
+  },
+  "location": {
+    "city": "City",
+    "cityPlaceholder": "Search for a city",
+    "cityHint": "Sets their working timezone. City list from GeoNames.",
+    "noResults": "No cities match “{query}”",
+    "clear": "Clear city",
+    "timezone": "Working timezone",
+    "timezoneNone": "Not set",
+    "localTime": "{time} local"
+  },
+  "roles": {
+    "add": "Create role",
+    "addTitle": "Create a role",
+    "editTitle": "Edit role",
+    "body": "A role decides what people can do and which records they can see.",
+    "name": "Role name",
+    "namePlaceholder": "e.g. Sourcing specialist",
+    "builtIn": "Built-in",
+    "locked": "Locked",
+    "lockedHint": "Tenant admin always has every permission, so the workspace never loses its admins.",
+    "reset": "Reset to default",
+    "resetDone": "{name} reset to default",
+    "deleted": "{name} deleted",
+    "people": "{count, plural, =0 {No one} one {# person} other {# people}}",
+    "permissionCount": "{count, plural, =0 {No permissions} one {# permission} other {# permissions}}",
+    "scope": "Data access",
+    "scopes": {
+      "tenant": "Everything in the workspace",
+      "bu": "Their business unit",
+      "team": "Their teams",
+      "own_assigned": "Only jobs given to them"
+    },
+    "scopeHints": {
+      "tenant": "Sees and manages all jobs, events, teams and business units.",
+      "bu": "Sees work in the business unit set on their profile, including its sub-units.",
+      "team": "Sees work owned by the teams they're in.",
+      "own_assigned": "Sees only the jobs they're assigned to, like a hiring manager."
+    },
+    "permissions": "Permissions",
+    "groups": {
+      "admin": "Workspace administration",
+      "org": "Organisation",
+      "setup": "Hiring setup",
+      "work": "Day-to-day hiring",
+      "sensitive": "Sensitive data",
+      "data": "Data and audit"
+    },
+    "perm": {
+      "users_manage": "Manage people",
+      "roles_manage": "Manage roles",
+      "billing_manage": "Manage billing",
+      "careers_manage": "Edit the careers page",
+      "integrations_manage": "Connect other tools",
+      "bu_manage": "Manage business units",
+      "teams_manage": "Manage teams",
+      "processes_edit": "Set up hiring processes",
+      "jobs_edit": "Create and edit jobs",
+      "events_edit": "Create and edit events",
+      "sourcing_run": "Find candidates with AI",
+      "pipeline_move": "Move candidates",
+      "feedback_give": "Give feedback",
+      "comms_send": "Email candidates",
+      "candidates_view": "View candidates",
+      "dashboards_view": "View dashboards",
+      "contacts_view": "See contact details",
+      "salary_view": "See salaries",
+      "data_export": "Download data",
+      "audit_view": "See the activity log"
+    },
+    "permHint": {
+      "users_manage": "Invite people, change their role and location, or turn off their access.",
+      "roles_manage": "Create roles like this one and choose what each role can do.",
+      "billing_manage": "See the plan and usage, and update payment details.",
+      "careers_manage": "Change the public page where candidates see open jobs and apply.",
+      "integrations_manage": "Link job boards, calendars, email and HR systems.",
+      "bu_manage": "Add, rename or remove business units within their reach.",
+      "teams_manage": "Create teams and choose who's in them, within their reach.",
+      "processes_edit": "Decide the stages a candidate goes through, such as screening, interview and offer.",
+      "jobs_edit": "Open new jobs, write the description and change job details.",
+      "events_edit": "Run hiring drives and campus events that group several jobs.",
+      "sourcing_run": "Search the Talent Bank and free sources for matching people. Uses credits.",
+      "pipeline_move": "Move a candidate to the next stage, or reject them.",
+      "feedback_give": "Write notes and interview scorecards on candidates.",
+      "comms_send": "Send emails to candidates from the app.",
+      "candidates_view": "Open candidate profiles and see who's in each job's pipeline.",
+      "dashboards_view": "See hiring numbers and reports.",
+      "contacts_view": "See candidates' email addresses and phone numbers once they're in a pipeline.",
+      "salary_view": "See salary ranges on jobs and candidates' expected pay.",
+      "data_export": "Download lists of candidates, jobs and reports as files.",
+      "audit_view": "See who changed what, and when, across the workspace."
+    }
+  },
+  "profile": {
+    "title": "Your details",
+    "body": "Your name is the same in every workspace you belong to. Location and timezone are for this workspace.",
+    "email": "Email",
+    "id": "Member ID",
+    "save": "Save changes"
   }
 }

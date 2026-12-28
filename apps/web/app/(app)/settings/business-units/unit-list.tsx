@@ -20,7 +20,9 @@ type Unit = Schemas["BusinessUnit"];
 // What the sheet is doing: adding (optionally inside a parent) or renaming.
 type Editing = { unit?: Unit; parentId: string | null } | null;
 
-export function UnitList({ units, canManage }: { units: Unit[]; canManage: boolean }) {
+// canManage: holds bu.manage. Each unit's can_manage says whether it is within their reach;
+// only whole-workspace access may add top-level units.
+export function UnitList({ units, canManage, wholeWorkspace }: { units: Unit[]; canManage: boolean; wholeWorkspace: boolean }) {
   const t = useTranslations("units");
   const c = useTranslations("common");
   const { run } = useRun();
@@ -30,6 +32,9 @@ export function UnitList({ units, canManage }: { units: Unit[]; canManage: boole
   const visible = units.filter((u) => !hidden.includes(u.id));
   const tops = visible.filter((u) => !u.parent_id);
   const subs = (id: string) => visible.filter((u) => u.parent_id === id);
+  // Where a new unit may go: top level (whole workspace only) or under a unit in reach.
+  const parents = tops.filter((u) => u.can_manage);
+  const canAdd = canManage && (wholeWorkspace || parents.length > 0);
 
   function remove(u: Unit) {
     setHidden((h) => [...h, u.id]);
@@ -49,7 +54,7 @@ export function UnitList({ units, canManage }: { units: Unit[]; canManage: boole
   }
 
   const menu = (u: Unit) =>
-    canManage && (
+    u.can_manage && (
       <RowMenu
         name={u.name}
         items={[
@@ -60,8 +65,8 @@ export function UnitList({ units, canManage }: { units: Unit[]; canManage: boole
       />
     );
 
-  const addButton = canManage && (
-    <Button onClick={() => setEditing({ parentId: null })}>
+  const addButton = canAdd && (
+    <Button onClick={() => setEditing({ parentId: wholeWorkspace ? null : parents[0].id })}>
       <PlusIcon aria-hidden />
       {t("add")}
     </Button>
@@ -106,12 +111,30 @@ export function UnitList({ units, canManage }: { units: Unit[]; canManage: boole
         </ul>
       )}
 
-      {canManage && editing && <UnitSheet key={editing.unit?.id ?? `new-${editing.parentId}`} editing={editing} tops={tops} onClose={() => setEditing(null)} />}
+      {canManage && editing && (
+        <UnitSheet
+          key={editing.unit?.id ?? `new-${editing.parentId}`}
+          editing={editing}
+          parents={parents}
+          topLevel={wholeWorkspace}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </section>
   );
 }
 
-function UnitSheet({ editing, tops, onClose }: { editing: NonNullable<Editing>; tops: Unit[]; onClose: () => void }) {
+function UnitSheet({
+  editing,
+  parents,
+  topLevel,
+  onClose,
+}: {
+  editing: NonNullable<Editing>;
+  parents: Unit[];
+  topLevel: boolean;
+  onClose: () => void;
+}) {
   const t = useTranslations("units");
   const c = useTranslations("common");
   const f = useTranslations("form");
@@ -158,8 +181,8 @@ function UnitSheet({ editing, tops, onClose }: { editing: NonNullable<Editing>; 
         <div className="grid gap-1.5">
           <Label htmlFor="unit-parent">{t("parent")}</Label>
           <Select id="unit-parent" value={parentId} onChange={(e) => setParentId(e.target.value)}>
-            <option value="">{t("parentNone")}</option>
-            {tops.map((u) => (
+            {topLevel && <option value="">{t("parentNone")}</option>}
+            {parents.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.name}
               </option>
