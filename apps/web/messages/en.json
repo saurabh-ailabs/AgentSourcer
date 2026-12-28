@@ -109,5 +109,82 @@
     "continue": "Sign out and continue",
     "stay": "Stay signed in",
     "note": "The link stays valid until you use it."
+  },
+  "common": {
+    "cancel": "Cancel",
+    "save": "Save changes",
+    "edit": "Edit",
+    "delete": "Delete",
+    "undo": "Undo",
+    "none": "None",
+    "actions": "Actions for {name}",
+    "you": "You"
+  },
+  "settings": {
+    "title": "Settings",
+    "tabsLabel": "Settings sections",
+    "people": "People",
+    "businessUnits": "Business units",
+    "teams": "Teams",
+    "errors": {
+      "self": "You can't change your own access. Ask another admin.",
+      "name_taken": "That name is already used here.",
+      "too_deep": "Business units nest one level only.",
+      "in_use": "It's still in use. Move its sub-units and teams first.",
+      "forbidden": "You don't have permission to do this.",
+      "generic": "Something went wrong. Try again in a moment."
+    }
+  },
+  "people": {
+    "invite": "Invite people",
+    "inviteTitle": "Invite someone",
+    "inviteBody": "They'll get an email with a link to join. It expires in 7 days.",
+    "send": "Send invite",
+    "sent": "Invite sent to {email}",
+    "role": "Role",
+    "email": "Work email",
+    "emailPlaceholder": "name@company.com",
+    "invited": "Invited",
+    "deactivated": "Deactivated",
+    "changeRole": "Change role",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "deactivatedToast": "{name} was deactivated",
+    "reactivatedToast": "{name} was reactivated",
+    "roleChanged": "Role updated",
+    "count": "{count, plural, one {# person} other {# people}}",
+    "pendingName": "Invite pending"
+  },
+  "units": {
+    "add": "Add business unit",
+    "addTitle": "Add a business unit",
+    "editTitle": "Rename business unit",
+    "body": "Every job belongs to one business unit. Units can have one level of sub-units.",
+    "name": "Name",
+    "namePlaceholder": "e.g. Engineering",
+    "parent": "Inside",
+    "parentNone": "None (top level)",
+    "addSub": "Add sub-unit",
+    "deleted": "{name} deleted",
+    "emptyTitle": "No business units yet",
+    "emptyBody": "Add your first unit, such as Engineering or Sales. Jobs and dashboards are grouped by them.",
+    "subCount": "{count, plural, =0 {No sub-units} one {# sub-unit} other {# sub-units}}"
+  },
+  "teams": {
+    "add": "Create team",
+    "addTitle": "Create a team",
+    "editTitle": "Edit team",
+    "body": "Team members get access to the team's jobs and events.",
+    "name": "Name",
+    "namePlaceholder": "e.g. Platform hiring",
+    "bu": "Business unit",
+    "lead": "Team lead",
+    "members": "Members",
+    "searchMembers": "Search people",
+    "membersCount": "{count, plural, =0 {No members} one {# member} other {# members}}",
+    "leadLabel": "Lead: {name}",
+    "deleted": "{name} deleted",
+    "emptyTitle": "No teams yet",
+    "emptyBody": "Create a team to share jobs and events with the people who work on them."
   }
 }

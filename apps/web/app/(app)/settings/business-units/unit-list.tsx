@@ -1,0 +1,172 @@
+"use client";
+
+import { useState } from "react";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
+import { Building2Icon, CornerDownRightIcon, PlusIcon } from "lucide-react";
+import type { Schemas } from "api-client";
+import { EmptyState } from "@/components/empty-state";
+import { Field } from "@/components/form";
+import { FormSheet } from "@/components/form-sheet";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { api } from "@/lib/api";
+import { withUndo } from "@/lib/undo";
+import { RowMenu } from "../row-menu";
+import { useRun } from "../use-run";
+
+type Unit = Schemas["BusinessUnit"];
+// What the sheet is doing: adding (optionally inside a parent) or renaming.
+type Editing = { unit?: Unit; parentId: string | null } | null;
+
+export function UnitList({ units, canManage }: { units: Unit[]; canManage: boolean }) {
+  const t = useTranslations("units");
+  const c = useTranslations("common");
+  const { run } = useRun();
+  const [editing, setEditing] = useState<Editing>(null);
+  const [hidden, setHidden] = useState<string[]>([]);
+
+  const visible = units.filter((u) => !hidden.includes(u.id));
+  const tops = visible.filter((u) => !u.parent_id);
+  const subs = (id: string) => visible.filter((u) => u.parent_id === id);
+
+  function remove(u: Unit) {
+    setHidden((h) => [...h, u.id]);
+    const restore = () => setHidden((h) => h.filter((id) => id !== u.id));
+    withUndo({
+      message: t("deleted", { name: u.name }),
+      undoLabel: c("undo"),
+      undo: restore,
+      commit: async () => {
+        const err = await run(() => api.DELETE("/business-units/{bu_id}", { params: { path: { bu_id: u.id } } }));
+        if (err) {
+          restore();
+          toast.error(err);
+        }
+      },
+    });
+  }
+
+  const menu = (u: Unit) =>
+    canManage && (
+      <RowMenu
+        name={u.name}
+        items={[
+          { label: c("edit"), onSelect: () => setEditing({ unit: u, parentId: u.parent_id ?? null }) },
+          ...(u.parent_id ? [] : [{ label: t("addSub"), onSelect: () => setEditing({ parentId: u.id }) }]),
+          { label: c("delete"), onSelect: () => remove(u), destructive: true },
+        ]}
+      />
+    );
+
+  const addButton = canManage && (
+    <Button onClick={() => setEditing({ parentId: null })}>
+      <PlusIcon aria-hidden />
+      {t("add")}
+    </Button>
+  );
+
+  return (
+    <section className="grid gap-4">
+      <div className="flex items-center justify-between gap-4">
+        <p className="max-w-prose text-sm text-muted-foreground">{t("body")}</p>
+        {tops.length > 0 && addButton}
+      </div>
+
+      {tops.length === 0 ? (
+        <EmptyState icon={Building2Icon} title={t("emptyTitle")} body={t("emptyBody")} action={addButton} />
+      ) : (
+        <ul className="grid gap-3">
+          {tops.map((u) => (
+            <li key={u.id} className="rounded-lg border bg-surface">
+              <div className="flex items-center gap-3 p-4">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-surface-subtle text-muted-foreground">
+                  <Building2Icon className="size-4" aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{u.name}</p>
+                  <p className="text-xs text-muted-foreground">{t("subCount", { count: subs(u.id).length })}</p>
+                </div>
+                {menu(u)}
+              </div>
+              {subs(u.id).length > 0 && (
+                <ul className="divide-y border-t">
+                  {subs(u.id).map((s) => (
+                    <li key={s.id} className="flex items-center gap-3 py-2 ps-7 pe-4">
+                      <CornerDownRightIcon className="size-4 shrink-0 text-subtle-foreground" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate text-sm">{s.name}</span>
+                      {menu(s)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {canManage && editing && <UnitSheet key={editing.unit?.id ?? `new-${editing.parentId}`} editing={editing} tops={tops} onClose={() => setEditing(null)} />}
+    </section>
+  );
+}
+
+function UnitSheet({ editing, tops, onClose }: { editing: NonNullable<Editing>; tops: Unit[]; onClose: () => void }) {
+  const t = useTranslations("units");
+  const c = useTranslations("common");
+  const f = useTranslations("form");
+  const { run, pending } = useRun();
+  const { unit } = editing;
+  const [name, setName] = useState(unit?.name ?? "");
+  const [parentId, setParentId] = useState(editing.parentId ?? "");
+  const [error, setError] = useState<string>();
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return setError(f("required"));
+    const body = { name: name.trim(), parent_id: parentId || null };
+    const err = await run(() =>
+      unit
+        ? api.PATCH("/business-units/{bu_id}", { params: { path: { bu_id: unit.id } }, body })
+        : api.POST("/business-units", { body }),
+    );
+    if (err) return setError(err);
+    onClose();
+  }
+
+  return (
+    <FormSheet
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={unit ? t("editTitle") : t("addTitle")}
+      description={unit ? undefined : t("body")}
+      submitLabel={unit ? c("save") : t("add")}
+      pending={pending}
+      onSubmit={submit}
+    >
+      <Field
+        id="unit-name"
+        label={t("name")}
+        placeholder={t("namePlaceholder")}
+        maxLength={120}
+        autoComplete="off"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        error={error}
+      />
+      {!unit && (
+        <div className="grid gap-1.5">
+          <Label htmlFor="unit-parent">{t("parent")}</Label>
+          <Select id="unit-parent" value={parentId} onChange={(e) => setParentId(e.target.value)}>
+            <option value="">{t("parentNone")}</option>
+            {tops.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
+    </FormSheet>
+  );
+}

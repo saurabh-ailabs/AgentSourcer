@@ -5,14 +5,18 @@ import { createApiClient, type Schemas } from "api-client";
 
 export type Me = Schemas["Me"];
 
-export const getMe = cache(async (): Promise<Me | null> => {
+// API client for server components, sending the browser's cookies.
+export async function serverApi() {
   const jar = await cookies();
-  if (!jar.has("session")) return null;
-  const api = createApiClient({
+  return createApiClient({
     baseUrl: process.env.API_URL ?? "http://localhost:8000",
     headers: { cookie: jar.toString() },
   });
-  const { data } = await api.GET("/me", { cache: "no-store" });
+}
+
+export const getMe = cache(async (): Promise<Me | null> => {
+  if (!(await cookies()).has("session")) return null;
+  const { data } = await (await serverApi()).GET("/me", { cache: "no-store" });
   return data ?? null;
 });
 
