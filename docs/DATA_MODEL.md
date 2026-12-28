@@ -152,7 +152,11 @@ identity.roles
 identity.memberships
   id PK · tenant_id · user_id FK users · role_id (FK tenant) · status CHECK(invited, active, deactivated)
   invited_by? · joined_at? · digest_email bool default false          -- §5.7
-  U (tenant_id, user_id) · IX (user_id)
+  number int                                   -- readable per-workspace ID, shown as U-0001
+  place_id? FK taxonomy.places · timezone?     -- where they work; timezone defaults from the place
+  U (tenant_id, user_id) · U (tenant_id, number) · IX (user_id)
+  -- Name lives on users (one account, many workspaces): admins set it only until the person
+  -- joins. Location and timezone are per workspace, editable by the admin and the person.
 
 identity.business_units
   id PK · tenant_id · name · parent_id? (FK tenant, self) · U (tenant_id, parent_id, name)
@@ -507,7 +511,10 @@ taxonomy.titles           id PK · esco_uri? · onet_code? · preferred_label ·
 taxonomy.title_labels     title_id FK · lang · label · PK (title_id, lang, label) · GIN trgm (label)
 taxonomy.companies        id PK · name · normalized_name · domain? · aliases text[] · GIN trgm (normalized_name)
 taxonomy.places           geonames_id int PK · name · ascii_name · alt_names text[] · country_code char(2)
-                          admin1? · lat · lon · population int · GIN trgm (ascii_name)
+                          admin1? · lat · lon · population int · timezone (IANA)
+                          search_names ('|name|ascii|alt names|', lower) · GIN trgm (ascii_name, search_names)
+                          -- cities ≥ 15,000 people from GeoNames (CC BY 4.0, credited in the UI);
+                          -- loaded by app.modules.taxonomy.load_places
 taxonomy.taxonomy_versions source CHECK(esco, onet, geonames) · version · loaded_at · PK (source, version)
 ```
 `companies` grows as new companies are found in profiles; it is written by the `shared_writer` role.
@@ -626,6 +633,7 @@ Event and tenant dashboards add these up over `workspace.event_jobs` and BU/team
 | Applications and answers, referrer details | `careers.applications` | RLS | Delete |
 | Sourcing matches | `sourcing.matches` | RLS | Delete the rows (the run keeps counts only) |
 | User accounts | `identity.users` | Argon2 password hashes | Deactivate; anonymise the name and email after the retention period |
+| Member location and timezone | `identity.memberships.place_id`, `timezone` | RLS | Clear both |
 | Sign-in sessions | `identity.sessions` (ip, user agent) | Token stored as a hash; expire after 14 days | Delete the user's sessions |
 | Audit log | `identity.audit_log` | Insert-only; no personal data in `metadata` | Kept (legal basis: security record); actor ids only |
 | LLM cache and call log | `llm.*` | No personal data in the call log; cache entries expire | Delete cache entries keyed to the profile's inputs |
@@ -646,6 +654,7 @@ The `compliance` module runs each delete through the owning module's service (Ar
 | `sourcing.matches.pipeline_entry_id` | `workspace.pipeline_entries` |
 | `careers.applications.candidate_id / pipeline_entry_id` | `bank.candidates` / `workspace.pipeline_entries` |
 | Every `tenant_id`, `*_by`, `owner_id`, `user_id` | `identity.tenants` / `identity.users` |
+| `identity.memberships.place_id` | `taxonomy.places` |
 | Every `*_file_id` | `core.files` |
 
 ---

@@ -1,7 +1,22 @@
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
+from zoneinfo import available_timezones
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, EmailStr, Field
+
+from app.modules.taxonomy.schemas import Place
+
+_TIMEZONES = available_timezones()
+
+
+def _known_timezone(tz: str | None) -> str | None:
+    if tz is not None and tz not in _TIMEZONES:
+        raise ValueError("unknown timezone")
+    return tz
+
+
+Timezone = Annotated[str | None, AfterValidator(_known_timezone)]
+Scope = Literal["tenant", "bu", "team", "own_assigned"]
 
 PASSWORD = Field(min_length=10, max_length=128)
 
@@ -32,6 +47,7 @@ class InviteDetails(BaseModel):
     workspace_name: str
     email: str
     has_account: bool  # True: accept with one click; False: set a name and password first
+    full_name: str  # what the admin entered when inviting, to prefill; may be empty
 
 
 class AcceptInvite(BaseModel):
@@ -53,6 +69,9 @@ class SwitchWorkspace(BaseModel):
 class Invite(BaseModel):
     email: EmailStr
     role_id: UUID
+    full_name: str | None = Field(default=None, max_length=200)  # used for a new account only
+    place_id: int | None = None
+    timezone: Timezone = None
 
 
 class Workspace(BaseModel):
@@ -68,9 +87,23 @@ class User(BaseModel):
     full_name: str
 
 
+class Profile(BaseModel):
+    """Who someone is in the current workspace: number, location, working timezone."""
+    number: int
+    place: Place | None
+    timezone: str | None
+
+
+class ProfileUpdate(BaseModel):
+    full_name: str = Field(min_length=1, max_length=200)
+    place_id: int | None = None
+    timezone: Timezone = None
+
+
 class Me(BaseModel):
     user: User
     workspace: Workspace | None
+    profile: Profile | None
     permissions: list[str]
     workspaces: list[Workspace]
 
@@ -81,6 +114,15 @@ class Role(BaseModel):
     id: UUID
     name: str
     system_key: str | None
+    permissions: list[str]
+    scope: Scope
+    member_count: int
+
+
+class RoleIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    scope: Scope
+    permissions: list[str] = Field(max_length=50)
 
 
 class Member(BaseModel):
@@ -90,11 +132,18 @@ class Member(BaseModel):
     role_id: UUID
     role_name: str
     status: Literal["invited", "active", "deactivated"]
+    number: int
+    place: Place | None
+    timezone: str | None
 
 
 class MemberUpdate(BaseModel):
+    """Only the fields sent change; send place_id or timezone as null to clear it."""
     role_id: UUID | None = None
     active: bool | None = None
+    full_name: str | None = Field(default=None, min_length=1, max_length=200)  # until they join
+    place_id: int | None = None
+    timezone: Timezone = None
 
 
 class BusinessUnit(BaseModel):

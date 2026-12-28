@@ -68,7 +68,7 @@ def make_workspace(email: str | None = None, permissions: tuple[str, ...] = ()) 
                            " status) VALUES (:u, :e, 'Test User', :h, 'active')"),
                       {"u": user, "e": email or f"{user}@example.com", "h": _hash})
         s.execute(text("INSERT INTO identity.memberships (id, tenant_id, user_id, role_id,"
-                       " status) VALUES (:id, :t, :u, :r, 'active')"),
+                       " status, number) VALUES (:id, :t, :u, :r, 'active', 1)"),
                   {"id": uuid7(), "t": t, "u": user, "r": r})
     return {"tenant": t, "role": r, "user": user}
 
@@ -134,7 +134,7 @@ def test_invite_new_user_joins_workspace(client: TestClient, outbox: list[tuple[
     token = token_from(outbox[0][1])
     details = client.post("/auth/invite/details", json={"token": token})
     assert details.json() == {"workspace_name": f"ws-{ws['tenant']}", "email": invitee,
-                              "has_account": False}
+                              "has_account": False, "full_name": ""}
     no_profile = client.post("/auth/invite/accept", json={"token": token})
     assert no_profile.status_code == 422  # and the token is still usable:
     r = client.post("/auth/invite/accept", json={"token": token,

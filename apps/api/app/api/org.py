@@ -1,6 +1,7 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from app.api.deps import Current
 from app.modules.identity import service as identity
@@ -9,10 +10,14 @@ from app.modules.identity.schemas import (
     BusinessUnitIn,
     Member,
     MemberUpdate,
+    ProfileUpdate,
     Role,
+    RoleIn,
     Team,
     TeamIn,
 )
+from app.modules.taxonomy import service as taxonomy
+from app.modules.taxonomy.schemas import Place
 
 # Forbidden → 403, NotFound → 404, Conflict → 409: mapped once in main.py.
 router = APIRouter(tags=["organisation"])
@@ -21,6 +26,36 @@ router = APIRouter(tags=["organisation"])
 @router.get("/roles")
 def roles(current: Current) -> list[Role]:
     return identity.list_roles(current)
+
+
+@router.post("/roles", status_code=201)
+def create_role(body: RoleIn, current: Current) -> UUID:
+    return identity.create_role(current, body)
+
+
+@router.put("/roles/{role_id}", status_code=204)
+def update_role(role_id: UUID, body: RoleIn, current: Current) -> None:
+    identity.update_role(current, role_id, body)
+
+
+@router.post("/roles/{role_id}/reset", status_code=204)
+def reset_role(role_id: UUID, current: Current) -> None:
+    identity.reset_role(current, role_id)
+
+
+@router.delete("/roles/{role_id}", status_code=204)
+def delete_role(role_id: UUID, current: Current) -> None:
+    identity.delete_role(current, role_id)
+
+
+@router.patch("/me/profile", status_code=204)
+def update_profile(body: ProfileUpdate, current: Current) -> None:
+    identity.update_profile(current, body)
+
+
+@router.get("/places")
+def places(q: Annotated[str, Query(max_length=100)], current: Current) -> list[Place]:
+    return taxonomy.search_places(q)
 
 
 @router.get("/members")

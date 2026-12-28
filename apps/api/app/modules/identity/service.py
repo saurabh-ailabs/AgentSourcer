@@ -23,17 +23,22 @@ from app.core.tenant import tenant_session
 from app.modules.identity.schemas import (
     BusinessUnit,
     BusinessUnitIn,
+    Invite,
     InviteDetails,
     LinkEmail,
     Me,
     Member,
     MemberUpdate,
+    Profile,
+    ProfileUpdate,
     Role,
+    RoleIn,
     Team,
     TeamIn,
     User,
     Workspace,
 )
+from app.modules.taxonomy import service as taxonomy
 
 SESSION_TTL = timedelta(days=14)
 TOKEN_TTL = {
@@ -273,34 +278,54 @@ def has_permission(current: CurrentSession, permission: str) -> bool:
         ).scalar())
 
 
-def invite_user(current: CurrentSession, email: str, role_id: UUID) -> None:
-    if current.tenant_id is None or not has_permission(current, "users.manage"):
-        raise Forbidden
-    tenant_id = current.tenant_id
+def invite_user(current: CurrentSession, body: Invite) -> None:
+    tenant_id = _tenant(current, "users.manage")
+    _check_place(body.place_id)
     with tenant_session(tenant_id) as s:
         if s.execute(text("SELECT 1 FROM identity.roles WHERE id = :r"),
-                     {"r": role_id}).first() is None:
-            raise Forbidden  # role not in this workspace
-        user = _user_by_email(s, email)
+                     {"r": body.role_id}).first() is None:
+            raise NotFound  # role not in this workspace
+        user = _user_by_email(s, body.email)
         if user is None:
             user_id = uuid7()
             s.execute(text("INSERT INTO identity.users (id, email, full_name, status)"
-                           " VALUES (:id, :e, '', 'invited')"), {"id": user_id, "e": email})
+                           " VALUES (:id, :e, :n, 'invited')"),
+                      {"id": user_id, "e": body.email, "n": (body.full_name or "").strip()})
         else:
             user_id = user.id
+            if s.execute(text("SELECT 1 FROM identity.memberships WHERE user_id = :u"
+                              " AND status <> 'invited'"), {"u": user_id}).first():
+                raise Conflict("already_member")
+        # Sending again to someone still invited refreshes their role and location.
         s.execute(
             text("INSERT INTO identity.memberships (id, tenant_id, user_id, role_id, status,"
-                 " invited_by) VALUES (:id, :t, :u, :r, 'invited', :by)"
-                 " ON CONFLICT (tenant_id, user_id) DO UPDATE SET role_id = EXCLUDED.role_id"
-                 " WHERE identity.memberships.status = 'invited'"),
-            {"id": uuid7(), "t": tenant_id, "u": user_id, "r": role_id, "by": current.user_id},
+                 " invited_by, number, place_id, timezone)"
+                 " VALUES (:id, :t, :u, :r, 'invited', :by, :num, :p, :tz)"
+                 " ON CONFLICT (tenant_id, user_id) DO UPDATE SET role_id = EXCLUDED.role_id,"
+                 " place_id = EXCLUDED.place_id, timezone = EXCLUDED.timezone"),
+            {"id": uuid7(), "t": tenant_id, "u": user_id, "r": body.role_id,
+             "by": current.user_id, "num": _next_number(s, tenant_id), "p": body.place_id,
+             "tz": body.timezone},
         )
         token = _issue_token(s, user_id, "invite", invite_tenant_id=tenant_id)
         name = s.execute(text("SELECT name FROM identity.tenants WHERE id = :t"),
                          {"t": tenant_id}).scalar_one()
-    send_email(email, f"You're invited to {name}",
+    send_email(body.email, f"You're invited to {name}",
                f"Join {name}: {settings.web_url}/auth/invite?token={token}\n\n"
                "The link expires in 7 days.")
+
+
+def _next_number(s: Session, tenant_id: UUID) -> int:
+    """Next readable member number in a workspace. The lock serialises concurrent invites."""
+    s.execute(text("SELECT pg_advisory_xact_lock(hashtext('member_number:' || :t))"),
+              {"t": str(tenant_id)})
+    return int(s.execute(text("SELECT coalesce(max(number), 0) + 1 FROM identity.memberships"
+                              )).scalar_one())
+
+
+def _check_place(place_id: int | None) -> None:
+    if place_id is not None and not taxonomy.get_places([place_id]):
+        raise NotFound
 
 
 def link_email(token: str, purpose: str) -> LinkEmail:
@@ -323,7 +348,8 @@ def invite_details(token: str) -> InviteDetails:
     """What an invite is for, so the page can say so. Reads only: the token stays usable."""
     with Session(engine) as s:
         row = s.execute(
-            text("SELECT t.invite_tenant_id, u.email, u.status FROM identity.auth_tokens t"
+            text("SELECT t.invite_tenant_id, u.email, u.status, u.full_name"
+                 " FROM identity.auth_tokens t"
                  " JOIN identity.users u ON u.id = t.user_id"
                  " WHERE t.token_hash = :h AND t.purpose = 'invite' AND t.used_at IS NULL"
                  " AND t.expires_at > now()"),
@@ -334,7 +360,8 @@ def invite_details(token: str) -> InviteDetails:
     with tenant_session(row.invite_tenant_id) as s:
         name = s.execute(text("SELECT name FROM identity.tenants WHERE id = :t"),
                          {"t": row.invite_tenant_id}).scalar_one()
-    return InviteDetails(workspace_name=name, email=row.email, has_account=row.status != "invited")
+    return InviteDetails(workspace_name=name, email=row.email, has_account=row.status != "invited",
+                         full_name=row.full_name)
 
 
 def accept_invite(token: str, full_name: str | None, password: str | None, ip: str | None,
@@ -402,20 +429,47 @@ def get_me(current: CurrentSession) -> Me:
         spaces = _workspaces(s, current.user_id)
     workspace = next((w for w in spaces if w.id == current.tenant_id), None)
     permissions: list[str] = []
+    profile = None
     if workspace:
         with tenant_session(workspace.id) as s:
-            permissions = s.execute(
-                text("SELECT r.permissions FROM identity.memberships m JOIN identity.roles r"
+            m = s.execute(
+                text("SELECT r.permissions, m.number, m.place_id, m.timezone"
+                     " FROM identity.memberships m JOIN identity.roles r"
                      " ON r.tenant_id = m.tenant_id AND r.id = m.role_id"
                      " WHERE m.user_id = :u AND m.status = 'active'"),
                 {"u": current.user_id},
-            ).scalar_one_or_none() or []
+            ).first()
+        if m:
+            permissions = m.permissions
+            places = taxonomy.get_places([m.place_id] if m.place_id else [])
+            profile = Profile(number=m.number, place=places.get(m.place_id),
+                              timezone=m.timezone)
     return Me(user=User(id=u.id, email=u.email, full_name=u.full_name), workspace=workspace,
-              permissions=permissions, workspaces=spaces)
+              profile=profile, permissions=permissions, workspaces=spaces)
+
+
+def update_profile(current: CurrentSession, body: ProfileUpdate) -> None:
+    """Your own name (whole account) and location (this workspace)."""
+    tenant_id = _tenant(current)
+    _check_place(body.place_id)
+    with Session(engine) as s, s.begin():
+        s.execute(text("UPDATE identity.users SET full_name = :n, updated_at = now()"
+                       " WHERE id = :u"), {"n": body.full_name.strip(), "u": current.user_id})
+    with tenant_session(tenant_id) as s:
+        s.execute(text("UPDATE identity.memberships SET place_id = :p, timezone = :tz"
+                       " WHERE user_id = :u"),
+                  {"p": body.place_id, "tz": body.timezone, "u": current.user_id})
 
 
 # --- Workspaces --------------------------------------------------------------------------
 
+# DATA_MODEL A.6. Custom roles may use only these.
+ALL_PERMISSIONS = frozenset({
+    "users.manage", "roles.manage", "billing.manage", "bu.manage", "teams.manage",
+    "processes.edit", "events.edit", "jobs.edit", "sourcing.run", "pipeline.move",
+    "feedback.give", "candidates.view", "dashboards.view", "contacts.view", "salary.view",
+    "data.export", "audit.view", "careers.manage", "integrations.manage", "comms.send",
+})
 _VIEW = ["candidates.view", "dashboards.view"]
 _RECRUIT = ["processes.edit", "events.edit", "jobs.edit", "sourcing.run", "pipeline.move",
             "feedback.give", "contacts.view", "comms.send", *_VIEW]
@@ -462,8 +516,8 @@ def create_workspace(name: str, slug: str, region: str, timezone: str, currency:
         if user is None:
             s.execute(text("INSERT INTO identity.users (id, email, full_name, status)"
                            " VALUES (:id, :e, '', 'invited')"), {"id": user_id, "e": admin_email})
-        s.execute(text("INSERT INTO identity.memberships (id, tenant_id, user_id, role_id, status)"
-                       " VALUES (:id, :t, :u, :r, 'invited')"),
+        s.execute(text("INSERT INTO identity.memberships (id, tenant_id, user_id, role_id, status,"
+                       " number) VALUES (:id, :t, :u, :r, 'invited', 1)"),
                   {"id": uuid7(), "t": tenant_id, "u": user_id, "r": admin_role})
         token = _issue_token(s, user_id, "invite", invite_tenant_id=tenant_id)
     send_email(admin_email, f"Your workspace {name} is ready",
@@ -497,28 +551,124 @@ def _audit(s: Session, current: CurrentSession, action: str, object_type: str,
 
 def list_roles(current: CurrentSession) -> list[Role]:
     with tenant_session(_tenant(current)) as s:
-        rows = s.execute(text("SELECT id, name, system_key FROM identity.roles ORDER BY name"))
-        return [Role(id=r.id, name=r.name, system_key=r.system_key) for r in rows]
+        rows = s.execute(text(
+            "SELECT r.id, r.name, r.system_key, r.permissions, r.scope,"
+            " (SELECT count(*) FROM identity.memberships m WHERE m.role_id = r.id"
+            "  AND m.status <> 'deactivated') AS member_count"
+            " FROM identity.roles r ORDER BY r.system_key IS NULL, lower(r.name)"))
+        return [Role(**r._mapping) for r in rows]
+
+
+def _role_write(s: Session, sql: str, params: dict[str, Any]) -> Any:
+    try:
+        with s.begin_nested():
+            return s.execute(text(sql), params)
+    except IntegrityError as e:  # unique name, or members still hold the role
+        raise Conflict("name_taken" if "unique" in str(e.orig).lower() else "in_use") from None
+
+
+def _role_params(body: RoleIn) -> dict[str, Any]:
+    unknown = set(body.permissions) - ALL_PERMISSIONS
+    if unknown:
+        raise Conflict("unknown_permission")
+    return {"n": body.name.strip(), "s": body.scope, "p": sorted(set(body.permissions))}
+
+
+def _locked(s: Session, role_id: UUID) -> None:
+    key = s.execute(text("SELECT system_key FROM identity.roles WHERE id = :id"),
+                    {"id": role_id}).first()
+    if key is None:
+        raise NotFound
+    if key.system_key == "tenant_admin":
+        raise Conflict("locked")  # so no workspace can lose its administrators
+
+
+def create_role(current: CurrentSession, body: RoleIn) -> UUID:
+    tenant_id = _tenant(current, "roles.manage")
+    role_id = uuid7()
+    with tenant_session(tenant_id) as s:
+        _role_write(s, "INSERT INTO identity.roles (id, tenant_id, name, permissions, scope)"
+                       " VALUES (:id, :t, :n, :p, :s)",
+                    {"id": role_id, "t": tenant_id, **_role_params(body)})
+        _audit(s, current, "role.created", "role", role_id)
+    return role_id
+
+
+def update_role(current: CurrentSession, role_id: UUID, body: RoleIn) -> None:
+    with tenant_session(_tenant(current, "roles.manage")) as s:
+        _locked(s, role_id)
+        _role_write(s, "UPDATE identity.roles SET name = :n, permissions = :p, scope = :s"
+                       " WHERE id = :id", {"id": role_id, **_role_params(body)})
+        _audit(s, current, "role.updated", "role", role_id)
+
+
+def reset_role(current: CurrentSession, role_id: UUID) -> None:
+    """Put a built-in role back to its defaults."""
+    with tenant_session(_tenant(current, "roles.manage")) as s:
+        _locked(s, role_id)
+        key = s.execute(text("SELECT system_key FROM identity.roles WHERE id = :id"),
+                        {"id": role_id}).scalar_one()
+        if key is None:
+            raise Conflict("not_built_in")
+        name, scope, permissions = BUILT_IN_ROLES[key]
+        _role_write(s, "UPDATE identity.roles SET name = :n, permissions = :p, scope = :s"
+                       " WHERE id = :id",
+                    {"id": role_id, "n": name, "s": scope, "p": sorted(set(permissions))})
+        _audit(s, current, "role.reset", "role", role_id)
+
+
+def delete_role(current: CurrentSession, role_id: UUID) -> None:
+    with tenant_session(_tenant(current, "roles.manage")) as s:
+        key = s.execute(text("SELECT system_key FROM identity.roles WHERE id = :id"),
+                        {"id": role_id}).first()
+        if key is None:
+            raise NotFound
+        if key.system_key is not None:
+            raise Conflict("built_in")  # built-ins can be edited or reset, not removed
+        _role_write(s, "DELETE FROM identity.roles WHERE id = :id RETURNING id", {"id": role_id})
+        _audit(s, current, "role.deleted", "role", role_id)
 
 
 def list_members(current: CurrentSession) -> list[Member]:
     with tenant_session(_tenant(current)) as s:
         rows = s.execute(text(
-            "SELECT m.user_id, u.full_name, u.email, m.role_id, r.name AS role_name, m.status"
+            "SELECT m.user_id, u.full_name, u.email, m.role_id, r.name AS role_name, m.status,"
+            " m.number, m.place_id, m.timezone"
             " FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id"
             " JOIN identity.roles r ON r.tenant_id = m.tenant_id AND r.id = m.role_id"
-            " ORDER BY m.status = 'deactivated', lower(u.full_name), u.email"))
-        return [Member(**r._mapping) for r in rows]
+            " ORDER BY m.status = 'deactivated', lower(u.full_name), u.email")).all()
+    places = taxonomy.get_places([r.place_id for r in rows if r.place_id])
+    return [Member(**{k: v for k, v in r._mapping.items() if k != "place_id"},
+                   place=places.get(r.place_id)) for r in rows]
 
 
 def update_member(current: CurrentSession, user_id: UUID, change: MemberUpdate) -> None:
     tenant_id = _tenant(current, "users.manage")
-    if user_id == current.user_id:
+    sent = change.model_fields_set
+    if user_id == current.user_id and sent & {"role_id", "active"}:
         raise Conflict("self")  # so nobody locks themselves out
+    if "place_id" in sent:
+        _check_place(change.place_id)
     with tenant_session(tenant_id) as s:
-        if s.execute(text("SELECT 1 FROM identity.memberships WHERE user_id = :u"),
-                     {"u": user_id}).first() is None:
+        status = s.execute(text("SELECT u.status FROM identity.memberships m"
+                                " JOIN identity.users u ON u.id = m.user_id"
+                                " WHERE m.user_id = :u"), {"u": user_id}).scalar()
+        if status is None:
             raise NotFound
+        if change.full_name is not None:
+            # A name belongs to the person's whole account, which may span workspaces:
+            # an admin sets it only until they join, then it is theirs to change.
+            if status != "invited":
+                raise Conflict("has_account")
+            s.execute(text("UPDATE identity.users SET full_name = :n WHERE id = :u"),
+                      {"n": change.full_name.strip(), "u": user_id})
+        for column in ("place_id", "timezone"):
+            if column in sent:
+                s.execute(text(f"UPDATE identity.memberships SET {column} = :v"
+                               " WHERE user_id = :u"),
+                          {"v": getattr(change, column), "u": user_id})
+        if sent & {"full_name", "place_id", "timezone"}:
+            _audit(s, current, "member.profile_changed", "user", user_id)
         if change.role_id is not None:
             if s.execute(text("SELECT 1 FROM identity.roles WHERE id = :r"),
                          {"r": change.role_id}).first() is None:

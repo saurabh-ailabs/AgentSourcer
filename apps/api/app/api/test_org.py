@@ -5,13 +5,23 @@ from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 from uuid_utils.compat import uuid7
 
-from app.api.test_auth import PASSWORD, _hash, browser, email_of, make_workspace
+from app.api.test_auth import (
+    PASSWORD,
+    _hash,
+    browser,
+    email_of,
+    make_workspace,
+    outbox,  # noqa: F401, F811 (fixture)
+    token_from,
+)
+from app.core.config import settings
 from app.core.tenant import tenant_session
+from app.modules.identity.service import BUILT_IN_ROLES
 
-ADMIN = ("users.manage", "bu.manage", "teams.manage")
+ADMIN = ("users.manage", "bu.manage", "teams.manage", "roles.manage")
 
 
 @pytest.fixture
@@ -31,7 +41,8 @@ def add_member(tenant: UUID) -> UUID:
                        " VALUES (:u, :e, 'Second User', :h, 'active')"),
                   {"u": user, "e": email_of(user), "h": _hash})
         s.execute(text("INSERT INTO identity.memberships (id, tenant_id, user_id, role_id, status,"
-                       " joined_at) VALUES (:id, :t, :u, :r, 'active', now())"),
+                       " joined_at, number) VALUES (:id, :t, :u, :r, 'active', now(),"
+                       " (SELECT max(number) + 1 FROM identity.memberships))"),
                   {"id": uuid7(), "t": tenant, "u": user, "r": role})
     return user
 
@@ -117,3 +128,129 @@ def test_other_tenants_organisation_is_not_found(client: TestClient) -> None:
     assert with_b_member.status_code == 404
     assert client.post("/teams", json={"name": "Mine", "bu_id": b_bu["id"]}).status_code == 404
     assert client.get("/business-units").json() == [] and client.get("/teams").json() == []
+
+
+# --- Roles, profiles, places ------------------------------------------------------------
+
+MUMBAI, LONDON = 9_000_001, 9_000_002  # synthetic GeoNames ids
+
+
+@pytest.fixture(scope="module", autouse=True)
+def places() -> None:
+    # taxonomy is read-only for the app role; tests write it as the owner, like the loader.
+    with create_engine(settings.migration_database_url).begin() as c:
+        c.execute(text("INSERT INTO taxonomy.places (geonames_id, name, ascii_name, country_code,"
+                       " lat, lon, population, timezone, search_names) VALUES"
+                       " (:m, 'Mumbai', 'Mumbai', 'IN', 19.07, 72.88, 12000000, 'Asia/Kolkata',"
+                       "  '|mumbai|mumbai|bombay|'),"
+                       " (:l, 'London', 'London', 'GB', 51.5, -0.12, 9000000, 'Europe/London',"
+                       "  '|london|london|')"
+                       " ON CONFLICT DO NOTHING"), {"m": MUMBAI, "l": LONDON})
+
+
+def test_custom_roles(client: TestClient) -> None:
+    ws = make_workspace(permissions=ADMIN)
+    sign_in(client, ws["user"])
+    body = {"name": "Sourcer", "scope": "team", "permissions": ["sourcing.run", "candidates.view"]}
+    role_id = client.post("/roles", json=body).json()
+    role = next(r for r in client.get("/roles").json() if r["id"] == role_id)
+    assert role["permissions"] == ["candidates.view", "sourcing.run"] and role["member_count"] == 0
+    assert client.post("/roles", json=body).json()["detail"] == "name_taken"
+    bad = client.post("/roles", json={**body, "name": "X", "permissions": ["root"]})
+    assert bad.json()["detail"] == "unknown_permission"
+    edited = client.put(f"/roles/{role_id}", json={**body, "permissions": ["candidates.view"]})
+    assert edited.status_code == 204
+    other = add_member(ws["tenant"])
+    client.patch(f"/members/{other}", json={"role_id": role_id})
+    assert client.delete(f"/roles/{role_id}").json()["detail"] == "in_use"
+    client.patch(f"/members/{other}", json={"role_id": str(ws["role"])})
+    assert client.delete(f"/roles/{role_id}").status_code == 204
+
+
+def test_built_in_roles_edit_and_reset(client: TestClient) -> None:
+    ws = make_workspace(permissions=ADMIN)
+    with tenant_session(ws["tenant"]) as s:
+        for key, (name, scope, perms) in BUILT_IN_ROLES.items():
+            s.execute(text("INSERT INTO identity.roles (id, tenant_id, name, system_key,"
+                           " permissions, scope) VALUES (:id, :t, :n, :k, :p, :s)"),
+                      {"id": uuid7(), "t": ws["tenant"], "n": name, "k": key,
+                       "p": sorted(set(perms)),
+                       "s": scope})
+    sign_in(client, ws["user"])
+    roles = {r["system_key"]: r for r in client.get("/roles").json()}
+    hm = roles["hiring_manager"]
+    body = {"name": "Interviewer", "scope": "team", "permissions": ["feedback.give"]}
+    assert client.put(f"/roles/{hm['id']}", json=body).status_code == 204
+    assert client.delete(f"/roles/{hm['id']}").json()["detail"] == "built_in"
+    assert client.post(f"/roles/{hm['id']}/reset").status_code == 204
+    reset = next(r for r in client.get("/roles").json() if r["id"] == hm["id"])
+    assert (reset["name"], reset["permissions"]) == (hm["name"], hm["permissions"])
+    admin = roles["tenant_admin"]
+    assert client.put(f"/roles/{admin['id']}", json=body).json()["detail"] == "locked"
+
+
+def test_roles_need_permission_and_stay_in_their_tenant(client: TestClient) -> None:
+    a = make_workspace(permissions=ADMIN)
+    b = make_workspace(permissions=ADMIN)
+    body = {"name": "Mine", "scope": "tenant", "permissions": []}
+    sign_in(client, b["user"])
+    b_role = client.post("/roles", json=body).json()
+    client.post("/auth/logout")
+    sign_in(client, a["user"])
+    assert client.put(f"/roles/{b_role}", json=body).status_code == 404
+    assert client.delete(f"/roles/{b_role}").status_code == 404
+    assert client.post(f"/roles/{b_role}/reset").status_code == 404
+    client.post("/auth/logout")
+    sign_in(client, add_member(a["tenant"]))
+    assert client.post("/roles", json=body).status_code == 403
+
+
+def test_invite_with_location_and_member_numbers(
+    client: TestClient, outbox: list[tuple[str, str]]  # noqa: F811
+) -> None:
+    ws = make_workspace(permissions=ADMIN)
+    sign_in(client, ws["user"])
+    invitee = f"{uuid7()}@example.com"
+    r = client.post("/invites", json={"email": invitee, "role_id": str(ws["role"]),
+                                      "full_name": "New Person", "place_id": MUMBAI,
+                                      "timezone": "Asia/Kolkata"})
+    assert r.status_code == 202
+    person = next(m for m in client.get("/members").json() if m["email"] == invitee)
+    assert person["number"] == 2 and person["full_name"] == "New Person"
+    assert person["place"]["name"] == "Mumbai" and person["timezone"] == "Asia/Kolkata"
+    # The admin may fix the name until they join, and move them.
+    fix = client.patch(f"/members/{person['user_id']}",
+                       json={"full_name": "New P.", "place_id": LONDON,
+                             "timezone": "Europe/London"})
+    assert fix.status_code == 204
+    bad_tz = client.patch(f"/members/{person['user_id']}", json={"timezone": "Mars/Base"})
+    assert bad_tz.status_code == 422
+    no_place = client.patch(f"/members/{person['user_id']}", json={"place_id": 1})
+    assert no_place.status_code == 404
+    # An existing member can't be invited again, and their name is theirs.
+    other = add_member(ws["tenant"])
+    again = client.post("/invites", json={"email": email_of(other), "role_id": str(ws["role"])})
+    assert again.json()["detail"] == "already_member"
+    rename = client.patch(f"/members/{other}", json={"full_name": "Someone Else"})
+    assert rename.json()["detail"] == "has_account"
+    token = token_from(outbox[0][1])
+    client.post("/auth/logout")
+    details = client.post("/auth/invite/details", json={"token": token}).json()
+    assert details["full_name"] == "New P."
+
+
+def test_own_profile_and_place_search(client: TestClient) -> None:
+    ws = make_workspace()
+    sign_in(client, ws["user"])
+    assert [p["name"] for p in client.get("/places", params={"q": "mum"}).json()] == ["Mumbai"]
+    assert [p["name"] for p in client.get("/places", params={"q": "Bomb"}).json()] == ["Mumbai"]
+    assert client.get("/places", params={"q": "%"}).json() == []
+    r = client.patch("/me/profile", json={"full_name": "Renamed", "place_id": LONDON,
+                                          "timezone": "Europe/London"})
+    assert r.status_code == 204
+    me = client.get("/me").json()
+    assert me["user"]["full_name"] == "Renamed"
+    assert me["profile"] == {"number": 1, "place": {"id": LONDON, "name": "London",
+                                                    "country_code": "GB",
+                                                    "timezone": "Europe/London"},
+                             "timezone": "Europe/London"}

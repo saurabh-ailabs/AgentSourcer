@@ -1,19 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { BanIcon, MailIcon, UserPlusIcon } from "lucide-react";
+import { BanIcon, MailIcon, MapPinIcon, UserPlusIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { Field } from "@/components/form";
 import { FormSheet } from "@/components/form-sheet";
+import { LocationFields, localTime, placeLabel, type Location } from "@/components/location-fields";
 import { StatusBadge } from "@/components/status-badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import { initials } from "@/lib/utils";
+import { initials, memberId } from "@/lib/utils";
+import { RowMenu } from "../row-menu";
 import { useRun } from "../use-run";
 
 type Member = Schemas["Member"];
@@ -32,19 +35,19 @@ export function PeopleList({
 }) {
   const t = useTranslations("people");
   const c = useTranslations("common");
+  const l = useTranslations("location");
+  const locale = useLocale();
   const { run } = useRun();
   const [inviting, setInviting] = useState(false);
+  const [editing, setEditing] = useState<Member | null>(null);
 
-  async function setActive(m: Member, active: boolean) {
-    const err = await run(() => api.PATCH("/members/{user_id}", { params: { path: { user_id: m.user_id } }, body: { active } }));
-    return err;
-  }
+  const setActive = (m: Member, active: boolean) =>
+    run(() => api.PATCH("/members/{user_id}", { params: { path: { user_id: m.user_id } }, body: { active } }));
 
   async function deactivate(m: Member) {
     const err = await setActive(m, false);
     if (err) return toast.error(err);
-    const name = m.full_name || m.email;
-    toast(t("deactivatedToast", { name }), {
+    toast(t("deactivatedToast", { name: m.full_name || m.email }), {
       duration: 10_000,
       action: { label: c("undo"), onClick: () => void setActive(m, true).then((e) => e && toast.error(e)) },
     });
@@ -54,12 +57,6 @@ export function PeopleList({
     const err = await setActive(m, true);
     if (err) toast.error(err);
     else toast.success(t("reactivatedToast", { name: m.full_name || m.email }));
-  }
-
-  async function changeRole(m: Member, role_id: string) {
-    const err = await run(() => api.PATCH("/members/{user_id}", { params: { path: { user_id: m.user_id } }, body: { role_id } }));
-    if (err) toast.error(err);
-    else toast.success(t("roleChanged"));
   }
 
   return (
@@ -77,15 +74,14 @@ export function PeopleList({
       <ul className="divide-y rounded-lg border bg-surface">
         {members.map((m) => {
           const self = m.user_id === meId;
-          const editable = canManage && !self;
-          const name = m.full_name || m.email;
           const off = m.status === "deactivated";
+          const name = m.full_name || m.email;
           return (
-            <li key={m.user_id} className="flex flex-col gap-3 p-4 md:flex-row md:items-center">
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                <Avatar className={off ? "opacity-50" : undefined}>
-                  <AvatarFallback>{m.full_name ? initials(m.full_name) : <MailIcon className="size-4" aria-hidden />}</AvatarFallback>
-                </Avatar>
+            <li key={m.user_id} className="flex items-start gap-3 p-4 md:items-center">
+              <Avatar className={off ? "opacity-50" : undefined}>
+                <AvatarFallback>{m.full_name ? initials(m.full_name) : <MailIcon className="size-4" aria-hidden />}</AvatarFallback>
+              </Avatar>
+              <div className="grid min-w-0 flex-1 gap-1 md:grid-cols-[minmax(0,1fr)_10rem_13rem] md:items-center md:gap-4">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
                     <span className="truncate">{name}</span>
@@ -93,72 +89,98 @@ export function PeopleList({
                     {m.status === "invited" && <StatusBadge icon={MailIcon} label={t("invited")} tone="info" />}
                     {off && <StatusBadge icon={BanIcon} label={t("deactivated")} tone="muted" />}
                   </p>
-                  {m.full_name && <p className="truncate text-sm text-muted-foreground">{m.email}</p>}
+                  <p className="truncate text-sm text-muted-foreground">
+                    <span className="font-mono text-xs">{memberId(m.number)}</span>
+                    {m.full_name && <> · {m.email}</>}
+                  </p>
                 </div>
+                <p className="truncate text-sm text-muted-foreground">{m.role_name}</p>
+                <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+                  {(m.place || m.timezone) && <MapPinIcon className="size-3.5 shrink-0" aria-hidden />}
+                  <span className="truncate">
+                    {m.place && placeLabel(m.place, locale)}
+                    {m.place && m.timezone && " · "}
+                    {m.timezone && <span suppressHydrationWarning>{l("localTime", { time: localTime(m.timezone, locale) })}</span>}
+                  </span>
+                </p>
               </div>
-
-              <div className="flex items-center gap-2 ps-13 md:ps-0">
-                {editable && !off ? (
-                  <Select
-                    aria-label={t("changeRole")}
-                    value={m.role_id}
-                    onChange={(e) => void changeRole(m, e.target.value)}
-                    className="w-44"
-                  >
-                    {roles.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </Select>
-                ) : (
-                  <span className="w-44 text-sm text-muted-foreground">{m.role_name}</span>
-                )}
-                {editable &&
-                  (off ? (
-                    <Button variant="secondary" size="sm" onClick={() => void reactivate(m)}>
-                      {t("reactivate")}
-                    </Button>
-                  ) : (
-                    <Button variant="ghost" size="sm" onClick={() => void deactivate(m)}>
-                      {t("deactivate")}
-                    </Button>
-                  ))}
-              </div>
+              {self ? (
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/settings/profile">{t("yourProfile")}</Link>
+                </Button>
+              ) : (
+                canManage && (
+                  <RowMenu
+                    name={name}
+                    items={[
+                      { label: t("edit"), onSelect: () => setEditing(m) },
+                      off
+                        ? { label: t("reactivate"), onSelect: () => void reactivate(m) }
+                        : { label: t("deactivate"), onSelect: () => void deactivate(m), destructive: true },
+                    ]}
+                  />
+                )
+              )}
             </li>
           );
         })}
       </ul>
 
-      {canManage && <InviteSheet open={inviting} onOpenChange={setInviting} roles={roles} />}
+      {canManage && inviting && <InviteSheet roles={roles} onClose={() => setInviting(false)} />}
+      {canManage && editing && <EditSheet key={editing.user_id} member={editing} roles={roles} onClose={() => setEditing(null)} />}
     </section>
   );
 }
 
-function InviteSheet({ open, onOpenChange, roles }: { open: boolean; onOpenChange: (o: boolean) => void; roles: Role[] }) {
+function RoleSelect({ roles, value, onChange }: { roles: Role[]; value: string; onChange: (id: string) => void }) {
+  const t = useTranslations("people");
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor="person-role">{t("role")}</Label>
+      <Select id="person-role" value={value} onChange={(e) => onChange(e.target.value)}>
+        {roles.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.name}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
+}
+
+function InviteSheet({ roles, onClose }: { roles: Role[]; onClose: () => void }) {
   const t = useTranslations("people");
   const f = useTranslations("form");
   const { run, pending } = useRun();
-  const defaultRole = roles.find((r) => r.system_key === "recruiter")?.id ?? roles[0]?.id ?? "";
   const [email, setEmail] = useState("");
-  const [roleId, setRoleId] = useState(defaultRole);
+  const [name, setName] = useState("");
+  const [roleId, setRoleId] = useState(roles.find((r) => r.system_key === "recruiter")?.id ?? roles[0]?.id ?? "");
+  const [location, setLocation] = useState<Location>({ place: null, timezone: null });
   const [error, setError] = useState<string>();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError(f("emailInvalid"));
-    const err = await run(() => api.POST("/invites", { body: { email, role_id: roleId } }));
+    const err = await run(() =>
+      api.POST("/invites", {
+        body: {
+          email,
+          role_id: roleId,
+          full_name: name.trim() || null,
+          place_id: location.place?.id ?? null,
+          timezone: location.timezone,
+        },
+      }),
+    );
     if (err) return setError(err);
     toast.success(t("sent", { email }));
-    setEmail("");
-    setError(undefined);
-    onOpenChange(false);
+    onClose();
   }
 
   return (
     <FormSheet
-      open={open}
-      onOpenChange={onOpenChange}
+      open
+      onOpenChange={(o) => !o && onClose()}
       title={t("inviteTitle")}
       description={t("inviteBody")}
       submitLabel={t("send")}
@@ -176,16 +198,75 @@ function InviteSheet({ open, onOpenChange, roles }: { open: boolean; onOpenChang
         onChange={(e) => setEmail(e.target.value)}
         error={error}
       />
-      <div className="grid gap-1.5">
-        <Label htmlFor="invite-role">{t("role")}</Label>
-        <Select id="invite-role" value={roleId} onChange={(e) => setRoleId(e.target.value)}>
-          {roles.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </Select>
-      </div>
+      <Field
+        id="invite-name"
+        label={t("name")}
+        placeholder={t("namePlaceholder")}
+        hint={t("nameHint")}
+        autoComplete="off"
+        maxLength={200}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <RoleSelect roles={roles} value={roleId} onChange={setRoleId} />
+      <LocationFields value={location} onChange={setLocation} />
+    </FormSheet>
+  );
+}
+
+function EditSheet({ member, roles, onClose }: { member: Member; roles: Role[]; onClose: () => void }) {
+  const t = useTranslations("people");
+  const c = useTranslations("common");
+  const f = useTranslations("form");
+  const { run, pending } = useRun();
+  // An admin may set the name only until the person joins; after that it's theirs.
+  const nameEditable = member.status === "invited";
+  const [name, setName] = useState(member.full_name);
+  const [roleId, setRoleId] = useState(member.role_id);
+  const [location, setLocation] = useState<Location>({ place: member.place, timezone: member.timezone });
+  const [error, setError] = useState<string>();
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (nameEditable && !name.trim()) return setError(f("required"));
+    const err = await run(() =>
+      api.PATCH("/members/{user_id}", {
+        params: { path: { user_id: member.user_id } },
+        body: {
+          ...(nameEditable && name.trim() !== member.full_name ? { full_name: name.trim() } : {}),
+          ...(roleId !== member.role_id ? { role_id: roleId } : {}),
+          place_id: location.place?.id ?? null,
+          timezone: location.timezone,
+        },
+      }),
+    );
+    if (err) return setError(err);
+    toast.success(t("updated"));
+    onClose();
+  }
+
+  return (
+    <FormSheet
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={t("editTitle")}
+      description={`${memberId(member.number)} · ${member.email}`}
+      submitLabel={c("save")}
+      pending={pending}
+      onSubmit={submit}
+    >
+      <Field
+        id="person-name"
+        label={t("name")}
+        hint={nameEditable ? undefined : t("nameLocked")}
+        disabled={!nameEditable}
+        maxLength={200}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        error={error}
+      />
+      <RoleSelect roles={roles} value={roleId} onChange={setRoleId} />
+      <LocationFields value={location} onChange={setLocation} />
     </FormSheet>
   );
 }

@@ -27,7 +27,7 @@ export function InviteForm({ token, invite }: { token: string; invite: InviteDet
   });
   const { register, handleSubmit, formState, control } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { full_name: "", password: "" },
+    defaultValues: { full_name: invite.full_name, password: "" },
   });
   const password = useWatch({ control, name: "password" });
   const { errors, isSubmitting } = formState;

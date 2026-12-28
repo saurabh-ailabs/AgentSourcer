@@ -235,6 +235,76 @@ export interface paths {
         /** Roles */
         get: operations["roles_roles_get"];
         put?: never;
+        /** Create Role */
+        post: operations["create_role_roles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roles/{role_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Role */
+        put: operations["update_role_roles__role_id__put"];
+        post?: never;
+        /** Delete Role */
+        delete: operations["delete_role_roles__role_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roles/{role_id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Role */
+        post: operations["reset_role_roles__role_id__reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Profile */
+        patch: operations["update_profile_me_profile_patch"];
+        trace?: never;
+    };
+    "/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Places */
+        get: operations["places_places_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -422,6 +492,12 @@ export interface components {
              * Format: uuid
              */
             role_id: string;
+            /** Full Name */
+            full_name?: string | null;
+            /** Place Id */
+            place_id?: number | null;
+            /** Timezone */
+            timezone?: string | null;
         };
         /** InviteDetails */
         InviteDetails: {
@@ -431,6 +507,8 @@ export interface components {
             email: string;
             /** Has Account */
             has_account: boolean;
+            /** Full Name */
+            full_name: string;
         };
         /** LinkEmail */
         LinkEmail: {
@@ -451,6 +529,7 @@ export interface components {
         Me: {
             user: components["schemas"]["User"];
             workspace: components["schemas"]["Workspace"] | null;
+            profile: components["schemas"]["Profile"] | null;
             /** Permissions */
             permissions: string[];
             /** Workspaces */
@@ -479,13 +558,27 @@ export interface components {
              * @enum {string}
              */
             status: "invited" | "active" | "deactivated";
+            /** Number */
+            number: number;
+            place: components["schemas"]["Place"] | null;
+            /** Timezone */
+            timezone: string | null;
         };
-        /** MemberUpdate */
+        /**
+         * MemberUpdate
+         * @description Only the fields sent change; send place_id or timezone as null to clear it.
+         */
         MemberUpdate: {
             /** Role Id */
             role_id?: string | null;
             /** Active */
             active?: boolean | null;
+            /** Full Name */
+            full_name?: string | null;
+            /** Place Id */
+            place_id?: number | null;
+            /** Timezone */
+            timezone?: string | null;
         };
         /** PasswordLogin */
         PasswordLogin: {
@@ -496,6 +589,37 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** Place */
+        Place: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Country Code */
+            country_code: string;
+            /** Timezone */
+            timezone: string;
+        };
+        /**
+         * Profile
+         * @description Who someone is in the current workspace: number, location, working timezone.
+         */
+        Profile: {
+            /** Number */
+            number: number;
+            place: components["schemas"]["Place"] | null;
+            /** Timezone */
+            timezone: string | null;
+        };
+        /** ProfileUpdate */
+        ProfileUpdate: {
+            /** Full Name */
+            full_name: string;
+            /** Place Id */
+            place_id?: number | null;
+            /** Timezone */
+            timezone?: string | null;
         };
         /** ResetPassword */
         ResetPassword: {
@@ -515,6 +639,27 @@ export interface components {
             name: string;
             /** System Key */
             system_key: string | null;
+            /** Permissions */
+            permissions: string[];
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "tenant" | "bu" | "team" | "own_assigned";
+            /** Member Count */
+            member_count: number;
+        };
+        /** RoleIn */
+        RoleIn: {
+            /** Name */
+            name: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "tenant" | "bu" | "team" | "own_assigned";
+            /** Permissions */
+            permissions: string[];
         };
         /** SwitchWorkspace */
         SwitchWorkspace: {
@@ -996,6 +1141,192 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Role"][];
+                };
+            };
+        };
+    };
+    create_role_roles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_role_roles__role_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_role_roles__role_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_role_roles__role_id__reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_profile_me_profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    places_places_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Place"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

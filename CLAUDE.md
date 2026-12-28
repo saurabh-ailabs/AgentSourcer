@@ -49,6 +49,7 @@ docker compose -f infra/docker-compose.yml up -d     # Postgres 16 + pgvector (r
 cp .env.example apps/api/.env                        # optional; defaults match docker compose
 uv run --directory apps/api alembic upgrade head     # migrations run as the owner role
 uv run --directory apps/api python -m app.seed      # demo workspace (synthetic); its admin invite lands in Mailpit
+uv run --directory apps/api python -m app.modules.taxonomy.load_places  # cities for location pickers (GeoNames, ~35k rows)
 uv run --directory apps/api uvicorn app.main:app --reload
 uv run --directory apps/api pytest -q                # needs docker compose up; rebuilds the app_test database
 uv run --directory apps/api ruff check . && uv run --directory apps/api mypy
