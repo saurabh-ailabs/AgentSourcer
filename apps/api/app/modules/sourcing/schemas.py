@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.modules.taxonomy.schemas import Place
 
@@ -82,6 +82,7 @@ class Run(BaseModel):
     stage_counts: dict[str, int]
     requested_count: int
     ai_used: bool
+    parent_run_id: UUID | None  # set on a "Find more" run: it continues that run
     started_by_name: str
     created_at: datetime
     finished_at: datetime | None
@@ -125,7 +126,8 @@ class Match(BaseModel):
 
 class RunResults(BaseModel):
     run: Run
-    matches: list[Match]
+    matches: list[Match]  # this run's and the runs it continues, best first
+    learned: bool  # the ranking already follows this job's accept/reject decisions (§7.6)
 
 
 class DecisionIn(BaseModel):
@@ -137,3 +139,19 @@ class Progress(BaseModel):
     status: Status
     current_step: str | None
     stage_counts: dict[str, int]
+
+
+class BulkAcceptIn(BaseModel):
+    """Accept top N, or all above a score, or both (the top N of those above it)."""
+    top: int | None = Field(None, ge=1, le=200)
+    min_score: int | None = Field(None, ge=0, le=100)
+
+    @model_validator(mode="after")
+    def _one(self) -> "BulkAcceptIn":
+        if self.top is None and self.min_score is None:
+            raise ValueError("top or min_score")
+        return self
+
+
+class MatchIds(BaseModel):
+    match_ids: list[UUID] = Field(max_length=200)

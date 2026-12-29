@@ -9,7 +9,16 @@ from fastapi.responses import StreamingResponse
 
 from app.api.deps import Current
 from app.modules.sourcing import service as sourcing
-from app.modules.sourcing.schemas import DecisionIn, Match, Run, RunIn, RunResults, SourcingView
+from app.modules.sourcing.schemas import (
+    BulkAcceptIn,
+    DecisionIn,
+    Match,
+    MatchIds,
+    Run,
+    RunIn,
+    RunResults,
+    SourcingView,
+)
 from app.workers import sourcing_run
 
 router = APIRouter(tags=["sourcing"])
@@ -61,3 +70,23 @@ async def events(run_id: UUID, current: Current) -> StreamingResponse:
 @router.post("/sourcing/matches/{match_id}/decision")
 def decide(match_id: UUID, body: DecisionIn, current: Current) -> Match:
     return sourcing.decide(current, match_id, body)
+
+
+@router.post("/sourcing/runs/{run_id}/more", status_code=201)
+def find_more(run_id: UUID, current: Current) -> Run:
+    """Find more: a new run continuing this one, without anyone it already showed."""
+    run = sourcing.find_more(current, run_id)
+    if current.tenant_id:
+        sourcing_run.delay(str(current.tenant_id), str(run.id))
+    return run
+
+
+@router.post("/sourcing/runs/{run_id}/accept")
+def accept_many(run_id: UUID, body: BulkAcceptIn, current: Current) -> MatchIds:
+    """Accept top N / all above a score, in one go. Returns the matches accepted."""
+    return sourcing.accept_many(current, run_id, body)
+
+
+@router.post("/sourcing/runs/{run_id}/accept/undo")
+def undo_accept(run_id: UUID, body: MatchIds, current: Current) -> MatchIds:
+    return sourcing.undo_accept(current, run_id, body)

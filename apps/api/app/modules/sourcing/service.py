@@ -2,8 +2,9 @@
 
 A run: the job's brief → bank search (Stage A) → hard filters + feature score (Stage E) →
 AI rerank of the best 2N when an AI provider is set (Stage F) → the top N stored as matches.
-The AI only ranks and explains; people accept (into the pipeline) or reject.
-External sources, Find more and feedback-learned weights come in later steps.
+The AI only ranks and explains; people accept (into the pipeline) or reject, and their
+decisions tune the job's feature weights (§7.6). "Find more" continues a run without
+repeating anyone it already showed. External sources come in a later step.
 """
 
 import hashlib
@@ -30,12 +31,14 @@ from app.modules.sourcing.schemas import (
     Brief,
     BriefLocation,
     BriefSkill,
+    BulkAcceptIn,
     CoverageItem,
     DecisionIn,
     Estimate,
     FairnessFlag,
     Features,
     Match,
+    MatchIds,
     Progress,
     Run,
     RunIn,
@@ -124,7 +127,7 @@ def estimate(tenant_id: UUID, n: int) -> Estimate:
 
 
 _RUN = ("SELECT r.id, r.job_id, r.status, r.current_step, r.stage_counts, r.requested_count,"
-        " r.ai_used, r.started_by, r.created_at, r.finished_at"
+        " r.ai_used, r.parent_run_id, r.started_by, r.created_at, r.finished_at"
         " FROM sourcing.runs r")
 
 
@@ -133,7 +136,7 @@ def _runs(s: Session, where: str, params: dict[str, Any]) -> list[Run]:
     names = identity.names(s, list({r.started_by for r in rows if r.started_by}))
     return [Run(id=r.id, job_id=r.job_id, status=r.status, current_step=r.current_step,
                 stage_counts=r.stage_counts, requested_count=r.requested_count,
-                ai_used=r.ai_used,
+                ai_used=r.ai_used, parent_run_id=r.parent_run_id,
                 started_by_name=names.get(r.started_by, ""), created_at=r.created_at,
                 finished_at=r.finished_at) for r in rows]
 
@@ -161,7 +164,8 @@ def overview(current: CurrentSession, job_id: UUID) -> SourcingView:
                         and not job.status.startswith("closed"))
 
 
-def start_run(current: CurrentSession, job_id: UUID, body: RunIn) -> Run:
+def start_run(current: CurrentSession, job_id: UUID, body: RunIn,
+              parent: UUID | None = None) -> Run:
     """Queue a run (the caller enqueues the worker task). One run per job at a time."""
     tenant_id = _tenant(current, "sourcing.run")
     with tenant_session(tenant_id) as s:
@@ -192,13 +196,41 @@ def start_run(current: CurrentSession, job_id: UUID, body: RunIn) -> Run:
         run_id = uuid7()
         s.execute(text(
             "INSERT INTO sourcing.runs (id, tenant_id, job_id, brief_id, depth, requested_count,"
-            " connectors, cost_estimate, started_by) VALUES (:id, :t, :j, :b, 'bank', :n,"
-            " '{bank}', :cost, :u)"),
+            " connectors, cost_estimate, started_by, parent_run_id) VALUES (:id, :t, :j, :b,"
+            " 'bank', :n, '{bank}', :cost, :u, :parent)"),
             {"id": run_id, "t": tenant_id, "j": job_id, "b": brief_id, "n": body.requested_count,
-             "cost": estimate(tenant_id, body.requested_count).cost_usd, "u": current.user_id})
+             "cost": estimate(tenant_id, body.requested_count).cost_usd, "u": current.user_id,
+             "parent": parent})
         identity.audit(s, current, "sourcing.run_started", "job", job_id,
-                       {"run_id": str(run_id), "requested": str(body.requested_count)})
+                       {"run_id": str(run_id), "requested": str(body.requested_count),
+                        "continues": str(parent) if parent else ""})
         return _runs(s, " WHERE r.id = :id", {"id": run_id})[0]
+
+
+def find_more(current: CurrentSession, run_id: UUID) -> Run:
+    """A new run continuing this one (§7.1 step 9): same size, a wider search, nobody the
+    earlier runs already showed. Only from the job's latest finished run."""
+    with tenant_session(_tenant(current, "sourcing.run")) as s:
+        run = _run(s, current, run_id)
+        latest = s.execute(text("SELECT id FROM sourcing.runs WHERE job_id = :j"
+                                " ORDER BY created_at DESC LIMIT 1"), {"j": run.job_id}).scalar()
+    if run.status != "completed" or latest != run.id:
+        raise Conflict("not_latest_run")
+    return start_run(current, run.job_id, RunIn(requested_count=run.requested_count), run.id)
+
+
+def _chain(s: Session, run_id: UUID) -> list[UUID]:
+    """This run and every run it continues."""
+    return list(s.execute(text(
+        "WITH RECURSIVE c(id, parent) AS (SELECT id, parent_run_id FROM sourcing.runs"
+        " WHERE id = :id UNION ALL SELECT r.id, r.parent_run_id FROM sourcing.runs r"
+        " JOIN c ON r.id = c.parent) SELECT id FROM c"), {"id": run_id}).scalars())
+
+
+def _weights(s: Session, job_id: UUID) -> dict[str, float]:
+    w = s.execute(text("SELECT weights FROM sourcing.score_weights WHERE job_id = :j"),
+                  {"j": job_id}).scalar()
+    return dict(w) if w else dict(scoring.WEIGHTS)
 
 
 def _json(value: Any) -> str:
@@ -266,15 +298,25 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
     started = time.monotonic()
     with tenant_session(tenant_id) as s:
         r = s.execute(text(
-            "SELECT r.job_id, r.status, r.requested_count, b.content FROM sourcing.runs r"
+            "SELECT r.job_id, r.status, r.requested_count, r.parent_run_id, b.content"
+            " FROM sourcing.runs r"
             " JOIN sourcing.briefs b ON b.id = r.brief_id WHERE r.id = :id"),
             {"id": run_id}).first()
         if r is None or r.status != "queued":
             return  # gone, or already picked up (a retried task)
         b = Brief.model_validate(r.content)
         n = r.requested_count
+        seen: list[UUID] = []
+        if r.parent_run_id:  # Find more: wider, and nobody shown before
+            seen = list(s.execute(text("SELECT candidate_id FROM sourcing.matches"
+                                       " WHERE run_id = ANY(:ids)"),
+                                  {"ids": _chain(s, r.parent_run_id)}).scalars())
+            b = b.model_copy(update={"locations": [
+                x.model_copy(update={"radius_km": 2 * x.radius_km}) for x in b.locations]})
+        weights = _weights(s, r.job_id)
         skill_ids = [k.skill_id for k in b.must_have + b.nice_to_have if k.skill_id]
-        related = [x for k in b.must_have for x in k.related]
+        related = [x for k in (b.must_have + b.nice_to_have if seen else b.must_have)
+                   for x in k.related]
         # Whole titles, and the title's own words, so "Data Engineer (night shift)" still
         # finds data engineers; the pre-score ranks exact titles first.
         words = [w for w in re.findall(r"\w+", b.title.lower()) if len(w) >= 3
@@ -282,7 +324,7 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
         terms = [b.title, *b.alternatives, *words] + [
             x for k in b.must_have + b.nice_to_have for x in (k.label, *k.synonyms)]
         pool = bank.sourcing_pool(s, skill_ids=skill_ids + related, terms=terms,
-                                  exclude=workspace.job_candidate_ids(s, r.job_id))
+                                  exclude=workspace.job_candidate_ids(s, r.job_id) + seen)
     counts = {"bank_found": len(pool)}
     _step(tenant_id, run_id, "bank_searched", counts)
 
@@ -290,7 +332,8 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
     coords = taxonomy.place_coords(list(places))
     kept = [p for p in pool if not scoring.hard_filtered(b, p, coords)]
     counts["filtered"] = len(kept)
-    scored = sorted(((scoring.feature_score(scoring.features(b, p, coords)), p) for p in kept),
+    scored = sorted(((scoring.feature_score(scoring.features(b, p, coords), weights), p)
+                     for p in kept),
                     key=lambda x: -x[0])
     counts["scored"] = len(scored)
     _step(tenant_id, run_id, "scored", counts)
@@ -360,23 +403,102 @@ def results(current: CurrentSession, run_id: UUID) -> RunResults:
     with tenant_session(_tenant(current, "candidates.view")) as s:
         run = _run(s, current, run_id)
         rows = s.execute(text(
-            "SELECT id, candidate_id, rank, final_score, feature_score, llm_score, features,"
+            "SELECT id, candidate_id, final_score, feature_score, llm_score, features,"
             " coverage, reasons, concerns, decision, decision_reason FROM sourcing.matches"
-            " WHERE run_id = :r ORDER BY rank"), {"r": run_id}).all()
+            " WHERE run_id = ANY(:ids) ORDER BY final_score DESC, rank"),
+            {"ids": _chain(s, run_id)}).all()
         ids = [r.candidate_id for r in rows]
         cards = {c.id: c for c in bank.search(s, BankFilter(), within=ids, limit=max(1, len(ids)),
                                               **_reach(s, current)).rows}
         piped = set(workspace.job_candidate_ids(s, run.job_id))
-    return RunResults(run=run, matches=[Match(
+        learned = s.execute(text("SELECT 1 FROM sourcing.score_weights WHERE job_id = :j"),
+                            {"j": run.job_id}).first() is not None
+    shown = [r for r in rows if r.candidate_id in cards]
+    return RunResults(run=run, learned=learned, matches=[Match(
         id=r.id, candidate_id=r.candidate_id, full_name=cards[r.candidate_id].full_name,
         current_title=cards[r.candidate_id].current_title,
         current_company=cards[r.candidate_id].current_company,
-        location=cards[r.candidate_id].location, rank=r.rank, final_score=r.final_score,
+        location=cards[r.candidate_id].location, rank=rank, final_score=r.final_score,
         feature_score=r.feature_score, llm_score=r.llm_score,
         features=Features.model_validate(r.features),
         coverage=[CoverageItem.model_validate(c) for c in r.coverage], reasons=r.reasons,
         concerns=r.concerns, decision=r.decision, decision_reason=r.decision_reason,
-        in_pipeline=r.candidate_id in piped) for r in rows if r.candidate_id in cards])
+        in_pipeline=r.candidate_id in piped) for rank, r in enumerate(shown, start=1)])
+
+
+_MATCH = ("SELECT m.id, m.run_id, m.candidate_id, m.decision, m.pipeline_entry_id,"
+          " m.final_score FROM sourcing.matches m")
+
+
+def _apply(s: Session, current: CurrentSession, job_id: UUID, m: Any, decision: str,
+           reason: str | None) -> None:
+    """One decision on one locked match row: the pipeline change, the row, the audit."""
+    entry = m.pipeline_entry_id
+    if decision == "accepted" and m.decision != "accepted":
+        try:
+            entry = workspace.add_to_pipeline(s, current, job_id, m.candidate_id,
+                                              "sourcing").id
+        except Conflict as e:
+            if str(e) != "already_in_job":
+                raise
+    if decision != "accepted" and entry is not None:
+        if not workspace.remove_new_entries(s, current, [entry]):
+            raise Conflict("entry_moved")  # moved on in the pipeline: undo it there
+        entry = None
+    s.execute(text(
+        "UPDATE sourcing.matches SET decision = :d, decision_reason = :why,"
+        " decided_by = CASE WHEN :d = 'pending' THEN NULL ELSE CAST(:u AS uuid) END,"
+        " decided_at = CASE WHEN :d = 'pending' THEN NULL ELSE now() END,"
+        " pipeline_entry_id = :e WHERE id = :id"),
+        {"d": decision, "why": reason if decision == "rejected" else None,
+         "u": current.user_id, "e": entry, "id": m.id})
+    identity.audit(s, current, f"sourcing.match_{decision}", "job", job_id,
+                   {"match_id": str(m.id)})
+
+
+def _learn(s: Session, tenant_id: UUID, job_id: UUID, reasons: list[str | None],
+           decided: int) -> None:
+    """§7.6 within a job: each reject reason lifts its feature; every LEARN_EVERY decisions
+    the weights move toward what separates accepted from rejected. Pending matches are
+    re-scored from their stored features and AI score (no new AI call), then re-ranked.
+    shortcut: undoing a decision doesn't take its effect on the weights back."""
+    if not decided:
+        return
+    row = s.execute(text("SELECT weights, decisions FROM sourcing.score_weights"
+                         " WHERE job_id = :j FOR UPDATE"), {"j": job_id}).first()
+    weights = dict(row.weights) if row else dict(scoring.WEIGHTS)
+    before = row.decisions if row else 0
+    for why in reasons:
+        weights = scoring.after_reject(weights, why)
+    if (before + decided) // scoring.LEARN_EVERY > before // scoring.LEARN_EVERY:
+        groups: dict[str, list[Features]] = {"accepted": [], "rejected": []}
+        for r in s.execute(text(
+                "SELECT m.decision, m.features FROM sourcing.matches m JOIN sourcing.runs r"
+                " ON r.id = m.run_id WHERE r.job_id = :j"
+                " AND m.decision IN ('accepted', 'rejected')"), {"j": job_id}):
+            groups[r.decision].append(Features.model_validate(r.features))
+        weights = scoring.after_batch(weights, groups["accepted"], groups["rejected"])
+    s.execute(text(
+        "INSERT INTO sourcing.score_weights (id, tenant_id, job_id, weights, decisions)"
+        " VALUES (:id, :t, :j, CAST(:w AS jsonb), :n) ON CONFLICT (tenant_id, job_id)"
+        " DO UPDATE SET weights = EXCLUDED.weights, decisions = EXCLUDED.decisions,"
+        " updated_at = now()"),
+        {"id": uuid7(), "t": tenant_id, "j": job_id, "w": _json(weights),
+         "n": before + decided})
+    for r in s.execute(text(
+            "SELECT m.id, m.features, m.llm_score FROM sourcing.matches m JOIN sourcing.runs r"
+            " ON r.id = m.run_id WHERE r.job_id = :j AND m.decision = 'pending'"),
+            {"j": job_id}).all():
+        feature = scoring.feature_score(Features.model_validate(r.features), weights)
+        s.execute(text("UPDATE sourcing.matches SET feature_score = :f, final_score = :s"
+                       " WHERE id = :id"),
+                  {"f": round(100 * feature), "s": scoring.final(feature, r.llm_score),
+                   "id": r.id})
+    s.execute(text(
+        "UPDATE sourcing.matches m SET rank = x.n FROM (SELECT m.id, row_number() OVER"
+        " (PARTITION BY m.run_id ORDER BY m.final_score DESC, m.rank) AS n"
+        " FROM sourcing.matches m JOIN sourcing.runs r ON r.id = m.run_id"
+        " WHERE r.job_id = :j) x WHERE x.id = m.id"), {"j": job_id})
 
 
 def decide(current: CurrentSession, match_id: UUID, body: DecisionIn) -> Match:
@@ -386,33 +508,50 @@ def decide(current: CurrentSession, match_id: UUID, body: DecisionIn) -> Match:
     if body.decision == "rejected" and body.reason is None:
         raise Conflict("reason_required")
     with tenant_session(tenant_id) as s:
-        m = s.execute(text("SELECT id, run_id, candidate_id, decision, pipeline_entry_id"
-                           " FROM sourcing.matches WHERE id = :id FOR UPDATE"),
-                      {"id": match_id}).first()
+        m = s.execute(text(_MATCH + " WHERE m.id = :id FOR UPDATE"), {"id": match_id}).first()
         if m is None:
             raise NotFound
         run = _run(s, current, m.run_id)
         if not bank.visible_ids(s, [m.candidate_id], **_reach(s, current)):
             raise NotFound
-        entry = m.pipeline_entry_id
-        if body.decision == "accepted" and m.decision != "accepted":
-            try:
-                entry = workspace.add_to_pipeline(s, current, run.job_id, m.candidate_id,
-                                                  "sourcing").id
-            except Conflict as e:
-                if str(e) != "already_in_job":
-                    raise
-        if body.decision != "accepted" and entry is not None:
-            if not workspace.remove_new_entries(s, current, [entry]):
-                raise Conflict("entry_moved")  # moved on in the pipeline: undo it there
-            entry = None
-        s.execute(text(
-            "UPDATE sourcing.matches SET decision = :d, decision_reason = :why,"
-            " decided_by = CASE WHEN :d = 'pending' THEN NULL ELSE CAST(:u AS uuid) END,"
-            " decided_at = CASE WHEN :d = 'pending' THEN NULL ELSE now() END,"
-            " pipeline_entry_id = :e WHERE id = :id"),
-            {"d": body.decision, "why": body.reason if body.decision == "rejected" else None,
-             "u": current.user_id, "e": entry, "id": match_id})
-        identity.audit(s, current, f"sourcing.match_{body.decision}", "job", run.job_id,
-                       {"match_id": str(match_id)})
+        _apply(s, current, run.job_id, m, body.decision, body.reason)
+        counts = body.decision in ("accepted", "rejected") and m.decision != body.decision
+        _learn(s, tenant_id, run.job_id,
+               [body.reason] if counts and body.decision == "rejected" else [], int(counts))
     return next(x for x in results(current, run.id).matches if x.id == match_id)
+
+
+def accept_many(current: CurrentSession, run_id: UUID, body: BulkAcceptIn) -> MatchIds:
+    """Accept top N / all above a score (§7.1 step 7) in one transaction: pending matches
+    of this run and the runs it continues, best first, skipping anyone already in the job."""
+    tenant_id = _tenant(current, "pipeline.move")
+    with tenant_session(tenant_id) as s:
+        run = _run(s, current, run_id)
+        rows = s.execute(text(
+            _MATCH + " WHERE m.run_id = ANY(:ids) AND m.decision = 'pending'"
+            " AND m.final_score >= :min ORDER BY m.final_score DESC, m.rank FOR UPDATE"),
+            {"ids": _chain(s, run_id), "min": body.min_score or 0}).all()
+        visible = set(bank.visible_ids(s, [r.candidate_id for r in rows], **_reach(s, current)))
+        piped = set(workspace.job_candidate_ids(s, run.job_id))
+        picked = [r for r in rows if r.candidate_id in visible
+                  and r.candidate_id not in piped][: body.top or len(rows)]
+        for m in picked:
+            _apply(s, current, run.job_id, m, "accepted", None)
+        _learn(s, tenant_id, run.job_id, [], len(picked))
+    return MatchIds(match_ids=[m.id for m in picked])
+
+
+def undo_accept(current: CurrentSession, run_id: UUID, body: MatchIds) -> MatchIds:
+    """Take back a bulk accept (the 10-second undo): all or nothing."""
+    tenant_id = _tenant(current, "pipeline.move")
+    with tenant_session(tenant_id) as s:
+        run = _run(s, current, run_id)
+        rows = s.execute(text(
+            _MATCH + " WHERE m.id = ANY(:ids) AND m.run_id = ANY(:runs)"
+            " AND m.decision = 'accepted' FOR UPDATE"),
+            {"ids": body.match_ids, "runs": _chain(s, run_id)}).all()
+        visible = set(bank.visible_ids(s, [r.candidate_id for r in rows], **_reach(s, current)))
+        for m in rows:
+            if m.candidate_id in visible:
+                _apply(s, current, run.job_id, m, "pending", None)
+    return MatchIds(match_ids=[m.id for m in rows if m.candidate_id in visible])

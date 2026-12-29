@@ -510,7 +510,8 @@ sourcing.matches
   U (run_id, profile_id) · IX (tenant_id, run_id, rank) · IX (tenant_id, candidate_id)
 
 sourcing.score_weights                          -- §7.6 feedback learning
-  tenant_id · job_id? (NULL = tenant default) · weights jsonb · updated_at
+  id PK · tenant_id · job_id? (NULL = tenant default, nightly learning: not built yet) · weights jsonb
+  · decisions int (accepts + rejects counted; every 5th compares the two groups) · updated_at
   U (tenant_id, job_id) NULLS NOT DISTINCT
 ```
 

@@ -1460,8 +1460,25 @@
       "job_closed": "This job is closed.",
       "reason_required": "Pick a reason.",
       "entry_moved": "They've moved on in the pipeline; undo it there.",
-      "already_in_job": "Already in this job."
+      "already_in_job": "Already in this job.",
+      "not_latest_run": "This isn't the latest run any more. Refresh the page."
     },
-    "emptyNoRun": "Nobody has sourced for this job yet."
+    "emptyNoRun": "Nobody has sourced for this job yet.",
+    "findMore": "Find more",
+    "findMoreBody": "Search again a little wider, leaving out everyone shown above.",
+    "learned": "Ranking adjusted from your accepts and rejects",
+    "bulk": {
+      "open": "Accept several",
+      "title": "Accept several matches",
+      "body": "{count, plural, one {# match is waiting for a decision.} other {# matches are waiting for a decision.}} The ones you pick are added to the job's first stage.",
+      "top": "The top",
+      "topCount": "How many of the top matches",
+      "score": "Everyone scoring at least",
+      "minScore": "Lowest score to accept",
+      "submit": "Add to pipeline",
+      "note": "Best scores first. Anyone already in the job is skipped. You can undo this for 10 seconds.",
+      "done": "{count, plural, one {Added # candidate to the job} other {Added # candidates to the job}}",
+      "none": "Nobody matched, so nobody was added."
+    }
   }
 }
