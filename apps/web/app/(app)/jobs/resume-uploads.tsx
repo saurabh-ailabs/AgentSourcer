@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { CircleAlertIcon, CircleCheckIcon, CircleXIcon, FileUpIcon, Loader2Icon } from "lucide-react";
+import { CircleAlertIcon, CircleXIcon, Loader2Icon, XIcon } from "lucide-react";
 import type { Schemas } from "api-client";
-import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { AddCandidateSheet } from "./add-candidate-sheet";
@@ -32,14 +30,16 @@ async function sha256(file: File) {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// Resume upload on a job (PRD §6.4): drop files or pick them (on a phone, also the camera).
-// Each goes straight to storage, then parses in the background; progress streams in (SSE).
-// Clear resumes become candidates; the rest wait here for a person to check.
-export function ResumeUploads({ jobId, onAdded }: { jobId: string; onAdded: (e?: Entry) => void }) {
+export type UploadHandle = { pick: () => void; upload: (files: FileList) => void };
+
+// Resume upload on a job (PRD §6.4): the parent opens the picker (on a phone, also the camera)
+// or hands over dropped files. Each goes straight to storage, then parses in the background;
+// progress streams in (SSE). Clear resumes become candidates and leave this list; only files
+// still working, needing a check or failed show, one slim line each.
+export function ResumeUploads({ jobId, onAdded, ref }: { jobId: string; onAdded: (e?: Entry) => void; ref: Ref<UploadHandle> }) {
   const t = useTranslations("candidates.upload");
   const c = useTranslations("common");
   const [parses, setParses] = useState<Parse[]>([]);
-  const [over, setOver] = useState(false);
   const [review, setReview] = useState<Schemas["ParseReview"]>();
   const input = useRef<HTMLInputElement>(null);
   const streams = useRef<EventSource[]>([]);
@@ -91,6 +91,8 @@ export function ResumeUploads({ jobId, onAdded }: { jobId: string; onAdded: (e?:
     if (ids.length) follow(ids);
   }
 
+  useImperativeHandle(ref, () => ({ pick: () => input.current?.click(), upload: (files) => void upload(files) }));
+
   async function openReview(p: Parse) {
     const { data } = await api.GET("/resume-parses/{parse_id}", { params: { path: { parse_id: p.id } } });
     if (data) setReview(data);
@@ -109,80 +111,39 @@ export function ResumeUploads({ jobId, onAdded }: { jobId: string; onAdded: (e?:
     });
   }
 
+  const open = parses.filter((p) => p.status !== "parsed");
   return (
-    <section
-      aria-label={t("label")}
-      className={cn("grid gap-3 rounded-lg border border-dashed bg-surface p-3 transition-colors duration-(--duration-fast) ease-standard", over && "border-primary bg-primary-soft")}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-        void upload(e.dataTransfer.files);
-      }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-          <FileUpIcon className="size-4 shrink-0" aria-hidden />
-          <span>
-            <span className="hidden md:inline">{t("drop")} </span>
-            {t("types")}
-          </span>
-        </p>
-        <Button type="button" variant="secondary" onClick={() => input.current?.click()}>
-          {t("pick")}
-        </Button>
-        <input
-          ref={input}
-          type="file"
-          multiple
-          accept={ACCEPT}
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden
-          onChange={(e) => {
-            if (e.target.files) void upload(e.target.files);
-            e.target.value = "";
-          }}
-        />
-      </div>
-      {parses.length > 0 && (
-        <ul className="grid gap-1" aria-live="polite">
-          {parses.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-subtle px-3 py-2">
-              <span className="flex min-w-0 items-center gap-2 text-sm">
-                <StatusIcon status={p.status} />
-                <span className="min-w-0">
-                  <span className="block font-medium break-all">{p.filename}</span>
-                  <span className="block text-sm text-muted-foreground">
-                    {p.status === "parsed" && p.candidate_id ? (
-                      <Link href={`/candidates/${p.candidate_id}`} className="hover:underline">
-                        {t("status.parsed", { name: p.candidate_name ?? "" })}
-                      </Link>
-                    ) : p.status === "failed" ? (
-                      t.has(`error.${p.error}`) ? t(`error.${p.error}` as "error.unreadable") : t("error.unreadable")
-                    ) : (
-                      t(`status.${p.status}`)
-                    )}
-                  </span>
-                </span>
-              </span>
-              {(p.status === "needs_review" || p.status === "failed") && (
-                <span className="flex gap-1">
-                  {p.status === "needs_review" && (
-                    <Button type="button" size="sm" onClick={() => void openReview(p)}>
-                      {t("review")}
-                    </Button>
-                  )}
-                  <Button type="button" size="sm" variant="ghost" onClick={() => void dismiss(p)}>
-                    {t("dismiss")}
-                  </Button>
-                </span>
+    <>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        accept={ACCEPT}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(e) => {
+          if (e.target.files) void upload(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      {open.length > 0 && (
+        <ul className="grid gap-1" aria-label={t("label")} aria-live="polite">
+          {open.map((p) => (
+            <ActionLine
+              key={p.id}
+              icon={<StatusIcon status={p.status} />}
+              name={p.filename}
+              note={p.status === "failed" ? (t.has(`error.${p.error}`) ? t(`error.${p.error}` as "error.unreadable") : t("error.unreadable")) : t(`status.${p.status}`)}
+              onDismiss={p.status === "needs_review" || p.status === "failed" ? () => void dismiss(p) : undefined}
+              dismissLabel={t("dismissOf", { file: p.filename })}
+            >
+              {p.status === "needs_review" && (
+                <Button type="button" size="sm" variant="secondary" onClick={() => void openReview(p)}>
+                  {t("review")}
+                </Button>
               )}
-            </li>
+            </ActionLine>
           ))}
         </ul>
       )}
@@ -197,12 +158,46 @@ export function ResumeUploads({ jobId, onAdded }: { jobId: string; onAdded: (e?:
           }}
         />
       )}
-    </section>
+    </>
+  );
+}
+
+// One slim line above a list: what it is, what it needs, its actions and a dismiss button.
+export function ActionLine({
+  icon,
+  name,
+  note,
+  children,
+  onDismiss,
+  dismissLabel,
+}: {
+  icon: React.ReactNode;
+  name: string;
+  note: React.ReactNode;
+  children?: React.ReactNode;
+  onDismiss?: () => void;
+  dismissLabel: string;
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-surface-subtle py-1 ps-3 pe-1 text-sm">
+      {icon}
+      <span className="min-w-56 flex-1 py-1.5">
+        <span className="font-medium break-words">{name}</span>
+        <span className="text-muted-foreground"> · {note}</span>
+      </span>
+      <span className="ms-auto flex items-center gap-1">
+        {children}
+        {onDismiss && (
+          <Button type="button" size="icon" variant="ghost" aria-label={dismissLabel} onClick={onDismiss}>
+            <XIcon aria-hidden />
+          </Button>
+        )}
+      </span>
+    </li>
   );
 }
 
 function StatusIcon({ status }: { status: Parse["status"] }) {
-  if (status === "parsed") return <CircleCheckIcon className="size-4 shrink-0 text-success" aria-hidden />;
   if (status === "needs_review") return <CircleAlertIcon className="size-4 shrink-0 text-warning" aria-hidden />;
   if (status === "failed") return <CircleXIcon className="size-4 shrink-0 text-danger" aria-hidden />;
   return <Loader2Icon className="size-4 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden />;

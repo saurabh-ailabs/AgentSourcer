@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { ArrowRightLeftIcon, KanbanIcon, ListIcon, LockIcon, UserPlusIcon, UsersIcon } from "lucide-react";
+import { ArrowRightLeftIcon, ChevronDownIcon, FileSpreadsheetIcon, FileUpIcon, KanbanIcon, ListIcon, LockIcon, UserPlusIcon, UsersIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { EmptyState } from "@/components/empty-state";
 import { FormSheet } from "@/components/form-sheet";
@@ -11,12 +11,13 @@ import { Cell, DataTable, Row, RowLink } from "@/components/list-view";
 import { placeLabel } from "@/components/location-fields";
 import { StageChip } from "@/components/stage-chip";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { ImportPanel } from "../candidates/import-panel";
 import { AddCandidateSheet } from "./add-candidate-sheet";
-import { ResumeUploads } from "./resume-uploads";
+import { ResumeUploads, type UploadHandle } from "./resume-uploads";
 
 type Job = Schemas["Job"];
 type Entry = Schemas["JobCandidate"];
@@ -45,6 +46,9 @@ export function JobCandidates({
   const locale = useLocale();
   const [adding, setAdding] = useState(false);
   const [moving, setMoving] = useState<Entry | null>(null);
+  const [over, setOver] = useState(false);
+  const resumes = useRef<UploadHandle>(null);
+  const sheetImport = useRef<{ start: () => void }>(null);
   const stages = job.process.stages;
   const stage = (id: string) => stages.find((s) => s.id === id);
   const open = !job.status.startsWith("closed");
@@ -65,11 +69,35 @@ export function JobCandidates({
   }
 
   if (entries === null) return <EmptyState icon={LockIcon} title={t("noAccessTitle")} body={t("noAccessBody")} />;
-  const addButton = canMove && open && (
-    <Button onClick={() => setAdding(true)}>
-      <UserPlusIcon aria-hidden />
-      {t("add")}
-    </Button>
+  const canAdd = canMove && open;
+  // One Add menu: a single person, a batch of resumes, or a sheet. Resumes can also be dropped anywhere on the tab.
+  const addButton = canAdd && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button>
+          <UserPlusIcon aria-hidden />
+          {t("add")}
+          <ChevronDownIcon aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72">
+        <DropdownMenuItem onSelect={() => setAdding(true)}>
+          <UserPlusIcon aria-hidden />
+          {t("addOne")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => resumes.current?.pick()} className="items-start">
+          <FileUpIcon aria-hidden className="mt-0.5" />
+          <span>
+            <span className="block">{t("upload.pick")}</span>
+            <span className="block text-sm text-muted-foreground">{t("upload.menuHint")}</span>
+          </span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => sheetImport.current?.start()}>
+          <FileSpreadsheetIcon aria-hidden />
+          {t("importSheet")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
   const sheet = adding && <AddCandidateSheet jobId={job.id} onClose={() => setAdding(false)} onAdded={(e) => setEntries((all) => [e, ...all])} />;
   // A resume became a candidate: take the new list from the server (it may have added several).
@@ -77,15 +105,40 @@ export function JobCandidates({
     const { data } = await api.GET("/jobs/{job_id}/candidates", { params: { path: { job_id: job.id } } });
     if (data) setEntries(() => data);
   };
-  const uploads = canMove && open && (
+  const uploads = canAdd && (
     <>
-      <ResumeUploads jobId={job.id} onAdded={() => void reload()} />
-      <ImportPanel target={{ kind: "job", jobId: job.id }} onAdded={() => void reload()} />
+      <ResumeUploads ref={resumes} jobId={job.id} onAdded={() => void reload()} />
+      <ImportPanel ref={sheetImport} compact target={{ kind: "job", jobId: job.id }} onAdded={() => void reload()} />
     </>
+  );
+  // Dropping resumes anywhere on the tab uploads them (only files, not dragged text or links).
+  const drop = canAdd
+    ? {
+        onDragOver: (e: React.DragEvent) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setOver(true);
+        },
+        onDragLeave: (e: React.DragEvent) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+        },
+        onDrop: (e: React.DragEvent) => {
+          if (!e.dataTransfer.files.length) return;
+          e.preventDefault();
+          setOver(false);
+          resumes.current?.upload(e.dataTransfer.files);
+        },
+      }
+    : {};
+  const dropHint = over && (
+    <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-lg border-2 border-dashed border-primary bg-primary-soft/90 text-sm font-medium">
+      {t("upload.dropHere")}
+    </div>
   );
   if (entries.length === 0)
     return (
-      <div className="grid gap-4">
+      <div className="relative grid gap-4" {...drop}>
+        {dropHint}
         {uploads}
         <EmptyState icon={view === "board" ? KanbanIcon : UsersIcon} title={t("emptyTitle")} body={open ? t("emptyBody") : t("closedBody")} action={addButton} />
         {sheet}
@@ -104,7 +157,8 @@ export function JobCandidates({
     );
 
   return (
-    <section className="grid gap-3">
+    <section className="relative grid gap-3" {...drop}>
+      {dropHint}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <p className="text-sm text-muted-foreground">{t("count", { count: entries.length })}</p>

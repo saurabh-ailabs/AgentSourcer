@@ -242,6 +242,9 @@ export function ImportSheet({
               {file ? t("otherFile") : t("pick")}
             </Button>
             <p className="text-xs text-muted-foreground">{t("types")}</p>
+            <a href="/api/imports/template" download className="text-sm font-medium underline-offset-4 hover:underline">
+              {t("template")}
+            </a>
             <input
               ref={input}
               type="file"

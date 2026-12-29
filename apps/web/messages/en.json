@@ -909,7 +909,10 @@
         "upload_mismatch": "The file changed during upload. Upload it again.",
         "upload_failed": "The upload didn't finish. Upload it again.",
         "unreadable": "The file couldn't be read."
-      }
+      },
+      "menuHint": "PDF, Word or a photo. You can also drop them on this page.",
+      "dropHere": "Drop resumes to add them to this job",
+      "dismissOf": "Dismiss {file}"
     },
     "present": "Present",
     "experience": "Experience",
@@ -948,7 +951,9 @@
     "view": {
       "table": "Table",
       "board": "Board"
-    }
+    },
+    "addOne": "Add one person",
+    "importSheet": "Import a sheet (Excel or CSV)"
   },
   "ai": {
     "title": "AI provider",
@@ -1155,7 +1160,9 @@
       "empty": "Not set",
       "same": "Same",
       "changeCount": "{count, plural, =0 {Nothing will change} one {# field will change} other {# fields will change}}"
-    }
+    },
+    "hide": "Hide {file}",
+    "hidden": "{file} hidden"
   },
   "duplicateRules": {
     "title": "Duplicate rules",
