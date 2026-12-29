@@ -357,7 +357,7 @@ Each change happens only when its trigger is reached. Nothing here is built in a
 
 ## 15. Open items
 1. **Primary hosting region:** one region at launch, nearest to the first tenants (Singapore for India, US East for the US). It is deployment configuration only and does not affect the code; decide it before the first production deploy, because moving a live database later means a planned migration.
-2. **Search API for X-ray queries:** chosen in the provider evaluation, by checking free-tier limits and terms.
+2. **Search API for X-ray queries:** Brave Search API, on each workspace's own key (Settings → Sources). Chosen Dec 2026: Google's Custom Search API takes no new customers and closes 1 Jan 2027, Bing's was retired, and SERP scrapers conflict with §9.5.
 3. **Transactional email:** Resend or Amazon SES, decided at setup.
 4. **Domains:** the app, API and careers domains, once the name is final ("Smart Source" is temporary).
 

@@ -1,6 +1,7 @@
 """Connector schemas (PRD §9.2, SOURCING_AI_SPEC §4)."""
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -20,15 +21,21 @@ class SearchQuery(BaseModel):
     country_code: str | None = None
 
 
-class GithubStatus(BaseModel):
-    has_token: bool  # without one, searches run with GitHub's free (lower) limits
+# Sources a workspace can give a key: GitHub (optional, higher limits) and X-ray (a Brave
+# Search API key; without one X-ray doesn't run).
+KeyedSource = Literal["github", "xray"]
+
+
+class TokenStatus(BaseModel):
+    has_token: bool
     last4: str | None
     updated_by_name: str | None
     updated_at: datetime | None
 
 
 class SourcesStatus(BaseModel):
-    github: GithubStatus
+    github: TokenStatus
+    xray: TokenStatus
 
 
 class TokenIn(BaseModel):

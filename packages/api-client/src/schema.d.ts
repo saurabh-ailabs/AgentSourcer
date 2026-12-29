@@ -1703,7 +1703,7 @@ export interface paths {
         };
         /**
          * Status
-         * @description External sources for sourcing: whether the workspace added its own GitHub token.
+         * @description External sources for sourcing: which keys the workspace added (GitHub, X-ray).
          */
         get: operations["status_settings_sources_get"];
         put?: never;
@@ -1714,7 +1714,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/sources/github": {
+    "/settings/sources/{key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1723,16 +1723,16 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set Github Token
-         * @description Checked with GitHub before it's saved (encrypted). 409 invalid_token if GitHub refuses.
+         * Set Token
+         * @description Checked with the provider before it's saved (encrypted). 409 invalid_token if refused.
          */
-        put: operations["set_github_token_settings_sources_github_put"];
+        put: operations["set_token_settings_sources__key__put"];
         post?: never;
         /**
-         * Remove Github Token
-         * @description Back to GitHub's free limits.
+         * Remove Token
+         * @description GitHub goes back to its free limits; X-ray stops running.
          */
-        delete: operations["remove_github_token_settings_sources_github_delete"];
+        delete: operations["remove_token_settings_sources__key__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2484,17 +2484,6 @@ export interface components {
             location: number | null;
             /** Recency */
             recency: number | null;
-        };
-        /** GithubStatus */
-        GithubStatus: {
-            /** Has Token */
-            has_token: boolean;
-            /** Last4 */
-            last4: string | null;
-            /** Updated By Name */
-            updated_by_name: string | null;
-            /** Updated At */
-            updated_at: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3684,7 +3673,8 @@ export interface components {
         };
         /** SourcesStatus */
         SourcesStatus: {
-            github: components["schemas"]["GithubStatus"];
+            github: components["schemas"]["TokenStatus"];
+            xray: components["schemas"]["TokenStatus"];
         };
         /**
          * SourcingView
@@ -3929,6 +3919,17 @@ export interface components {
         TokenOnly: {
             /** Token */
             token: string;
+        };
+        /** TokenStatus */
+        TokenStatus: {
+            /** Has Token */
+            has_token: boolean;
+            /** Last4 */
+            last4: string | null;
+            /** Updated By Name */
+            updated_by_name: string | null;
+            /** Updated At */
+            updated_at: string | null;
         };
         /** UndoAddIn */
         UndoAddIn: {
@@ -7571,11 +7572,13 @@ export interface operations {
             };
         };
     };
-    set_github_token_settings_sources_github_put: {
+    set_token_settings_sources__key__put: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                key: "github" | "xray";
+            };
             cookie?: never;
         };
         requestBody: {
@@ -7604,11 +7607,13 @@ export interface operations {
             };
         };
     };
-    remove_github_token_settings_sources_github_delete: {
+    remove_token_settings_sources__key__delete: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                key: "github" | "xray";
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -7620,6 +7625,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourcesStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

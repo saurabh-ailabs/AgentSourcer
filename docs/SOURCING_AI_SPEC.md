@@ -342,5 +342,5 @@ Accept rate per run · "relevant" ratings (§14) · share of runs served without
 ## 12. Open items
 1. **Labelling (decided):** Claude labels the evaluation sets using the written rubric in §7.2, and marks every unclear or debatable case for the product owner to decide. The product owner also checks a random 10% of Claude's labels; if fewer than 90% agree, the rubric is fixed and the set relabelled. Reason for the check: the reranker may be a Claude model too, so labels from the same model family could make the system look better than it is. Real recruiter feedback replaces these labels as it arrives after launch.
 2. **Embedding provider:** chosen in the evaluation (§9.4).
-3. **Search API for X-ray queries:** chosen by free-tier limits and terms (Arch §15).
+3. **Search API for X-ray queries:** Brave Search API on the workspace's own key (Arch §15); up to 3 queries a run, snippet only, never to the common bank.
 4. **Data processing agreements** with the chosen LLM and embedding providers, covering retention of candidate data (§9.3).
