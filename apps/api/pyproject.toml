@@ -24,6 +24,7 @@ dependencies = [
     "pillow>=13.0.0",
     "litellm==1.115.1",
     "pyyaml>=6.0.5",
+    "openpyxl>=3.1.5",
 ]
 
 [dependency-groups]
@@ -35,6 +36,7 @@ dev = [
     "import-linter",
     "boto3-stubs[s3]>=1.45.8",
     "types-pyyaml>=6.0.12.20261226",
+    "types-openpyxl>=3.1.5.20261229",
 ]
 
 [tool.ruff]

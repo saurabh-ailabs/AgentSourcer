@@ -98,3 +98,106 @@ class ParseReview(ResumeParse):
     low: list[LowField]
     duplicates: list[Duplicate]
     history: History
+
+
+# --- Excel / CSV import (PRD §6.4) ------------------------------------------------------------
+
+# Columns a sheet can map to. first/last name are joined when there is no full name column;
+# "job" picks one of an event's jobs per row.
+ImportField = Literal["full_name", "first_name", "last_name", "email", "phone", "current_title",
+                      "current_company", "location", "experience_years", "linkedin", "github",
+                      "portfolio", "note", "job"]
+ImportTarget = Literal["job", "event", "bank"]
+ImportStatus = Literal["uploading", "reading", "mapping", "validating", "ready", "importing",
+                       "done", "failed"]
+
+
+class ImportIn(BaseModel):
+    """Start an import: the file the browser is about to upload and where its rows go. For an
+    event, job_id picks one of its jobs for every row; without it the sheet needs a Job
+    column."""
+
+    target: ImportTarget
+    job_id: UUID | None = None
+    event_id: UUID | None = None
+    file: UploadIn
+
+    @model_validator(mode="after")
+    def _target(self) -> "ImportIn":
+        ok = {"job": self.job_id is not None and self.event_id is None,
+              "event": self.event_id is not None,
+              "bank": self.job_id is None and self.event_id is None}[self.target]
+        if not ok:
+            raise ValueError("job needs job_id; event needs event_id; bank takes neither")
+        return self
+
+
+class ImportStarted(BaseModel):
+    import_id: UUID
+    upload_url: str  # signed PUT, valid 15 minutes
+
+
+class MappingIn(BaseModel):
+    """One field (or None: ignore the column) per sheet column, in header order."""
+    mapping: list[ImportField | None] = Field(max_length=200)
+
+
+class RowError(BaseModel):
+    row: int  # the sheet's row number (the header is row 1)
+    field: ImportField | Literal["row"]
+    code: str  # required, invalid, unknown_job, ambiguous_job, job_closed, too_many_rows
+
+
+class ImportJob(BaseModel):
+    id: UUID
+    filename: str
+    target: ImportTarget
+    target_job_id: UUID | None
+    target_event_id: UUID | None
+    status: ImportStatus
+    error: str | None  # unsupported_type, empty, unreadable, upload_missing, ...
+    headers: list[str] | None
+    mapping: list[ImportField | None] | None
+    # A few rows to help mapping; only for a role with contacts.view (cells may hold contacts).
+    samples: list[list[str]] | None
+    total: int
+    valid: int
+    processed: int
+    added: int
+    duplicates: int
+    pending_duplicates: int
+    failed: int
+    row_errors: list[RowError]  # the first 200
+    has_error_file: bool
+    created_at: datetime
+
+
+class SheetValues(BaseModel):
+    """A person's details as the sheet has them, or as the workspace has them now. Email and
+    phone are None unless the viewer may see contacts."""
+    full_name: str | None
+    current_title: str | None
+    current_company: str | None
+    location: Place | None
+    experience_years: float | None
+    email: str | None
+    phone: str | None
+    links: list[str]
+
+
+class ImportDuplicate(BaseModel):
+    id: UUID
+    row: int
+    status: Literal["pending", "approved", "skipped"]
+    reason: Literal["email", "phone", "link", "name"]
+    job_id: UUID | None
+    job_title: str | None
+    candidate_id: UUID
+    sheet: SheetValues
+    existing: SheetValues
+
+
+class DecisionIn(BaseModel):
+    """Rows to decide; empty with all=true means every pending row of the import."""
+    ids: list[UUID] = Field(default=[], max_length=500)
+    all: bool = False

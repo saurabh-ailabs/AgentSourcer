@@ -1,8 +1,8 @@
 """Intake: getting candidates into the workspace (PRD §6.4). The module's only entry point.
 
-Manual add with duplicate checks, and resume upload (resumes.py); Excel import and
-applications later. It joins the bank (who the person is) and workspace (their jobs) in one
-transaction.
+Manual add with duplicate checks (the workspace's duplicate rules), resume upload
+(resumes.py) and Excel / CSV import (imports.py); applications later. It joins the bank
+(who the person is) and workspace (their jobs) in one transaction.
 """
 
 from uuid import UUID
@@ -11,10 +11,10 @@ from sqlalchemy.orm import Session
 
 from app.core.tenant import tenant_session
 from app.modules.bank import service as bank
-from app.modules.bank.schemas import CandidateIn, Duplicate
+from app.modules.bank.schemas import CandidateIn, Duplicate, DuplicateRules
 from app.modules.identity import service as identity
 from app.modules.identity.service import Conflict, CurrentSession, Forbidden, NotFound
-from app.modules.intake import resumes
+from app.modules.intake import imports, resumes
 from app.modules.intake.schemas import AddCandidate, CandidateDetail, JobCandidate
 from app.modules.workspace import service as workspace
 from app.modules.workspace.schemas import (
@@ -34,6 +34,36 @@ process_resume = resumes.process
 review_resume = resumes.review
 confirm_resume = resumes.confirm
 dismiss_resume = resumes.set_dismissed
+
+# Excel / CSV import, kept in imports.py.
+start_import = imports.start
+import_uploaded = imports.uploaded
+read_import = imports.read
+set_import_mapping = imports.set_mapping
+validate_import = imports.validate
+run_import = imports.run
+import_rows = imports.import_rows
+get_import = imports.get
+import_status = imports.status
+recent_imports = imports.recent
+import_error_file = imports.error_file_url
+import_duplicates = imports.duplicates
+approve_duplicates = imports.approve
+skip_duplicates = imports.skip
+undo_duplicates = imports.undo
+IMPORT_TEMPLATE = imports.TEMPLATE_HEADERS
+
+
+def duplicate_rules(current: CurrentSession) -> DuplicateRules:
+    with tenant_session(_tenant(current, "candidates.view")) as s:
+        return DuplicateRules(rules=bank.duplicate_rules(s))
+
+
+def set_duplicate_rules(current: CurrentSession, body: DuplicateRules) -> DuplicateRules:
+    # Workspace admins (people who manage members) set how duplicates are recognised.
+    with tenant_session(_tenant(current, "users.manage")) as s:
+        bank.set_duplicate_rules(s, current, body)
+        return DuplicateRules(rules=bank.duplicate_rules(s))
 
 
 def _tenant(current: CurrentSession, permission: str) -> UUID:

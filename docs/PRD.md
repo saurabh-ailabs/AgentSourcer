@@ -196,12 +196,14 @@ Built-in roles (tenants can clone them and create custom roles):
 |---|---|
 | **Manual** | Form: name, email, phone, current title or company, location, experience, links (LinkedIn, GitHub, portfolio), tags, notes, resume attachment. |
 | **Resume upload** | Single or drag-and-drop bulk (PDF, DOCX, images through OCR). Parsing runs in the background (§8.4) and shows a review screen for low-confidence fields. |
-| **Excel / CSV bulk** | Download a template, or upload any sheet and **map columns** (auto-suggested and remembered per tenant). Validation preview with per-row errors; import the valid rows and download a file of the failed rows. |
+| **Excel / CSV bulk** | Download a template, or upload any sheet and **map columns** (auto-suggested and remembered per tenant). Validation preview with per-row errors; import the valid rows and download a file of the failed rows. Import into a job, an event (one job for every row, or a Job column that names one of the event's jobs) or the talent bank. |
 | **From the Talent Bank** | Search the bank and add to a job in one click. |
 | **From a sourcing run** | Accept selected or all matches (§7.5). |
 | **Inbound applications** | From the careers page, job boards and referral links (§6.7). |
 
 - **Deduplication on every intake:** match on email, phone, profile URL, then fuzzy name + company + location. Show "possible duplicate: merge or keep separate". The system never creates silent duplicates.
+  - **Duplicate rules are set per workspace** (Settings → Duplicates): a list of rules, each a set of details that must all match (email, phone, profile link, similar name, company, location; each rule includes one of the first four). Default: email; phone; profile link; name + company; name + location. Admins accept the risk: loose rules mark different people as the same, and dropping email or phone lets the same person in twice.
+  - **Imported duplicates wait for a person.** A sheet row that matches someone is held in a review window (now vs. in the sheet). Approve replaces their details with the sheet's non-empty values and adds them to the job; skip leaves them as they are. The candidate's history shows each old and new value, and approve can be undone.
 - A candidate can be in many jobs at once; each job has its own stage and status. The candidate profile shows all of them.
 - New candidates land in the job's first stage at its default status (configurable).
 

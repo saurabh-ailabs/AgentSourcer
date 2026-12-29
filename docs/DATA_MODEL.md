@@ -383,6 +383,18 @@ bank.duplicate_suspects                         -- "possible duplicate: merge or
   status CHECK(open, merged, kept_separate) · decided_by? · decided_at?
   U (tenant_id, profile_a_id, profile_b_id)
 
+bank.duplicate_rules                            -- the workspace's duplicate rules (§6.4); none = the defaults
+  tenant_id PK · rules jsonb (list of field sets: email, phone, link, name, company, location;
+  each set needs email, phone, link or name) · updated_by · updated_at
+
+bank.candidate_changes                          -- old and new value of every field an import replaced
+  id PK · tenant_id · candidate_id (FK tenant) · field CHECK(full_name, current_title,
+  current_company, location, experience, email, phone, link)
+  old_value? · new_value? text · old_encrypted? · new_encrypted? bytea · key_id?   -- email/phone encrypted only
+  source CHECK(excel, manual) · source_ref? (the import row; undo reverts by it)
+  changed_by · changed_at · reverted_at?
+  IX (tenant_id, candidate_id, changed_at DESC) · IX (source_ref)
+
 bank.talent_pools          id PK · tenant_id · name · owner_id · created_at
 bank.talent_pool_members   tenant_id · pool_id · candidate_id · added_by · added_at · PK (pool_id, candidate_id)
 ```
@@ -393,15 +405,23 @@ bank.talent_pool_members   tenant_id · pool_id · candidate_id · added_by · a
 ## 8. `intake` (§6.4, §8.4)
 
 ```
-intake.import_jobs
-  id PK · tenant_id · kind CHECK(resume_bulk, excel, ats_import) · file_id? · target_job_id?
-  status CHECK(uploaded, mapping, validating, importing, done, failed)
-  column_mapping jsonb? · total int · succeeded int · failed int · error_file_id?
-  created_by · created_at · finished_at?
+intake.import_jobs                              -- one Excel/CSV import (§6.4)
+  id PK · tenant_id · kind CHECK(excel) · file_id
+  target CHECK(job, event, bank) · target_job_id? · target_event_id?   -- event: job_id fixed, or a Job column
+  status CHECK(uploading, reading, mapping, validating, ready, importing, done, failed) · error?
+  headers jsonb? · column_mapping jsonb? · row_errors jsonb? (first 200, row number + field + code)
+  total · valid · processed (resume checkpoint) · added · duplicates · failed int
+  error_file_id? (xlsx of failed rows) · created_by · created_at · updated_at · finished_at?
+  IX (tenant_id, created_at DESC)
 
 intake.column_mappings                          -- remembered per tenant (§6.4)
   tenant_id · header_signature bytea (hash of the header row) · mapping jsonb · updated_at
   PK (tenant_id, header_signature)
+
+intake.import_rows                              -- an imported row that matched someone; waits for approve/skip
+  id PK · tenant_id · import_job_id (FK tenant) · row_number · data_encrypted bytea · key_id
+  job_id? · candidate_id (the match) · reason CHECK(email, phone, link, name)
+  status CHECK(pending, approved, skipped) · pipeline_entry_id? · decided_by? · decided_at?
 
 intake.resume_parses                            -- one uploaded resume on its way to a candidate
   id PK · tenant_id · file_id · job_id? · import_job_id? (with bulk import)
@@ -662,6 +682,8 @@ Event and tenant dashboards add these up over `workspace.event_jobs` and BU/team
 | Raw source payloads | `bank.source_records.raw` | RLS; deleted at `retention_until` | Delete |
 | Resumes and files | `core.files` + object storage | Signed URLs, tenant path prefix | Delete the object and the row |
 | Resume parse results | `intake.resume_parses.extracted`, `contacts_encrypted` | RLS; contacts encrypted and cleared once the candidate exists | Delete the parse rows for the file or candidate |
+| Imported rows waiting on a duplicate decision | `intake.import_rows.data_encrypted` | Whole row encrypted (AES-256-GCM); RLS | Delete the rows for the candidate |
+| Change history (old and new values) | `bank.candidate_changes` | RLS; email/phone values encrypted | Delete the rows for the candidate |
 | Notes, scorecards, messages | `workspace.notes`, `workspace.scorecards`, `comms.messages` | RLS | Delete |
 | Applications and answers, referrer details | `careers.applications` | RLS | Delete |
 | Sourcing matches | `sourcing.matches` | RLS | Delete the rows (the run keeps counts only) |

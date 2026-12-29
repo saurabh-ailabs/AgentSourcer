@@ -694,6 +694,20 @@ def visible_job(s: Session, current: CurrentSession, job_id: UUID) -> Job:
     return _job(s, current, job_id)
 
 
+def event_jobs(s: Session, current: CurrentSession, event_id: UUID) -> list[Job]:
+    """The event's jobs the member can see; NotFound when the event itself isn't visible."""
+    _event(s, current, event_id)
+    return _jobs(s, current, " AND EXISTS (SELECT 1 FROM workspace.event_jobs ej"
+                 " WHERE ej.job_id = j.id AND ej.event_id = :e)", {"e": event_id})
+
+
+def remove_entry(s: Session, entry_id: UUID) -> None:
+    """Take back an entry just added (undo of an import approval) with its move history."""
+    s.execute(text("DELETE FROM workspace.stage_moves WHERE pipeline_entry_id = :e"),
+              {"e": entry_id})
+    s.execute(text("DELETE FROM workspace.pipeline_entries WHERE id = :e"), {"e": entry_id})
+
+
 def _entry(s: Session, where: str, params: dict[str, Any]) -> Any:
     row = s.execute(text(_ENTRY + where), params).first()
     if row is None:

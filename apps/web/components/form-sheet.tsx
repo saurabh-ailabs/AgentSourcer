@@ -29,6 +29,8 @@ export function FormSheet({
   description,
   submitLabel,
   pending,
+  disabled = false,
+  hideCancel = false,
   onSubmit,
   children,
 }: {
@@ -38,6 +40,8 @@ export function FormSheet({
   description?: string;
   submitLabel: string;
   pending: boolean;
+  disabled?: boolean;
+  hideCancel?: boolean;
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
   children: React.ReactNode;
 }) {
@@ -56,10 +60,12 @@ export function FormSheet({
           </div>
           <div className="grid flex-1 content-start gap-5 overflow-y-auto p-5">{children}</div>
           <div className="flex justify-end gap-2 border-t p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              {t("cancel")}
-            </Button>
-            <Button type="submit" disabled={pending}>
+            {!hideCancel && (
+              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+                {t("cancel")}
+              </Button>
+            )}
+            <Button type="submit" disabled={pending || disabled}>
               {pending && <Loader2Icon className="animate-spin" aria-hidden />}
               {submitLabel}
             </Button>

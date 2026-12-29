@@ -5,6 +5,7 @@ in. Object keys start with tenants/<tenant_id>/ (CLAUDE.md). Functions that take
 in the caller's tenant transaction.
 """
 
+import hashlib
 from dataclasses import dataclass
 from functools import cache
 from typing import Literal
@@ -30,7 +31,10 @@ RESUME_TYPES = {
     "image/png": "image",
     "image/webp": "image",
 }
-MAX_BYTES: dict[str, int] = {"resume": 10 * 1024 * 1024}  # ARCHITECTURE §10
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+# Browsers label .csv files differently (Windows often says vnd.ms-excel); the content decides.
+IMPORT_TYPES = {XLSX, "text/csv", "application/vnd.ms-excel", "text/plain"}
+MAX_BYTES: dict[str, int] = {"resume": 10 * 1024 * 1024, "import": 25 * 1024 * 1024}  # Arch §10
 
 
 class UploadMissing(Exception):
@@ -84,6 +88,21 @@ def create(s: Session, tenant_id: UUID, user_id: UUID, filename: str, mime_type:
         "put_object", ExpiresIn=URL_TTL,
         Params={"Bucket": settings.s3_bucket, "Key": key, "ContentType": mime_type})
     return file_id, url
+
+
+def put(s: Session, tenant_id: UUID, user_id: UUID, filename: str, mime_type: str,
+        data: bytes, purpose: Purpose) -> UUID:
+    """Store a file the server made (an export, a failed-rows file)."""
+    file_id = uuid7()
+    key = f"tenants/{tenant_id}/files/{file_id}"
+    _s3().put_object(Bucket=settings.s3_bucket, Key=key, Body=data, ContentType=mime_type)
+    s.execute(text("""
+        INSERT INTO core.files (id, tenant_id, storage_key, filename, mime_type, size_bytes,
+          sha256, purpose, uploaded_by, uploaded_at)
+        VALUES (:id, :t, :k, :fn, :m, :sz, :h, :p, :u, now())"""),
+        {"id": file_id, "t": tenant_id, "k": key, "fn": filename, "m": mime_type,
+         "sz": len(data), "h": hashlib.sha256(data).digest(), "p": purpose, "u": user_id})
+    return file_id
 
 
 def get(s: Session, file_id: UUID) -> StoredFile | None:

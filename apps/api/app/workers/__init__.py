@@ -18,3 +18,27 @@ def parse_resume(tenant_id: str, parse_id: str) -> None:
     from app.modules.intake import service as intake
 
     intake.process_resume(UUID(tenant_id), UUID(parse_id))
+
+
+@celery.task(name="intake.read_import", autoretry_for=(ConnectionError,), max_retries=3,
+             retry_backoff=True)
+def read_import(tenant_id: str, import_id: str) -> None:
+    from app.modules.intake import service as intake
+
+    intake.read_import(UUID(tenant_id), UUID(import_id))
+
+
+@celery.task(name="intake.validate_import", autoretry_for=(ConnectionError,), max_retries=3,
+             retry_backoff=True)
+def validate_import(tenant_id: str, import_id: str) -> None:
+    from app.modules.intake import service as intake
+
+    intake.validate_import(UUID(tenant_id), UUID(import_id))
+
+
+@celery.task(name="intake.import_rows", autoretry_for=(ConnectionError,), max_retries=3,
+             retry_backoff=True)
+def import_rows(tenant_id: str, import_id: str) -> None:
+    from app.modules.intake import service as intake
+
+    intake.import_rows(UUID(tenant_id), UUID(import_id))

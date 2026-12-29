@@ -4,11 +4,13 @@ The module's only entry point. Functions that take a Session run in the caller's
 transaction, so intake can add a candidate and its pipeline entry atomically.
 """
 
+import json
 import re
 from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID
 
+import phonenumbers
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from uuid_utils.compat import uuid7
@@ -18,17 +20,22 @@ from app.modules.bank.schemas import (
     Candidate,
     CandidateCard,
     CandidateIn,
+    Change,
     Contact,
     Duplicate,
+    DuplicateRules,
     EducationRow,
     ExperienceRow,
     History,
     Link,
     LinkKind,
     Origin,
+    Reason,
     ResumeFile,
+    RuleField,
     SkillRow,
 )
+from app.modules.identity import service as identity
 from app.modules.identity.service import CurrentSession, NotFound
 from app.modules.taxonomy import service as taxonomy
 
@@ -42,11 +49,21 @@ def normalize_email(v: str) -> str:
     return v.strip().lower()
 
 
-def normalize_phone(v: str) -> str:
-    # shortcut: keeps "+" and digits only, so "+91 98…" and "098…" differ; add a phone library
-    # (country from the tenant's region) when Excel imports bring numbers in many formats.
+def normalize_phone(v: str, region: str | None = None) -> str:
+    """E.164 when the number parses (a local number takes the workspace's country), else
+    "+" and digits only. "+91 98450 11223", "098450 11223" and "9845011223" agree in India."""
     plus = v.strip().startswith("+")
-    return ("+" if plus else "") + re.sub(r"\D", "", v)
+    digits = re.sub(r"\D", "", v)
+    country = region.upper() if region and len(region) == 2 else None
+    # A sheet cell typed as a number loses its "+": "919845011223" is tried as "+91…" too.
+    for raw, c in ((v, country), ("+" + digits, None)):
+        try:
+            n = phonenumbers.parse(raw, c)
+        except phonenumbers.NumberParseException:
+            continue
+        if phonenumbers.is_valid_number(n):
+            return phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.E164)
+    return ("+" if plus else "") + digits
 
 
 def normalize_url(v: str) -> tuple[LinkKind, str]:
@@ -58,40 +75,70 @@ def normalize_url(v: str) -> tuple[LinkKind, str]:
     return kind, host + parts.path.rstrip("/").lower()
 
 
-def _keys(body: CandidateIn) -> dict[str, Any]:
-    return {
-        "hashes": [crypto.lookup_hash(k, n) for k, n in (
-            ("email", body.email and normalize_email(body.email)),
-            ("phone", body.phone and normalize_phone(body.phone))) if n],
-        "urls": [normalize_url(u)[1] for u in body.links],
-    }
+def _contacts(s: Session, body: CandidateIn) -> list[tuple[str, str]]:
+    """(kind, normalised value) for the email and phone given."""
+    region = identity.tenant_region(s) if body.phone else None
+    return [(k, v) for k, v in (("email", body.email and normalize_email(body.email)),
+                                ("phone", body.phone and normalize_phone(body.phone, region)))
+            if v]
 
 
 # --- Duplicates ----------------------------------------------------------------------------
 
+# PRD §6.4 defaults: same email, phone or profile link; or a similar name at the same company,
+# or in the same place.
+DEFAULT_RULES: list[list[RuleField]] = [["email"], ["phone"], ["link"], ["name", "company"],
+                                        ["name", "location"]]
+_REASONS: list[Reason] = ["email", "phone", "link", "name"]  # strongest first
+
+
+def duplicate_rules(s: Session) -> list[list[RuleField]]:
+    rules = s.execute(text("SELECT rules FROM bank.duplicate_rules")).scalar()
+    return rules if rules is not None else DEFAULT_RULES
+
+
+def set_duplicate_rules(s: Session, current: CurrentSession, body: DuplicateRules) -> None:
+    """Replace the workspace's rules. They apply to every later intake, not to past ones."""
+    assert current.tenant_id
+    s.execute(text(
+        "INSERT INTO bank.duplicate_rules (tenant_id, rules, updated_by)"
+        " VALUES (:t, CAST(:r AS jsonb), :u) ON CONFLICT (tenant_id) DO UPDATE"
+        " SET rules = excluded.rules, updated_by = excluded.updated_by, updated_at = now()"),
+        {"t": current.tenant_id, "r": json.dumps(body.rules), "u": current.user_id})
+    identity.audit(s, current, "duplicate_rules.updated", "tenant", current.tenant_id)
+
 
 def find_duplicates(s: Session, body: CandidateIn) -> list[Duplicate]:
-    """The tenant's candidates who may be this person: same email, phone or profile link first,
-    then a similar name at the same company or place. Exact matches come first."""
+    """The tenant's candidates who are this person under the workspace's duplicate rules.
+    Strongest match first (email, phone, link, then name)."""
     # shortcut: the name check reads every candidate of the tenant; fine for thousands, switch
     # to an indexed `%` lookup when a tenant's bank passes ~50k (deferred volume work).
-    k = _keys(body)
+    rules = duplicate_rules(s)
+    hashes = [crypto.lookup_hash(k, v) for k, v in _contacts(s, body)]
     rows = s.execute(text(
-        "SELECT DISTINCT ON (c.id) c.id, p.full_name, p.current_title, p.current_company, m.reason"
-        " FROM bank.candidates c JOIN bank.profiles p ON p.id = c.profile_id JOIN LATERAL ("
-        "  SELECT CASE cp.kind WHEN 'email' THEN 1 ELSE 2 END AS rank, cp.kind AS reason"
-        "   FROM bank.contact_points cp WHERE cp.profile_id = p.id AND cp.value_hmac = ANY(:h)"
-        "  UNION ALL SELECT 3, 'link' FROM bank.profile_links l"
-        "   WHERE l.profile_id = p.id AND l.url_normalized = ANY(:u)"
-        "  UNION ALL SELECT 4, 'name' WHERE similarity(p.full_name, :n) > 0.6 AND ("
-        "   lower(p.current_company) = lower(:co) OR p.location_place_id = :loc)"
-        " ) m ON true ORDER BY c.id, m.rank LIMIT 5"),
-        {"h": k["hashes"], "u": k["urls"], "n": body.full_name, "co": body.current_company,
-         "loc": body.location_id}).all()
-    order = {"email": 0, "phone": 1, "link": 2, "name": 3}
-    return sorted((Duplicate(candidate_id=r.id, full_name=r.full_name,
-                             current_title=r.current_title, current_company=r.current_company,
-                             reason=r.reason) for r in rows), key=lambda d: order[d.reason])
+        "SELECT * FROM (SELECT c.id, p.full_name, p.current_title, p.current_company,"
+        "  EXISTS (SELECT 1 FROM bank.contact_points cp WHERE cp.profile_id = p.id"
+        "   AND cp.kind = 'email' AND cp.value_hmac = ANY(:h)) AS email,"
+        "  EXISTS (SELECT 1 FROM bank.contact_points cp WHERE cp.profile_id = p.id"
+        "   AND cp.kind = 'phone' AND cp.value_hmac = ANY(:h)) AS phone,"
+        "  EXISTS (SELECT 1 FROM bank.profile_links l WHERE l.profile_id = p.id"
+        "   AND l.url_normalized = ANY(:u)) AS link,"
+        "  similarity(p.full_name, :n) > 0.6 AS name,"
+        "  coalesce(lower(p.current_company) = lower(:co), false) AS company,"
+        "  coalesce(p.location_place_id = :loc, false) AS location"
+        "  FROM bank.candidates c JOIN bank.profiles p ON p.id = c.profile_id) x"
+        " WHERE email OR phone OR link OR name"),
+        {"h": hashes, "u": [normalize_url(u)[1] for u in body.links], "n": body.full_name,
+         "co": body.current_company, "loc": body.location_id}).all()
+    found = []
+    for r in rows:
+        hit = [rule for rule in rules if all(getattr(r, f) for f in rule)]
+        if hit:
+            reason = next(x for x in _REASONS if any(x in rule for rule in hit))
+            found.append(Duplicate(candidate_id=r.id, full_name=r.full_name,
+                                   current_title=r.current_title,
+                                   current_company=r.current_company, reason=reason))
+    return sorted(found, key=lambda d: _REASONS.index(d.reason))[:5]
 
 
 def keep_separate(s: Session, current: CurrentSession, candidate_id: UUID,
@@ -132,9 +179,7 @@ def create_candidate(s: Session, current: CurrentSession, body: CandidateIn,
          "loc": body.location_id, "cc": place.country_code if place else None,
          "exp": None if body.experience_years is None else round(body.experience_years * 12),
          "prov": f'{{"*": "{origin}"}}'})
-    contacts = [(k, v) for k, v in (("email", body.email and normalize_email(body.email)),
-                                     ("phone", body.phone and normalize_phone(body.phone))) if v]
-    for kind, value in contacts:
+    for kind, value in _contacts(s, body):
         blob, key_id = crypto.encrypt(kind, value)
         s.execute(text(
             "INSERT INTO bank.contact_points (id, tenant_id, profile_id, kind, value_encrypted,"
@@ -153,6 +198,167 @@ def create_candidate(s: Session, current: CurrentSession, body: CandidateIn,
         " VALUES (:id, :t, :p, :u, :o, :u)"),
         {"id": candidate_id, "t": t, "p": profile_id, "u": current.user_id, "o": origin})
     return candidate_id
+
+
+_PROFILE = {"full_name": "full_name", "current_title": "current_title",
+            "current_company": "current_company", "location": "location_place_id",
+            "experience": "total_experience_months"}
+
+
+def _log(s: Session, current: CurrentSession, candidate_id: UUID, field: str, old: str | None,
+         new: str | None, source: str, ref: UUID | None) -> None:
+    secret = field in ("email", "phone")
+    enc = {k: crypto.encrypt(field, v) if secret and v else None
+           for k, v in (("old", old), ("new", new))}
+    s.execute(text(
+        "INSERT INTO bank.candidate_changes (id, tenant_id, candidate_id, field, old_value,"
+        " new_value, old_encrypted, new_encrypted, key_id, source, source_ref, changed_by)"
+        " VALUES (:id, :t, :c, :f, :o, :n, :oe, :ne, :k, :src, :ref, :u)"),
+        {"id": uuid7(), "t": current.tenant_id, "c": candidate_id, "f": field,
+         "o": None if secret else old, "n": None if secret else new,
+         "oe": enc["old"] and enc["old"][0], "ne": enc["new"] and enc["new"][0],
+         "k": next((e[1] for e in enc.values() if e), None), "src": source, "ref": ref,
+         "u": current.user_id})
+
+
+def update_candidate(s: Session, current: CurrentSession, candidate_id: UUID,
+                     body: CandidateIn, source: str, ref: UUID | None = None) -> int:
+    """Replace the candidate's details with every value given (empty ones change nothing);
+    each change is kept with its old value (PRD §6.4). New links are added. Returns the number
+    of fields changed."""
+    p = s.execute(text(
+        "SELECT p.* FROM bank.candidates c JOIN bank.profiles p ON p.id = c.profile_id"
+        " WHERE c.id = :c FOR UPDATE OF p"), {"c": candidate_id}).first()
+    if p is None:
+        raise NotFound
+    place = taxonomy.get_places([body.location_id]).get(body.location_id) \
+        if body.location_id else None
+    new = {"full_name": body.full_name, "current_title": body.current_title,
+           "current_company": body.current_company,
+           "location": body.location_id if place else None,
+           "experience": None if body.experience_years is None
+           else round(body.experience_years * 12)}
+    changed = 0
+    for field, col in _PROFILE.items():
+        old, value = getattr(p, col), new[field]
+        if value is None or value == old:
+            continue
+        s.execute(text(f"UPDATE bank.profiles SET {col} = :v, updated_at = now()"  # noqa: S608
+                       " WHERE id = :p"), {"v": value, "p": p.id})
+        if field == "location" and place:
+            s.execute(text("UPDATE bank.profiles SET country_code = :cc WHERE id = :p"),
+                      {"cc": place.country_code, "p": p.id})
+        _log(s, current, candidate_id, field, None if old is None else str(old), str(value),
+             source, ref)
+        changed += 1
+    s.execute(text("UPDATE bank.profiles SET headline = nullif(concat_ws(' at ',"
+                   " current_title, current_company), '') WHERE id = :p"), {"p": p.id})
+    for kind, value in _contacts(s, body):
+        h = crypto.lookup_hash(kind, value)
+        rows = s.execute(text(
+            "SELECT id, value_hmac, value_encrypted, key_id FROM bank.contact_points"
+            " WHERE profile_id = :p AND kind = :k ORDER BY is_primary DESC, created_at"),
+            {"p": p.id, "k": kind}).all()
+        if any(r.value_hmac == h for r in rows):
+            continue
+        blob, key_id = crypto.encrypt(kind, value)
+        if rows:  # replace the primary one
+            old = crypto.decrypt(kind, rows[0].value_encrypted, rows[0].key_id)
+            s.execute(text("UPDATE bank.contact_points SET value_encrypted = :v, key_id = :kid,"
+                           " value_hmac = :h WHERE id = :id"),
+                      {"v": blob, "kid": key_id, "h": h, "id": rows[0].id})
+        else:
+            old = None
+            s.execute(text(
+                "INSERT INTO bank.contact_points (id, tenant_id, profile_id, kind,"
+                " value_encrypted, key_id, value_hmac, is_primary)"
+                " VALUES (:id, :t, :p, :k, :v, :kid, :h, true)"),
+                {"id": uuid7(), "t": current.tenant_id, "p": p.id, "k": kind, "v": blob,
+                 "kid": key_id, "h": h})
+        _log(s, current, candidate_id, kind, old, value, source, ref)
+        changed += 1
+    for url in dict.fromkeys(body.links):
+        kind, key = normalize_url(url)
+        full = url if "//" in url else "https://" + url
+        added = s.execute(text(
+            "INSERT INTO bank.profile_links (id, tenant_id, profile_id, kind, url, url_normalized)"
+            " SELECT :id, :t, :p, :k, :url, :key WHERE NOT EXISTS (SELECT 1 FROM"
+            " bank.profile_links WHERE profile_id = :p AND url_normalized = :key) RETURNING id"),
+            {"id": uuid7(), "t": current.tenant_id, "p": p.id, "k": kind, "url": full,
+             "key": key}).scalar()
+        if added:
+            _log(s, current, candidate_id, "link", None, full, source, ref)
+            changed += 1
+    return changed
+
+
+def revert_changes(s: Session, ref: UUID) -> None:
+    """Undo every change one update (source_ref) made, newest first."""
+    rows = s.execute(text(
+        "SELECT ch.*, c.profile_id FROM bank.candidate_changes ch"
+        " JOIN bank.candidates c ON c.id = ch.candidate_id"
+        " WHERE ch.source_ref = :r AND ch.reverted_at IS NULL ORDER BY ch.changed_at DESC"),
+        {"r": ref}).all()
+    for r in rows:
+        if r.field in _PROFILE:
+            col = _PROFILE[r.field]
+            old: Any = r.old_value
+            if old is not None and r.field in ("location", "experience"):
+                old = int(old)
+            s.execute(text(f"UPDATE bank.profiles SET {col} = :v, updated_at = now()"  # noqa: S608
+                           " WHERE id = :p"), {"v": old, "p": r.profile_id})
+            if r.field == "location":
+                place = taxonomy.get_places([old]).get(old) if old else None
+                s.execute(text("UPDATE bank.profiles SET country_code = :cc WHERE id = :p"),
+                          {"cc": place.country_code if place else None, "p": r.profile_id})
+        elif r.field == "link":
+            s.execute(text("DELETE FROM bank.profile_links WHERE profile_id = :p AND url = :u"),
+                      {"p": r.profile_id, "u": r.new_value})
+        else:
+            new = crypto.decrypt(r.field, r.new_encrypted, r.key_id)
+            h = crypto.lookup_hash(r.field, new)
+            if r.old_encrypted is None:
+                s.execute(text("DELETE FROM bank.contact_points WHERE profile_id = :p"
+                               " AND value_hmac = :h"), {"p": r.profile_id, "h": h})
+            else:
+                old = crypto.decrypt(r.field, r.old_encrypted, r.key_id)
+                blob, key_id = crypto.encrypt(r.field, old)
+                s.execute(text(
+                    "UPDATE bank.contact_points SET value_encrypted = :v, key_id = :kid,"
+                    " value_hmac = :oh WHERE profile_id = :p AND value_hmac = :h"),
+                    {"v": blob, "kid": key_id, "oh": crypto.lookup_hash(r.field, old),
+                     "p": r.profile_id, "h": h})
+        s.execute(text("UPDATE bank.candidate_changes SET reverted_at = now() WHERE id = :id"),
+                  {"id": r.id})
+    if rows:
+        s.execute(text("UPDATE bank.profiles SET headline = nullif(concat_ws(' at ',"
+                       " current_title, current_company), '') WHERE id = :p"),
+                  {"p": rows[0].profile_id})
+
+
+def _changes(s: Session, candidate_id: UUID, reveal: bool) -> list[Change]:
+    # shortcut: every change at once; page them when a candidate passes a few hundred.
+    rows = s.execute(text(
+        "SELECT * FROM bank.candidate_changes WHERE candidate_id = :c"
+        " ORDER BY changed_at DESC, id DESC"), {"c": candidate_id}).all()
+    places = taxonomy.get_places([int(v) for r in rows if r.field == "location"
+                                  for v in (r.old_value, r.new_value) if v])
+    who = identity.names(s, list({r.changed_by for r in rows}))
+
+    def show(r: Any, plain: str | None, blob: bytes | None) -> str | None:
+        if r.field in ("email", "phone"):
+            return crypto.decrypt(r.field, blob, r.key_id) if reveal and blob else None
+        if r.field == "location" and plain:
+            p = places.get(int(plain))
+            return p.name if p else None
+        return plain
+
+    return [Change(field=r.field, old_value=show(r, r.old_value, r.old_encrypted),
+                   new_value=show(r, r.new_value, r.new_encrypted),
+                   hidden=r.field in ("email", "phone") and not reveal, source=r.source,
+                   changed_by=r.changed_by, changed_by_name=who.get(r.changed_by, ""),
+                   changed_at=r.changed_at,
+                   reverted=r.reverted_at is not None) for r in rows]
 
 
 _CARD = ("SELECT c.id, c.owner_id, c.origin, c.created_at, p.id AS profile_id, p.full_name,"
@@ -191,6 +397,7 @@ def get_candidate(s: Session, candidate_id: UUID, reveal_contacts: bool) -> Cand
         if r.location_place_id else None
     return Candidate(
         history=_history(s, r.profile_id), resumes=_resumes(s, candidate_id),
+        changes=_changes(s, candidate_id, reveal_contacts),
         id=r.id, full_name=r.full_name, current_title=r.current_title,
         current_company=r.current_company, location=place,
         total_experience_months=r.total_experience_months, owner_id=r.owner_id,

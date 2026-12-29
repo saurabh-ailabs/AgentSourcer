@@ -10,6 +10,7 @@ const TABS = [
   { href: "/settings/roles", key: "roles" },
   { href: "/settings/business-units", key: "businessUnits" },
   { href: "/settings/teams", key: "teams" },
+  { href: "/settings/duplicates", key: "duplicates" },
   { href: "/settings/ai", key: "ai" },
 ] as const;
 
