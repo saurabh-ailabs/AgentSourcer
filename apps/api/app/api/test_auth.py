@@ -180,7 +180,7 @@ def test_invite_needs_permission_and_own_role(
     client.post("/auth/login", json={"email": email_of(b["user"]), "password": PASSWORD})
     no_permission = client.post("/invites", json={"email": "x@example.com",
                                                   "role_id": str(b["role"])})
-    assert no_permission.status_code == 404
+    assert no_permission.status_code == 403
     assert outbox == []
 
 

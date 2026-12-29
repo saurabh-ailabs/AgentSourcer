@@ -15,7 +15,7 @@ CSRF_HEADER = "x-csrf-token"
 def set_session_cookie(response: Response, token: str) -> None:
     response.set_cookie(
         SESSION_COOKIE, token, max_age=int(identity.SESSION_TTL.total_seconds()),
-        httponly=True, secure=settings.cookie_secure, samesite="lax",
+        httponly=True, secure=bool(settings.cookie_secure), samesite="lax",
         domain=settings.cookie_domain, path="/",
     )
 
@@ -27,7 +27,7 @@ def clear_session_cookie(response: Response) -> None:
 def set_csrf_cookie(response: Response) -> str:
     # Double-submit: readable by the web app, which echoes it in the header.
     token = secrets.token_urlsafe(24)
-    response.set_cookie(CSRF_COOKIE, token, httponly=False, secure=settings.cookie_secure,
+    response.set_cookie(CSRF_COOKIE, token, httponly=False, secure=bool(settings.cookie_secure),
                         samesite="lax", domain=settings.cookie_domain, path="/")
     return token
 

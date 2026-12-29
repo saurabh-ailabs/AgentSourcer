@@ -71,7 +71,7 @@ export function EventView({ event: initial, history, jobs: initialJobs, allJobs,
   const inEvent = new Set(jobs.map((j) => j.id));
   const searchJobs = (q: string) =>
     allJobs
-      .filter((j) => !inEvent.has(j.id) && j.can_edit && j.title.toLowerCase().includes(q.toLowerCase()))
+      .filter((j) => !inEvent.has(j.id) && j.title.toLowerCase().includes(q.toLowerCase()))
       .slice(0, 8)
       .map((j) => ({ id: j.id, label: j.title, detail: js(j.status) }));
 

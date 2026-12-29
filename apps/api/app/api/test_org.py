@@ -325,3 +325,30 @@ def test_member_business_unit(client: TestClient) -> None:
     assert client.delete(f"/business-units/{eng}").json()["detail"] == "in_use"
     assert client.patch(f"/members/{other}", json={"bu_id": None}).status_code == 204
     assert client.delete(f"/business-units/{eng}").status_code == 204
+
+
+def test_people_managers_grant_only_what_they_hold(
+    client: TestClient, outbox: list[tuple[str, str]]  # noqa: F811
+) -> None:
+    ws = make_workspace(permissions=ADMIN)
+    sign_in(client, ws["user"])
+    eng = client.post("/business-units", json={"name": "Engineering"}).json()["id"]
+    sales = client.post("/business-units", json={"name": "Sales"}).json()["id"]
+    admin = client.get("/roles").json()[0]["id"]  # the workspace's own "Admin" role
+    hr = client.post("/roles", json={"name": "HR", "scope": "bu",
+                                     "permissions": ["users.manage"]}).json()
+    coordinator, in_sales = add_member(ws["tenant"]), add_member(ws["tenant"])
+    assert client.patch(f"/members/{coordinator}",
+                        json={"role_id": hr, "bu_id": eng}).status_code == 204
+    assert client.patch(f"/members/{in_sales}", json={"bu_id": sales}).status_code == 204
+    client.post("/auth/logout")
+
+    sign_in(client, coordinator)
+    # Not a role with more permissions or a wider scope than their own...
+    invite = {"email": f"{uuid7()}@example.com", "bu_id": eng}
+    assert client.post("/invites", json={**invite, "role_id": admin}).status_code == 403
+    assert client.post("/invites", json={**invite, "role_id": hr}).status_code == 202
+    # ...and only people inside their reach.
+    assert client.post("/invites", json={**invite, "email": f"{uuid7()}@example.com",
+                                         "role_id": hr, "bu_id": sales}).status_code == 403
+    assert client.patch(f"/members/{in_sales}", json={"timezone": "UTC"}).status_code == 403

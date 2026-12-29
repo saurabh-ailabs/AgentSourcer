@@ -189,6 +189,9 @@ def save_process(current: CurrentSession, process_id: UUID, body: ProcessIn) -> 
     a = identity.access(current)
     permitted = identity.has_permission(current, "processes.edit")
     with tenant_session(_tenant(current)) as s:
+        # Two saves at once would both take "highest version + 1": the second waits here.
+        s.execute(text("SELECT 1 FROM workspace.processes WHERE id = :id FOR UPDATE"),
+                  {"id": process_id})
         r = _load(s, a, process_id)
         if not _edits(a, r, permitted) or r.archived_at is not None:
             raise Forbidden

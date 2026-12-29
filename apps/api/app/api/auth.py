@@ -138,7 +138,4 @@ def switch_workspace(body: SwitchWorkspace, current: Current, request: Request,
 
 @router.post("/invites", status_code=202)
 def invite(body: Invite, current: Current) -> None:
-    try:
-        identity.invite_user(current, body)
-    except identity.Forbidden:
-        raise HTTPException(404, "Not found") from None
+    identity.invite_user(current, body)  # Forbidden → 403, NotFound → 404 (main.py)
