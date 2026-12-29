@@ -5,6 +5,7 @@ from sqlalchemy import text
 from app.api import (
     ai,
     auth,
+    bank,
     candidates,
     events,
     imports,
@@ -29,6 +30,7 @@ app.include_router(candidates.router, dependencies=[Depends(check_csrf)])
 app.include_router(resumes.router, dependencies=[Depends(check_csrf)])
 app.include_router(imports.router, dependencies=[Depends(check_csrf)])
 app.include_router(ai.router, dependencies=[Depends(check_csrf)])
+app.include_router(bank.router, dependencies=[Depends(check_csrf)])
 
 # Service errors → HTTP, in one place. Other tenants' rows are invisible (RLS), so they are 404.
 _STATUS = {identity.Forbidden: (403, "You don't have permission to do this"),

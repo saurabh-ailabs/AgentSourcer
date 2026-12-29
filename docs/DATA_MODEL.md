@@ -120,6 +120,7 @@ identity.tenants
   clash_rule CHECK(warn, block) default 'warn' · clash_block_days int default 14     -- §6.8
   theme_key? CHECK(indigo, ocean, violet, graphite, plum)   -- NULL = default theme (DESIGN_SYSTEM §2.7)
   plan_code?                                   -- business model not decided (PRD §16)
+  shared_bank_access bool default false        -- may search the shared public index (PRD §8.2); set by the platform admin only
   created_at · updated_at
 
 identity.users                                  -- global: one person, possibly many tenants (agency mode)
@@ -394,6 +395,16 @@ bank.candidate_changes                          -- old and new value of every fi
   source CHECK(excel, manual) · source_ref? (the import row; undo reverts by it)
   changed_by · changed_at · reverted_at?
   IX (tenant_id, candidate_id, changed_at DESC) · IX (source_ref)
+
+bank.tags                                       -- the workspace's candidate tags (talent bank, PRD §8.5)
+  id PK · tenant_id · name citext CHECK(1..40 chars) · created_by · created_at
+  U (tenant_id, name) · U (tenant_id, id)
+bank.candidate_tags
+  tenant_id · candidate_id (FK tenant, cascade) · tag_id (FK tenant, cascade) · added_by · added_at
+  PK (candidate_id, tag_id) · IX (tenant_id, tag_id)
+-- Talent bank search today: ILIKE per word on name, title, company, headline and skill labels, plus
+-- the filters, ranked by trigram closeness then newest. search_tsv + GIN and the embedding join the
+-- one rank expression in bank.search() when a workspace passes ~50k candidates / embeddings land.
 
 bank.talent_pools          id PK · tenant_id · name · owner_id · created_at
 bank.talent_pool_members   tenant_id · pool_id · candidate_id · added_by · added_at · PK (pool_id, candidate_id)

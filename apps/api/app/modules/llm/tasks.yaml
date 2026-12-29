@@ -11,3 +11,15 @@ resume.structure:
   thinking: disabled        # plain extraction; Haiku 5.5 allows this at low effort
   cache_scope: tenant       # key includes the tenant (file hash per tenant, §9.1)
   cache_days: 90
+
+filter.nl_to_query:
+  provider: anthropic
+  model: claude-haiku-5-5
+  prompt_version: v1
+  schema: NlFilter
+  max_tokens: 400           # output ≈ 200 (§9.1)
+  max_input_chars: 500      # one sentence
+  effort: low
+  thinking: disabled
+  cache_scope: tenant       # key: the query text per tenant (§9.1)
+  cache_days: 30

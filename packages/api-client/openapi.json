@@ -3486,6 +3486,307 @@
         }
       }
     },
+    "/bank/search": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Search",
+        "operationId": "search_bank_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bank/options": {
+      "get": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Options",
+        "operationId": "options_bank_options_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankOptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bank/tags": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Change Tags",
+        "operationId": "change_tags_bank_tags_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagChange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bank/tags/undo": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Undo Tags",
+        "operationId": "undo_tags_bank_tags_undo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bank/add-to-job": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Add To Job",
+        "operationId": "add_to_job_bank_add_to_job_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddToJobIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddToJobOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bank/add-to-job/undo": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Undo Add",
+        "operationId": "undo_add_bank_add_to_job_undo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoAddIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "type": "object",
+                  "title": "Response Undo Add Bank Add To Job Undo Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bank/export": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Export",
+        "operationId": "export_bank_export_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bank/parse-filter": {
+      "post": {
+        "tags": [
+          "bank"
+        ],
+        "summary": "Parse Filter",
+        "operationId": "parse_filter_bank_parse_filter_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParsedFilter"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -3595,6 +3896,413 @@
         "type": "object",
         "title": "AddCandidate",
         "description": "Add a new person (candidate) or one already in the bank (existing_id) to a job.\n\nA new person who may already be in the bank is refused with 409 \"duplicate\" unless\nkeep_separate says the recruiter checked and they are someone else (PRD \u00a76.4)."
+      },
+      "AddToJobIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Ids",
+            "default": []
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BankFilter"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id"
+        ],
+        "title": "AddToJobIn"
+      },
+      "AddToJobOut": {
+        "properties": {
+          "entry_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Entry Ids"
+          },
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "already": {
+            "type": "integer",
+            "title": "Already"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_ids",
+          "added",
+          "already"
+        ],
+        "title": "AddToJobOut"
+      },
+      "BankFilter": {
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Q",
+            "default": ""
+          },
+          "skill_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Skill Ids",
+            "default": []
+          },
+          "skills_mode": {
+            "type": "string",
+            "enum": [
+              "all",
+              "any"
+            ],
+            "title": "Skills Mode",
+            "default": "all"
+          },
+          "location_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Location Ids",
+            "default": []
+          },
+          "experience_min": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 70.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Min"
+          },
+          "experience_max": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 70.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Max"
+          },
+          "company": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Company",
+            "default": ""
+          },
+          "origins": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "manual",
+                "resume",
+                "excel",
+                "sourcing",
+                "bank",
+                "careers",
+                "job_board",
+                "referral",
+                "api",
+                "ats_import"
+              ]
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Origins",
+            "default": []
+          },
+          "tag_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Tag Ids",
+            "default": []
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "added_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added From"
+          },
+          "added_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added To"
+          }
+        },
+        "type": "object",
+        "title": "BankFilter",
+        "description": "The talent bank's filters. Empty = no limit. Lists inside one filter are OR, except\nskills, whose mode says whether a candidate needs all or any of them."
+      },
+      "BankOptions": {
+        "properties": {
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/TagCount"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "ai": {
+            "type": "boolean",
+            "title": "Ai"
+          },
+          "can_export": {
+            "type": "boolean",
+            "title": "Can Export"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tags",
+          "ai",
+          "can_export",
+          "can_edit"
+        ],
+        "title": "BankOptions"
+      },
+      "BankPage": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BankRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "rows"
+        ],
+        "title": "BankPage"
+      },
+      "BankQuery": {
+        "properties": {
+          "filter": {
+            "$ref": "#/components/schemas/BankFilter",
+            "default": {
+              "q": "",
+              "skill_ids": [],
+              "skills_mode": "all",
+              "location_ids": [],
+              "company": "",
+              "origins": [],
+              "tag_ids": []
+            }
+          },
+          "offset": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "BankQuery"
+      },
+      "BankRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "current_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Title"
+          },
+          "current_company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Company"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total_experience_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Experience Months"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "resume",
+              "excel",
+              "sourcing",
+              "bank",
+              "careers",
+              "job_board",
+              "referral",
+              "api",
+              "ats_import"
+            ],
+            "title": "Origin"
+          },
+          "owner_name": {
+            "type": "string",
+            "title": "Owner Name"
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Added At"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            },
+            "type": "array",
+            "title": "Tags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "current_title",
+          "current_company",
+          "location",
+          "total_experience_months",
+          "origin",
+          "owner_name",
+          "added_at",
+          "tags"
+        ],
+        "title": "BankRow"
+      },
+      "BankSelection": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Ids",
+            "default": []
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BankFilter"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "BankSelection",
+        "description": "Candidates picked in the list, or every one matching a filter (up to a cap)."
       },
       "BusinessUnit": {
         "properties": {
@@ -6700,6 +7408,21 @@
         ],
         "title": "NoteIn"
       },
+      "ParseIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "ParseIn"
+      },
       "ParseReview": {
         "properties": {
           "id": {
@@ -6806,6 +7529,51 @@
           "history"
         ],
         "title": "ParseReview"
+      },
+      "ParsedFilter": {
+        "properties": {
+          "filter": {
+            "$ref": "#/components/schemas/BankFilter"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/Skill"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/Place"
+            },
+            "type": "array",
+            "title": "Locations"
+          },
+          "ignored": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ignored"
+          },
+          "unmatched": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unmatched"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filter",
+          "skills",
+          "locations",
+          "ignored",
+          "unmatched"
+        ],
+        "title": "ParsedFilter",
+        "description": "The sentence as filters, with labels for the chips; the user checks before applying."
       },
       "PasswordLogin": {
         "properties": {
@@ -7830,6 +8598,139 @@
         ],
         "title": "SwitchWorkspace"
       },
+      "Tag": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Tag"
+      },
+      "TagChange": {
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/TagPair"
+            },
+            "type": "array",
+            "title": "Added"
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/TagPair"
+            },
+            "type": "array",
+            "title": "Removed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "added",
+          "removed"
+        ],
+        "title": "TagChange",
+        "description": "What a bulk tag action did, so it can be undone exactly."
+      },
+      "TagCount": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "count"
+        ],
+        "title": "TagCount"
+      },
+      "TagPair": {
+        "properties": {
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Candidate Id"
+          },
+          "tag_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tag Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "candidate_id",
+          "tag_id"
+        ],
+        "title": "TagPair"
+      },
+      "TagsIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Ids",
+            "default": []
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BankFilter"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "add": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Add",
+            "default": []
+          },
+          "remove": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Remove",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "TagsIn"
+      },
       "Team": {
         "properties": {
           "id": {
@@ -8011,6 +8912,24 @@
           "token"
         ],
         "title": "TokenOnly"
+      },
+      "UndoAddIn": {
+        "properties": {
+          "entry_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Entry Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_ids"
+        ],
+        "title": "UndoAddIn"
       },
       "Upload": {
         "properties": {

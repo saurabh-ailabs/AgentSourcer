@@ -14,7 +14,7 @@ from app.modules.bank import service as bank
 from app.modules.bank.schemas import CandidateIn, Duplicate, DuplicateRules
 from app.modules.identity import service as identity
 from app.modules.identity.service import Conflict, CurrentSession, Forbidden, NotFound
-from app.modules.intake import imports, resumes
+from app.modules.intake import imports, resumes, talent
 from app.modules.intake.schemas import AddCandidate, CandidateDetail, JobCandidate
 from app.modules.workspace import service as workspace
 from app.modules.workspace.schemas import (
@@ -52,6 +52,16 @@ approve_duplicates = imports.approve
 skip_duplicates = imports.skip
 undo_duplicates = imports.undo
 IMPORT_TEMPLATE = imports.TEMPLATE_HEADERS
+
+# Talent bank screen, kept in talent.py.
+bank_search = talent.search
+bank_options = talent.options
+bank_change_tags = talent.change_tags
+bank_undo_tags = talent.undo_tags
+bank_add_to_job = talent.add_to_job
+bank_undo_add = talent.undo_add
+bank_export = talent.export
+bank_parse_filter = talent.parse_filter
 
 
 def duplicate_rules(current: CurrentSession) -> DuplicateRules:

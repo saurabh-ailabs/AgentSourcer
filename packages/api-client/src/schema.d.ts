@@ -1216,6 +1216,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bank/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search */
+        post: operations["search_bank_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bank/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Options */
+        get: operations["options_bank_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bank/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change Tags */
+        post: operations["change_tags_bank_tags_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bank/tags/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo Tags */
+        post: operations["undo_tags_bank_tags_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bank/add-to-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add To Job */
+        post: operations["add_to_job_bank_add_to_job_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bank/add-to-job/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo Add */
+        post: operations["undo_add_bank_add_to_job_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bank/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export */
+        post: operations["export_bank_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bank/parse-filter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Parse Filter */
+        post: operations["parse_filter_bank_parse_filter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1264,6 +1400,163 @@ export interface components {
             keep_separate: boolean;
             /** Note */
             note?: string | null;
+        };
+        /** AddToJobIn */
+        AddToJobIn: {
+            /**
+             * Ids
+             * @default []
+             */
+            ids: string[];
+            filter?: components["schemas"]["BankFilter"] | null;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+        };
+        /** AddToJobOut */
+        AddToJobOut: {
+            /** Entry Ids */
+            entry_ids: string[];
+            /** Added */
+            added: number;
+            /** Already */
+            already: number;
+        };
+        /**
+         * BankFilter
+         * @description The talent bank's filters. Empty = no limit. Lists inside one filter are OR, except
+         *     skills, whose mode says whether a candidate needs all or any of them.
+         */
+        BankFilter: {
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /**
+             * Skill Ids
+             * @default []
+             */
+            skill_ids: string[];
+            /**
+             * Skills Mode
+             * @default all
+             * @enum {string}
+             */
+            skills_mode: "all" | "any";
+            /**
+             * Location Ids
+             * @default []
+             */
+            location_ids: number[];
+            /** Experience Min */
+            experience_min?: number | null;
+            /** Experience Max */
+            experience_max?: number | null;
+            /**
+             * Company
+             * @default
+             */
+            company: string;
+            /**
+             * Origins
+             * @default []
+             */
+            origins: ("manual" | "resume" | "excel" | "sourcing" | "bank" | "careers" | "job_board" | "referral" | "api" | "ats_import")[];
+            /**
+             * Tag Ids
+             * @default []
+             */
+            tag_ids: string[];
+            /** Owner Id */
+            owner_id?: string | null;
+            /** Added From */
+            added_from?: string | null;
+            /** Added To */
+            added_to?: string | null;
+        };
+        /** BankOptions */
+        BankOptions: {
+            /** Tags */
+            tags: components["schemas"]["TagCount"][];
+            /** Ai */
+            ai: boolean;
+            /** Can Export */
+            can_export: boolean;
+            /** Can Edit */
+            can_edit: boolean;
+        };
+        /** BankPage */
+        BankPage: {
+            /** Total */
+            total: number;
+            /** Rows */
+            rows: components["schemas"]["BankRow"][];
+        };
+        /** BankQuery */
+        BankQuery: {
+            /**
+             * @default {
+             *       "q": "",
+             *       "skill_ids": [],
+             *       "skills_mode": "all",
+             *       "location_ids": [],
+             *       "company": "",
+             *       "origins": [],
+             *       "tag_ids": []
+             *     }
+             */
+            filter: components["schemas"]["BankFilter"];
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+        };
+        /** BankRow */
+        BankRow: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Current Title */
+            current_title: string | null;
+            /** Current Company */
+            current_company: string | null;
+            location: components["schemas"]["Place"] | null;
+            /** Total Experience Months */
+            total_experience_months: number | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "manual" | "resume" | "excel" | "sourcing" | "bank" | "careers" | "job_board" | "referral" | "api" | "ats_import";
+            /** Owner Name */
+            owner_name: string;
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /** Tags */
+            tags: components["schemas"]["Tag"][];
+        };
+        /**
+         * BankSelection
+         * @description Candidates picked in the list, or every one matching a filter (up to a cap).
+         */
+        BankSelection: {
+            /**
+             * Ids
+             * @default []
+             */
+            ids: string[];
+            filter?: components["schemas"]["BankFilter"] | null;
         };
         /** BusinessUnit */
         BusinessUnit: {
@@ -2306,6 +2599,11 @@ export interface components {
             /** Body */
             body: string;
         };
+        /** ParseIn */
+        ParseIn: {
+            /** Text */
+            text: string;
+        };
         /** ParseReview */
         ParseReview: {
             /**
@@ -2337,6 +2635,21 @@ export interface components {
             /** Duplicates */
             duplicates: components["schemas"]["Duplicate"][];
             history: components["schemas"]["History"];
+        };
+        /**
+         * ParsedFilter
+         * @description The sentence as filters, with labels for the chips; the user checks before applying.
+         */
+        ParsedFilter: {
+            filter: components["schemas"]["BankFilter"];
+            /** Skills */
+            skills: components["schemas"]["Skill"][];
+            /** Locations */
+            locations: components["schemas"]["Place"][];
+            /** Ignored */
+            ignored: string[];
+            /** Unmatched */
+            unmatched: string[];
         };
         /** PasswordLogin */
         PasswordLogin: {
@@ -2691,6 +3004,70 @@ export interface components {
              */
             tenant_id: string;
         };
+        /** Tag */
+        Tag: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * TagChange
+         * @description What a bulk tag action did, so it can be undone exactly.
+         */
+        TagChange: {
+            /** Added */
+            added: components["schemas"]["TagPair"][];
+            /** Removed */
+            removed: components["schemas"]["TagPair"][];
+        };
+        /** TagCount */
+        TagCount: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
+        };
+        /** TagPair */
+        TagPair: {
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+            /**
+             * Tag Id
+             * Format: uuid
+             */
+            tag_id: string;
+        };
+        /** TagsIn */
+        TagsIn: {
+            /**
+             * Ids
+             * @default []
+             */
+            ids: string[];
+            filter?: components["schemas"]["BankFilter"] | null;
+            /**
+             * Add
+             * @default []
+             */
+            add: string[];
+            /**
+             * Remove
+             * @default []
+             */
+            remove: string[];
+        };
         /** Team */
         Team: {
             /**
@@ -2747,6 +3124,11 @@ export interface components {
         TokenOnly: {
             /** Token */
             token: string;
+        };
+        /** UndoAddIn */
+        UndoAddIn: {
+            /** Entry Ids */
+            entry_ids: string[];
         };
         /** Upload */
         Upload: {
@@ -5401,6 +5783,257 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KeyOut"];
+                };
+            };
+        };
+    };
+    search_bank_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    options_bank_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankOptions"];
+                };
+            };
+        };
+    };
+    change_tags_bank_tags_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagChange"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_tags_bank_tags_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_to_job_bank_add_to_job_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddToJobIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddToJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_add_bank_add_to_job_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoAddIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_bank_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_filter_bank_parse_filter_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParsedFilter"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

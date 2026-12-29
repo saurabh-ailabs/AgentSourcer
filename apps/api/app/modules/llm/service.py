@@ -106,6 +106,12 @@ def _choice(s: Session) -> Choice | None:
     return None
 
 
+def available(tenant_id: UUID) -> bool:
+    """Whether AI tasks can run for this workspace (its own provider or the platform key)."""
+    with tenant_session(tenant_id) as s:
+        return _choice(s) is not None
+
+
 def key_status(current: CurrentSession) -> KeyStatus:
     with tenant_session(_admin(current)) as s:
         row = s.execute(text(

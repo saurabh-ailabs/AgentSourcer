@@ -17,6 +17,9 @@ from uuid_utils.compat import uuid7
 
 from app.core import crypto
 from app.modules.bank.schemas import (
+    BankFilter,
+    BankPage,
+    BankRow,
     Candidate,
     CandidateCard,
     CandidateIn,
@@ -34,6 +37,10 @@ from app.modules.bank.schemas import (
     ResumeFile,
     RuleField,
     SkillRow,
+    Tag,
+    TagChange,
+    TagCount,
+    TagPair,
 )
 from app.modules.identity import service as identity
 from app.modules.identity.service import CurrentSession, NotFound
@@ -470,3 +477,172 @@ def _resumes(s: Session, candidate_id: UUID) -> list[ResumeFile]:
 def has_file(s: Session, candidate_id: UUID, file_id: UUID) -> bool:
     return bool(s.execute(text("SELECT 1 FROM bank.candidate_files WHERE candidate_id = :c"
                                " AND file_id = :f"), {"c": candidate_id, "f": file_id}).first())
+
+
+# --- Talent bank search (PRD §8.5) ---------------------------------------------------------
+
+def _like(word: str) -> str:
+    return "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def search(s: Session, f: BankFilter, *, only_owner: UUID | None = None,
+           only_ids: list[UUID] | None = None, within: list[UUID] | None = None,
+           limit: int = 50, offset: int = 0) -> BankPage:
+    """The workspace's candidates matching every filter, best match first. only_owner/only_ids
+    narrow it to what a member without whole-workspace access may see (theirs, or in a job
+    they can see). within: only these candidates (a selection)."""
+    where = ["true"]
+    p: dict[str, Any] = {"lim": limit, "off": offset}
+    if within is not None:
+        where.append("c.id = ANY(:within)")
+        p["within"] = within
+    if only_owner is not None:
+        where.append("(c.owner_id = :me OR c.id = ANY(:mine))")
+        p |= {"me": only_owner, "mine": only_ids or []}
+    # shortcut: query-time ILIKE + trigram, no index on title/company/skills; switch to the
+    # search_tsv column + GIN (DATA_MODEL §7) when a workspace passes ~50k candidates.
+    for i, word in enumerate(f.q.split()[:8]):
+        p[f"w{i}"] = _like(word)
+        where.append(
+            f"(p.full_name ILIKE :w{i} OR p.current_title ILIKE :w{i}"
+            f" OR p.current_company ILIKE :w{i} OR p.headline ILIKE :w{i}"
+            f" OR EXISTS (SELECT 1 FROM bank.profile_skills ps WHERE ps.profile_id = p.id"
+            f" AND ps.raw_label ILIKE :w{i}))")
+    if f.skill_ids:
+        p["skills"], p["n_skills"] = f.skill_ids, len(set(f.skill_ids))
+        need = ":n_skills" if f.skills_mode == "all" else "1"
+        where.append("(SELECT count(DISTINCT ps.skill_id) FROM bank.profile_skills ps"
+                     f" WHERE ps.profile_id = p.id AND ps.skill_id = ANY(:skills)) >= {need}")
+    if f.location_ids:
+        where.append("p.location_place_id = ANY(:places)")
+        p["places"] = f.location_ids
+    if f.experience_min is not None:
+        where.append("p.total_experience_months >= :exp_min")
+        p["exp_min"] = round(f.experience_min * 12)
+    if f.experience_max is not None:
+        where.append("p.total_experience_months <= :exp_max")
+        p["exp_max"] = round(f.experience_max * 12)
+    if f.company.strip():
+        where.append("p.current_company ILIKE :company")
+        p["company"] = _like(f.company.strip())
+    if f.origins:
+        where.append("c.origin = ANY(:origins)")
+        p["origins"] = list(f.origins)
+    if f.tag_ids:
+        where.append("EXISTS (SELECT 1 FROM bank.candidate_tags ct WHERE ct.candidate_id = c.id"
+                     " AND ct.tag_id = ANY(:tags))")
+        p["tags"] = f.tag_ids
+    if f.owner_id:
+        where.append("c.owner_id = :owner")
+        p["owner"] = f.owner_id
+    if f.added_from:
+        where.append("c.created_at >= :from")
+        p["from"] = f.added_from
+    if f.added_to:
+        where.append("c.created_at < CAST(:to AS date) + 1")
+        p["to"] = f.added_to
+    # The one place results are ranked. A semantic score (embeddings, SOURCING_AI_SPEC §9.4)
+    # joins this sum when it lands; until then: name and title closeness, newest first.
+    rank = ""
+    if f.q.strip():
+        p["q"] = f.q.strip()
+        rank = ("greatest(similarity(p.full_name, :q),"
+                " similarity(coalesce(p.current_title, ''), :q)) DESC, ")
+    rows = s.execute(text(
+        "SELECT c.id, c.origin, c.owner_id, c.created_at AS added_at, p.full_name,"
+        " p.current_title, p.current_company, p.location_place_id, p.total_experience_months,"
+        " count(*) OVER () AS total"
+        " FROM bank.candidates c JOIN bank.profiles p ON p.id = c.profile_id"
+        f" WHERE {' AND '.join(where)} ORDER BY {rank}c.created_at DESC, c.id"
+        " LIMIT :lim OFFSET :off"), p).all()
+    ids = [r.id for r in rows]
+    places = taxonomy.get_places([r.location_place_id for r in rows if r.location_place_id])
+    owners = identity.names(s, list({r.owner_id for r in rows}))
+    tags = tags_of(s, ids)
+    return BankPage(total=rows[0].total if rows else 0, rows=[BankRow(
+        id=r.id, full_name=r.full_name, current_title=r.current_title,
+        current_company=r.current_company, location=places.get(r.location_place_id),
+        total_experience_months=r.total_experience_months, origin=r.origin,
+        owner_name=owners.get(r.owner_id, ""), added_at=r.added_at,
+        tags=tags.get(r.id, [])) for r in rows])
+
+
+def tags_of(s: Session, candidate_ids: list[UUID]) -> dict[UUID, list[Tag]]:
+    rows = s.execute(text(
+        "SELECT ct.candidate_id, t.id, t.name FROM bank.candidate_tags ct"
+        " JOIN bank.tags t ON t.id = ct.tag_id WHERE ct.candidate_id = ANY(:ids)"
+        " ORDER BY t.name"), {"ids": candidate_ids}).all()
+    out: dict[UUID, list[Tag]] = {}
+    for r in rows:
+        out.setdefault(r.candidate_id, []).append(Tag(id=r.id, name=r.name))
+    return out
+
+
+def tags(s: Session) -> list[TagCount]:
+    rows = s.execute(text(
+        "SELECT t.id, t.name, count(ct.candidate_id) AS n FROM bank.tags t"
+        " LEFT JOIN bank.candidate_tags ct ON ct.tag_id = t.id"
+        " GROUP BY t.id, t.name ORDER BY t.name")).all()
+    return [TagCount(id=r.id, name=r.name, count=r.n) for r in rows]
+
+
+def change_tags(s: Session, current: CurrentSession, candidate_ids: list[UUID],
+                add_names: list[str], remove_ids: list[UUID]) -> TagChange:
+    """Add tags by name (created when new) and remove tags by id, on every candidate given.
+    Returns exactly what changed, for undo."""
+    names = list({" ".join(n.split())[:40]: None for n in add_names if n.strip()})
+    for n in names:
+        s.execute(text("INSERT INTO bank.tags (id, tenant_id, name, created_by)"
+                       " VALUES (:id, :t, :n, :u) ON CONFLICT (tenant_id, name) DO NOTHING"),
+                  {"id": uuid7(), "t": current.tenant_id, "n": n, "u": current.user_id})
+    add_ids = [r[0] for r in s.execute(text(
+        "SELECT id FROM bank.tags WHERE name = ANY(CAST(:n AS citext[]))"), {"n": names})] \
+        if names else []
+    added = s.execute(text(
+        "INSERT INTO bank.candidate_tags (tenant_id, candidate_id, tag_id, added_by)"
+        " SELECT :t, c.id, tg.id, :u FROM bank.candidates c, bank.tags tg"
+        " WHERE c.id = ANY(:c) AND tg.id = ANY(:tg)"
+        " ON CONFLICT DO NOTHING RETURNING candidate_id, tag_id"),
+        {"t": current.tenant_id, "u": current.user_id, "c": candidate_ids,
+         "tg": add_ids}).all() if add_ids else []
+    removed = s.execute(text(
+        "DELETE FROM bank.candidate_tags WHERE candidate_id = ANY(:c) AND tag_id = ANY(:tg)"
+        " RETURNING candidate_id, tag_id"),
+        {"c": candidate_ids, "tg": remove_ids}).all() if remove_ids else []
+    return TagChange(added=[TagPair(candidate_id=a, tag_id=b) for a, b in added],
+                     removed=[TagPair(candidate_id=a, tag_id=b) for a, b in removed])
+
+
+def undo_tags(s: Session, current: CurrentSession, change: TagChange) -> None:
+    for pr in change.added:
+        s.execute(text("DELETE FROM bank.candidate_tags WHERE candidate_id = :c AND tag_id = :g"),
+                  {"c": pr.candidate_id, "g": pr.tag_id})
+    for pr in change.removed:
+        s.execute(text(
+            "INSERT INTO bank.candidate_tags (tenant_id, candidate_id, tag_id, added_by)"
+            " SELECT :t, c.id, :g, :u FROM bank.candidates c WHERE c.id = :c"
+            " AND EXISTS (SELECT 1 FROM bank.tags WHERE id = :g) ON CONFLICT DO NOTHING"),
+            {"t": current.tenant_id, "u": current.user_id, "c": pr.candidate_id,
+             "g": pr.tag_id})
+
+
+def primary_contacts(s: Session, candidate_ids: list[UUID]) -> dict[UUID, dict[str, str]]:
+    """Decrypted primary email and phone per candidate. Callers decide who may see them."""
+    rows = s.execute(text(
+        "SELECT DISTINCT ON (c.id, cp.kind) c.id, cp.kind, cp.value_encrypted, cp.key_id"
+        " FROM bank.candidates c JOIN bank.contact_points cp ON cp.profile_id = c.profile_id"
+        " WHERE c.id = ANY(:ids) ORDER BY c.id, cp.kind, cp.is_primary DESC, cp.created_at"),
+        {"ids": candidate_ids}).all()
+    out: dict[UUID, dict[str, str]] = {}
+    for r in rows:
+        out.setdefault(r.id, {})[r.kind] = crypto.decrypt(r.kind, r.value_encrypted, r.key_id)
+    return out
+
+
+def visible_ids(s: Session, ids: list[UUID], *, only_owner: UUID | None = None,
+                only_ids: list[UUID] | None = None) -> list[UUID]:
+    """The given candidates that exist, narrowed like search()."""
+    extra = " AND (owner_id = :me OR id = ANY(:mine))" if only_owner is not None else ""
+    return list(s.execute(text(
+        "SELECT id FROM bank.candidates WHERE id = ANY(:ids)" + extra),
+        {"ids": ids, "me": only_owner, "mine": only_ids or []}).scalars())

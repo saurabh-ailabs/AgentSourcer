@@ -156,3 +156,57 @@ class Candidate(CandidateCard):
     history: History
     resumes: list[ResumeFile]  # newest first
     changes: list[Change]  # newest first
+
+
+# --- Talent bank search (PRD §8.5, §6.6) ---------------------------------------------------
+
+class BankFilter(BaseModel):
+    """The talent bank's filters. Empty = no limit. Lists inside one filter are OR, except
+    skills, whose mode says whether a candidate needs all or any of them."""
+
+    # q: every word must appear in name, title, company or a skill.
+    q: str = Field(default="", max_length=200)
+    skill_ids: list[UUID] = Field(default=[], max_length=20)
+    skills_mode: Literal["all", "any"] = "all"
+    location_ids: list[int] = Field(default=[], max_length=20)
+    experience_min: float | None = Field(default=None, ge=0, le=70)
+    experience_max: float | None = Field(default=None, ge=0, le=70)
+    company: str = Field(default="", max_length=200)
+    origins: list[Origin] = Field(default=[], max_length=10)
+    tag_ids: list[UUID] = Field(default=[], max_length=20)
+    owner_id: UUID | None = None
+    added_from: date | None = None
+    added_to: date | None = None
+
+
+class Tag(BaseModel):
+    id: UUID
+    name: str
+
+
+class TagCount(Tag):
+    count: int
+
+
+class BankRow(CandidateCard):
+    origin: Origin
+    owner_name: str
+    added_at: datetime
+    tags: list[Tag]
+
+
+class BankPage(BaseModel):
+    total: int
+    rows: list[BankRow]
+
+
+class TagPair(BaseModel):
+    candidate_id: UUID
+    tag_id: UUID
+
+
+class TagChange(BaseModel):
+    """What a bulk tag action did, so it can be undone exactly."""
+
+    added: list[TagPair]
+    removed: list[TagPair]

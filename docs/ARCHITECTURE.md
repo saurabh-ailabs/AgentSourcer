@@ -162,7 +162,7 @@ When the large team arrives, each module (or group of modules) can become its ow
 ### 5.3 Shared vs tenant data (§8.2)
 | Data | Table group | `tenant_id` | Who can read |
 |---|---|---|---|
-| Shared public profiles | `bank.profiles`, `bank.profile_*` | none | All tenants, through bank search only (read-only) |
+| Shared public profiles | `bank.profiles`, `bank.profile_*` | none | Sourcing runs of tenants with `shared_bank_access` on (read-only); browsing only by platform admins |
 | Tenant candidates | `bank.tenant_candidates` (links to a shared profile when there is one) | yes | That tenant |
 | Contact details | `bank.contact_points` | null if the source licence allows sharing, otherwise the fetching tenant | Per licence flag (§9.4) |
 | Notes, pipelines, stages, files | `workspace.*`, `intake.*` | yes | That tenant |
@@ -171,6 +171,8 @@ Shared tables are read-only to the app role in tenant requests. Only the ingesti
 
 ### 5.4 Agency mode (§5.3)
 A `memberships` table links users to tenants. The session holds one **active tenant**; switching tenant issues a new session. Nothing is ever queried across two tenants in one request.
+
+A platform admin (`identity.platform_admins`) can open any tenant the same way: the session gets that tenant as its active tenant with tenant-admin permissions and a `platform_admin` flag. RLS stays as it is, the UI shows a banner, and every request in that session is audited in the tenant's audit log (PRD §5.1).
 
 ---
 
