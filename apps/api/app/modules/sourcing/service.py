@@ -4,7 +4,9 @@ A run: the job's brief → bank search (Stage A) → hard filters + feature scor
 AI rerank of the best 2N when an AI provider is set (Stage F) → the top N stored as matches.
 The AI only ranks and explains; people accept (into the pipeline) or reject, and their
 decisions tune the job's feature weights (§7.6). "Find more" continues a run without
-repeating anyone it already showed. External sources come in a later step.
+repeating anyone it already showed. Depth "standard" also searches the free public sources
+(Stages B–D): when the bank has too few strong matches, people found there are stored in the
+bank (the common bank if the workspace shares with it) and scored with the rest.
 """
 
 import hashlib
@@ -22,6 +24,8 @@ from uuid_utils.compat import uuid7
 from app.core.tenant import tenant_session
 from app.modules.bank import service as bank
 from app.modules.bank.schemas import BankFilter, PoolProfile
+from app.modules.connectors import service as connectors
+from app.modules.connectors.schemas import QuerySkill, SearchQuery
 from app.modules.identity import service as identity
 from app.modules.identity.service import Conflict, CurrentSession, Forbidden, NotFound
 from app.modules.llm import service as llm
@@ -127,7 +131,7 @@ def estimate(tenant_id: UUID, n: int) -> Estimate:
 
 
 _RUN = ("SELECT r.id, r.job_id, r.status, r.current_step, r.stage_counts, r.requested_count,"
-        " r.ai_used, r.parent_run_id, r.started_by, r.created_at, r.finished_at"
+        " r.depth, r.ai_used, r.parent_run_id, r.started_by, r.created_at, r.finished_at"
         " FROM sourcing.runs r")
 
 
@@ -135,7 +139,7 @@ def _runs(s: Session, where: str, params: dict[str, Any]) -> list[Run]:
     rows = s.execute(text(_RUN + where), params).all()
     names = identity.names(s, list({r.started_by for r in rows if r.started_by}))
     return [Run(id=r.id, job_id=r.job_id, status=r.status, current_step=r.current_step,
-                stage_counts=r.stage_counts, requested_count=r.requested_count,
+                stage_counts=r.stage_counts, requested_count=r.requested_count, depth=r.depth,
                 ai_used=r.ai_used, parent_run_id=r.parent_run_id,
                 started_by_name=names.get(r.started_by, ""), created_at=r.created_at,
                 finished_at=r.finished_at) for r in rows]
@@ -197,10 +201,11 @@ def start_run(current: CurrentSession, job_id: UUID, body: RunIn,
         s.execute(text(
             "INSERT INTO sourcing.runs (id, tenant_id, job_id, brief_id, depth, requested_count,"
             " connectors, cost_estimate, started_by, parent_run_id) VALUES (:id, :t, :j, :b,"
-            " 'bank', :n, '{bank}', :cost, :u, :parent)"),
+            " :depth, :n, :conns, :cost, :u, :parent)"),
             {"id": run_id, "t": tenant_id, "j": job_id, "b": brief_id, "n": body.requested_count,
              "cost": estimate(tenant_id, body.requested_count).cost_usd, "u": current.user_id,
-             "parent": parent})
+             "parent": parent, "depth": body.depth,
+             "conns": ["bank"] + (connectors.KEYS if body.depth != "bank" else [])})
         identity.audit(s, current, "sourcing.run_started", "job", job_id,
                        {"run_id": str(run_id), "requested": str(body.requested_count),
                         "continues": str(parent) if parent else ""})
@@ -216,7 +221,8 @@ def find_more(current: CurrentSession, run_id: UUID) -> Run:
                                 " ORDER BY created_at DESC LIMIT 1"), {"j": run.job_id}).scalar()
     if run.status != "completed" or latest != run.id:
         raise Conflict("not_latest_run")
-    return start_run(current, run.job_id, RunIn(requested_count=run.requested_count), run.id)
+    return start_run(current, run.job_id,
+                     RunIn(requested_count=run.requested_count, depth=run.depth), run.id)
 
 
 def _chain(s: Session, run_id: UUID) -> list[UUID]:
@@ -298,7 +304,8 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
     started = time.monotonic()
     with tenant_session(tenant_id) as s:
         r = s.execute(text(
-            "SELECT r.job_id, r.status, r.requested_count, r.parent_run_id, b.content"
+            "SELECT r.job_id, r.status, r.requested_count, r.parent_run_id, r.depth,"
+            " r.started_by, b.content"
             " FROM sourcing.runs r"
             " JOIN sourcing.briefs b ON b.id = r.brief_id WHERE r.id = :id"),
             {"id": run_id}).first()
@@ -325,16 +332,44 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
             x for k in b.must_have + b.nice_to_have for x in (k.label, *k.synonyms)]
         pool = bank.sourcing_pool(s, skill_ids=skill_ids + related, terms=terms,
                                   exclude=workspace.job_candidate_ids(s, r.job_id) + seen)
+        skip = set(workspace.job_candidate_ids(s, r.job_id)) | set(seen)
     counts = {"bank_found": len(pool)}
     _step(tenant_id, run_id, "bank_searched", counts)
 
+    def prescore(ps: list[PoolProfile]) -> list[tuple[float, PoolProfile]]:
+        kept = [p for p in ps if not scoring.hard_filtered(b, p, coords)]
+        counts["filtered"] = counts.get("filtered", 0) + len(kept)
+        return [(scoring.feature_score(scoring.features(b, p, coords), weights), p)
+                for p in kept]
+
     places = {p.place_id for p in pool if p.place_id} | {x.place_id for x in b.locations}
     coords = taxonomy.place_coords(list(places))
-    kept = [p for p in pool if not scoring.hard_filtered(b, p, coords)]
-    counts["filtered"] = len(kept)
-    scored = sorted(((scoring.feature_score(scoring.features(b, p, coords), weights), p)
-                     for p in kept),
-                    key=lambda x: -x[0])
+    scored = prescore(pool)
+    origin: dict[UUID, list[str]] = {p.candidate_id: ["bank"] for p in pool}
+
+    # Stage B: public sources only when the bank lacks strong matches (§2).
+    strong = sum(1 for f, _ in scored if f >= 0.70)
+    if r.depth != "bank" and r.started_by and strong < n:
+        _step(tenant_id, run_id, "searching_external", counts)
+        q = SearchQuery(title=b.title, cities=[(x.place_id, x.label) for x in b.locations],
+                        skills=[QuerySkill(skill_id=k.skill_id, label=k.label,
+                                           must=k in b.must_have)
+                                for k in b.must_have + b.nice_to_have if k.skill_id])
+        found, per = connectors.search(tenant_id, q, 2 * (n - strong))
+        counts["external_found"] = len(found)
+        counts |= {f"from_{k}": v for k, v in per.items()}
+        with tenant_session(tenant_id) as s:
+            stored = bank.store_external(s, tenant_id, r.started_by, found,
+                                         identity.shares_bank(s))
+            for x in stored:
+                origin.setdefault(x.candidate_id, []).append(x.connector_key)
+            extra = bank.pool_of(s, list({x.candidate_id for x in stored if x.candidate_id
+                                          not in skip and x.candidate_id not in
+                                          {p.candidate_id for p in pool}}))
+        counts["external_new"] = sum(1 for x in stored if x.new)
+        coords |= taxonomy.place_coords(list({p.place_id for p in extra if p.place_id}))
+        scored += prescore(extra)
+    scored.sort(key=lambda x: -x[0])
     counts["scored"] = len(scored)
     _step(tenant_id, run_id, "scored", counts)
 
@@ -369,14 +404,14 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
             s.execute(text(
                 "INSERT INTO sourcing.matches (id, tenant_id, run_id, profile_id, candidate_id,"
                 " rank, final_score, feature_score, llm_score, features, coverage, reasons,"
-                " concerns) VALUES (:id, :t, :r, :p, :c, :rank, :fs, :feat, :ls,"
-                " CAST(:f AS jsonb), CAST(:cov AS jsonb), CAST(:rea AS jsonb),"
-                " CAST(:con AS jsonb)) ON CONFLICT (run_id, profile_id) DO NOTHING"),
+                " concerns, source_connectors) VALUES (:id, :t, :r, :p, :c, :rank, :fs, :feat,"
+                " :ls, CAST(:f AS jsonb), CAST(:cov AS jsonb), CAST(:rea AS jsonb),"
+                " CAST(:con AS jsonb), :src) ON CONFLICT (run_id, profile_id) DO NOTHING"),
                 {"id": uuid7(), "t": tenant_id, "r": run_id, "p": p.profile_id,
                  "c": p.candidate_id, "rank": rank, "fs": final, "feat": round(100 * feature),
                  "ls": llm_score, "f": f.model_dump_json(),
                  "cov": _json([c.model_dump() for c in coverage]), "rea": _json(reasons),
-                 "con": _json(concerns)})
+                 "con": _json(concerns), "src": origin.get(p.candidate_id, ["bank"])})
         s.execute(text("UPDATE sourcing.runs SET ai_used = :ai WHERE id = :id"),
                   {"ai": bool(ranked), "id": run_id})
     counts["results"] = min(n, len(rows))
@@ -404,7 +439,8 @@ def results(current: CurrentSession, run_id: UUID) -> RunResults:
         run = _run(s, current, run_id)
         rows = s.execute(text(
             "SELECT id, candidate_id, final_score, feature_score, llm_score, features,"
-            " coverage, reasons, concerns, decision, decision_reason FROM sourcing.matches"
+            " coverage, reasons, concerns, decision, decision_reason, source_connectors"
+            " FROM sourcing.matches"
             " WHERE run_id = ANY(:ids) ORDER BY final_score DESC, rank"),
             {"ids": _chain(s, run_id)}).all()
         ids = [r.candidate_id for r in rows]
@@ -423,7 +459,8 @@ def results(current: CurrentSession, run_id: UUID) -> RunResults:
         features=Features.model_validate(r.features),
         coverage=[CoverageItem.model_validate(c) for c in r.coverage], reasons=r.reasons,
         concerns=r.concerns, decision=r.decision, decision_reason=r.decision_reason,
-        in_pipeline=r.candidate_id in piped) for rank, r in enumerate(shown, start=1)])
+        in_pipeline=r.candidate_id in piped, sources=r.source_connectors)
+        for rank, r in enumerate(shown, start=1)])
 
 
 _MATCH = ("SELECT m.id, m.run_id, m.candidate_id, m.decision, m.pipeline_entry_id,"

@@ -191,6 +191,7 @@ function RunSheet({ open, onOpenChange, view, jobId, onStarted }: { open: boolea
   const t = useTranslations("sourcing");
   const locale = useLocale();
   const [count, setCount] = useState(50);
+  const [depth, setDepth] = useState<Run["depth"]>("bank");
   const [pending, setPending] = useState(false);
   // The estimate is for 50; cost grows with the count (the AI reads up to twice as many).
   // Only the platform admin gets a cost from the API; nobody else sees one.
@@ -199,7 +200,7 @@ function RunSheet({ open, onOpenChange, view, jobId, onStarted }: { open: boolea
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setPending(true);
-    const { data, error } = await api.POST("/jobs/{job_id}/sourcing/runs", { params: { path: { job_id: jobId } }, body: { requested_count: count, depth: "bank" } });
+    const { data, error } = await api.POST("/jobs/{job_id}/sourcing/runs", { params: { path: { job_id: jobId } }, body: { requested_count: count, depth } });
     setPending(false);
     if (!data) return toast.error(t(`errors.${errorCode(error)}`));
     onStarted(data);
@@ -215,6 +216,14 @@ function RunSheet({ open, onOpenChange, view, jobId, onStarted }: { open: boolea
             </option>
           ))}
         </Select>
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="sourcing-depth">{t("depth")}</Label>
+        <Select id="sourcing-depth" value={depth} onChange={(e) => setDepth(e.target.value as Run["depth"])}>
+          <option value="bank">{t("depthBank")}</option>
+          <option value="standard">{t("depthStandard")}</option>
+        </Select>
+        {depth === "standard" && <p className="text-sm text-muted-foreground">{t("depthStandardHint")}</p>}
       </div>
       <Fairness flags={view.brief.fairness_flags} />
       {cost !== null && (
@@ -232,6 +241,7 @@ function RunProgress({ run }: { run: Run }) {
   const c = run.stage_counts;
   const steps: [string, number | undefined][] = [
     ["bank", c.bank_found],
+    ...(run.depth === "standard" ? [["external", c.external_found] as [string, number | undefined]] : []),
     ["scored", c.scored],
     ["reranked", c.reranked],
   ];
@@ -425,6 +435,11 @@ function MatchCard({ m, onDecide }: { m: Match; onDecide: (d: Match["decision"])
             <span className="text-subtle-foreground tabular-nums">#{m.rank}</span> {m.full_name}
           </Link>
           {where && <p className="text-sm break-words text-muted-foreground">{where}</p>}
+          {m.sources.some((x) => x !== "bank") && (
+            <p className="text-xs text-muted-foreground">
+              {t("foundOn", { sources: m.sources.filter((x) => x !== "bank").map((x) => t(`source.${x}`)).join(", ") })}
+            </p>
+          )}
         </div>
         <p className="grid shrink-0 justify-items-end">
           <span className="text-xl font-semibold tabular-nums">{m.final_score}</span>

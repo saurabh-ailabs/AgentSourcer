@@ -6,7 +6,7 @@ transaction, so intake can add a candidate and its pipeline entry atomically.
 
 import json
 import re
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from uuid_utils.compat import uuid7
 
 from app.core import crypto
+from app.core.tenant import shared_session
 from app.modules.bank import pool as _pool
 from app.modules.bank.schemas import (
     BankFilter,
@@ -32,15 +33,18 @@ from app.modules.bank.schemas import (
     DuplicateRules,
     EducationRow,
     ExperienceRow,
+    ExternalProfile,
     History,
     Link,
     LinkKind,
     Origin,
     Pool,
+    PoolProfile,
     Reason,
     ResumeFile,
     RuleField,
     SkillRow,
+    Stored,
     Tag,
     TagChange,
     TagCount,
@@ -751,3 +755,94 @@ def remove_from_pool(s: Session, pool_id: UUID, candidate_ids: list[UUID]) -> li
 sourcing_pool = _pool.sourcing_pool
 summary_compact = _pool.summary_compact
 profile_text = _pool.profile_text
+
+
+# --- Profiles found on public sources (SOURCING_AI_SPEC §4.2, §6) ---------------------------
+
+def _write_profile(s: Session, tenant_id: UUID | None, x: ExternalProfile) -> UUID:
+    """A new profile with its link, skills, current job and source record. tenant_id None:
+    the common bank (s must then be a shared_session)."""
+    pid = uuid7()
+    p = {"t": tenant_id, "p": pid}
+    s.execute(text(
+        "INSERT INTO bank.profiles (id, tenant_id, full_name, headline, current_title,"
+        " current_company, location_place_id, country_code, provenance) VALUES (:p, :t, :n,"
+        " :h, :ti, :co, :pl, :cc, CAST(:prov AS jsonb))"),
+        {**p, "n": x.full_name[:200], "h": x.headline, "ti": x.current_title,
+         "co": x.current_company, "pl": x.place_id, "cc": x.country_code,
+         "prov": json.dumps({"source": x.connector_key})})
+    for url in [x.url, *x.links]:
+        kind, key = normalize_url(url)
+        s.execute(text("INSERT INTO bank.profile_links (id, tenant_id, profile_id, kind, url,"
+                       " url_normalized) VALUES (:id, :t, :p, :k, :u, :n)"),
+                  {**p, "id": uuid7(), "k": kind, "u": url[:500], "n": key})
+    for k in x.skills:
+        s.execute(text(
+            "INSERT INTO bank.profile_skills (tenant_id, profile_id, skill_id, raw_label,"
+            " evidence, source) VALUES (:t, :p, :sk, :raw, :ev, 'source_record')"
+            " ON CONFLICT DO NOTHING"), {**p, "sk": k.skill_id, "raw": k.label, "ev": k.evidence})
+    if x.current_title or x.current_company:
+        s.execute(text(
+            "INSERT INTO bank.profile_experiences (id, tenant_id, profile_id, position,"
+            " company_name, title, is_current) VALUES (:id, :t, :p, 0, :co, :ti, true)"),
+            {**p, "id": uuid7(), "co": x.current_company or "", "ti": x.current_title or ""})
+    s.execute(text(
+        "INSERT INTO bank.source_records (id, tenant_id, profile_id, connector_key,"
+        " external_id, url, raw, licence_can_share, retention_until) VALUES (:id, :t, :p, :c,"
+        " :e, :u, CAST(:raw AS jsonb), :share, :until)"),
+        {**p, "id": uuid7(), "c": x.connector_key, "e": x.external_id, "u": x.url,
+         "raw": json.dumps(x.raw, default=str), "share": x.can_share,
+         "until": (datetime.now(UTC) + timedelta(days=x.retention_days)).date()})
+    return pid
+
+
+def _known(s: Session, x: ExternalProfile) -> UUID | None:
+    """A profile this session can see with the same profile page, or the same source id."""
+    key = normalize_url(x.url)[1]
+    found = s.execute(text("SELECT profile_id FROM bank.profile_links WHERE url_normalized = :u"
+                           " ORDER BY tenant_id NULLS LAST LIMIT 1"), {"u": key}).scalar()
+    if found is None:
+        found = s.execute(text("SELECT profile_id FROM bank.source_records WHERE"
+                               " connector_key = :c AND external_id = :e"
+                               " ORDER BY tenant_id NULLS LAST LIMIT 1"),
+                          {"c": x.connector_key, "e": x.external_id}).scalar()
+    return found
+
+
+def store_external(s: Session, tenant_id: UUID, owner_id: UUID, found: list[ExternalProfile],
+                   shared: bool) -> list[Stored]:
+    """Put sourced people into the bank and give each a candidate in this workspace (origin
+    'sourcing'). Someone already in the bank (same profile page) is reused, never copied.
+    New profiles go to the common bank when the workspace shares with it (and the source's
+    licence allows it), else stay private to the workspace."""
+    out: list[Stored] = []
+    seen: set[str] = set()
+    for x in found:
+        key = normalize_url(x.url)[1]
+        if key in seen:
+            continue  # the same person from two queries in one run
+        seen.add(key)
+        profile_id, new = _known(s, x), False
+        if profile_id is None and shared and x.can_share:
+            with shared_session() as sh:  # its own transaction: the common bank keeps it
+                profile_id = _known(sh, x) or _write_profile(sh, None, x)
+            new = True
+        elif profile_id is None:
+            profile_id, new = _write_profile(s, tenant_id, x), True
+        cid = s.execute(text("SELECT id FROM bank.candidates WHERE profile_id = :p"),
+                        {"p": profile_id}).scalar()
+        if cid is None:
+            cid = uuid7()
+            s.execute(text(
+                "INSERT INTO bank.candidates (id, tenant_id, profile_id, owner_id, origin,"
+                " created_by) VALUES (:id, :t, :p, :u, 'sourcing', :u)"),
+                {"id": cid, "t": tenant_id, "p": profile_id, "u": owner_id})
+        out.append(Stored(candidate_id=cid, connector_key=x.connector_key, new=new))
+    return out
+
+
+def pool_of(s: Session, candidate_ids: list[UUID]) -> list[PoolProfile]:
+    """Scoring profiles for these candidates (the ones a run just stored)."""
+    rows = s.execute(text("SELECT id, profile_id, notice_period_days FROM bank.candidates"
+                          " WHERE id = ANY(:ids)"), {"ids": candidate_ids}).all()
+    return _pool.profiles(s, {r.profile_id: (r.id, r.notice_period_days) for r in rows})

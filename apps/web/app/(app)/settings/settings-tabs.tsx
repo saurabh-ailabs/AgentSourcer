@@ -12,6 +12,7 @@ const TABS = [
   { href: "/settings/teams", key: "teams" },
   { href: "/settings/duplicates", key: "duplicates" },
   { href: "/settings/ai", key: "ai" },
+  { href: "/settings/sources", key: "sources" },
 ] as const;
 
 // Underline tabs with an indigo indicator, scrollable on phone (DESIGN_SYSTEM §9).

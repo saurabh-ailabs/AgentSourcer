@@ -154,7 +154,8 @@
     "profile": "My profile",
     "roles": "Roles",
     "ai": "AI",
-    "duplicates": "Duplicates"
+    "duplicates": "Duplicates",
+    "sources": "Sources"
   },
   "people": {
     "invite": "Invite people",
@@ -1392,7 +1393,7 @@
     "fairnessTitle": "Check the job's wording",
     "fairnessBody": "The job mentions {words}. Sourcing never filters on age, gender, family, religion, caste, nationality, looks or disability, so these words are ignored. Consider removing them from the job.",
     "sheetTitle": "Source candidates",
-    "sheetBody": "Searches your talent bank for people who fit this job, leaving out anyone already in its pipeline.",
+    "sheetBody": "Finds people who fit this job, leaving out anyone already in its pipeline.",
     "count": "How many matches",
     "countOption": "Up to {count}",
     "costTitle": "Cost (visible to the platform admin only)",
@@ -1406,7 +1407,9 @@
       "scored": "{count, plural, one {# candidate} other {# candidates}} scored by rules",
       "scoredWaiting": "Scoring by skills, title, experience and location",
       "reranked": "{count, plural, one {# candidate} other {# candidates}} ranked by AI",
-      "rerankedWaiting": "AI ranking (when an AI provider is set)"
+      "rerankedWaiting": "AI ranking (when an AI provider is set)",
+      "external": "{count, plural, one {# person} other {# people}} found on public sources",
+      "externalWaiting": "Public sources (only if the bank is short)"
     },
     "failed": "This run stopped because of an error. Try again; if it keeps failing, tell your admin.",
     "emptyTitle": "No sourcing runs yet",
@@ -1479,6 +1482,42 @@
       "note": "Best scores first. Anyone already in the job is skipped. You can undo this for 10 seconds.",
       "done": "{count, plural, one {Added # candidate to the job} other {Added # candidates to the job}}",
       "none": "Nobody matched, so nobody was added."
+    },
+    "depth": "Where to search",
+    "depthBank": "Your talent bank only",
+    "depthStandard": "Talent bank, then free public sources",
+    "depthStandardHint": "If your bank has too few strong matches, GitHub, Stack Overflow and ORCID are searched too. These cover technical and research roles. People found are added to your talent bank with their public profile link; contact details aren't collected.",
+    "foundOn": "Found on {sources}",
+    "source": {
+      "github": "GitHub",
+      "stackexchange": "Stack Overflow",
+      "orcid": "ORCID",
+      "bank": "Talent bank"
+    }
+  },
+  "sources": {
+    "title": "Public sources",
+    "body": "When a sourcing run includes public sources, it searches GitHub, Stack Overflow and ORCID through their official free APIs. Only public profile details are kept, never contact details.",
+    "noAccessTitle": "Only admins can change sources",
+    "noAccessBody": "Ask someone who manages integrations in your workspace.",
+    "free": "GitHub: using the free search",
+    "freeBody": "Without a token GitHub allows only a few searches an hour, so each run looks at fewer people (up to 8). Add a token to look at up to 25.",
+    "tokenEnding": "GitHub: token ending ••{last4}",
+    "addedBy": "Added by {name} on {date}.",
+    "add": "Add a GitHub token",
+    "change": "Replace the token",
+    "token": "GitHub token",
+    "tokenHint": "Create one on GitHub under Settings → Developer settings → Personal access tokens. It needs no permissions: it only raises the limits on public data. It is checked with GitHub and stored encrypted.",
+    "save": "Save token",
+    "remove": "Remove",
+    "saved": "Token saved",
+    "removed": "Token removed. GitHub uses the free search again.",
+    "otherTitle": "Stack Overflow and ORCID",
+    "otherBody": "These need no key. ORCID is searched only for research roles.",
+    "errors": {
+      "format": "That doesn't look like a GitHub token.",
+      "invalid_token": "GitHub didn't accept this token. Check it and try again.",
+      "generic": "Something went wrong. Try again in a moment."
     }
   }
 }

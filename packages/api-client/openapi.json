@@ -4714,6 +4714,90 @@
         }
       }
     },
+    "/settings/sources": {
+      "get": {
+        "tags": [
+          "connectors"
+        ],
+        "summary": "Status",
+        "description": "External sources for sourcing: whether the workspace added its own GitHub token.",
+        "operationId": "status_settings_sources_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcesStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/sources/github": {
+      "put": {
+        "tags": [
+          "connectors"
+        ],
+        "summary": "Set Github Token",
+        "description": "Checked with GitHub before it's saved (encrypted). 409 invalid_token if GitHub refuses.",
+        "operationId": "set_github_token_settings_sources_github_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcesStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "connectors"
+        ],
+        "summary": "Remove Github Token",
+        "description": "Back to GitHub's free limits.",
+        "operationId": "remove_github_token_settings_sources_github_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcesStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -6929,6 +7013,56 @@
         "title": "Features",
         "description": "Pre-score feature values 0\u20131 (\u00a77.1.2); None means not enough data (counted as 0.5)."
       },
+      "GithubStatus": {
+        "properties": {
+          "has_token": {
+            "type": "boolean",
+            "title": "Has Token"
+          },
+          "last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last4"
+          },
+          "updated_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By Name"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "has_token",
+          "last4",
+          "updated_by_name",
+          "updated_at"
+        ],
+        "title": "GithubStatus"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -8611,6 +8745,13 @@
           "in_pipeline": {
             "type": "boolean",
             "title": "In Pipeline"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources"
           }
         },
         "type": "object",
@@ -8631,7 +8772,8 @@
           "concerns",
           "decision",
           "decision_reason",
-          "in_pipeline"
+          "in_pipeline",
+          "sources"
         ],
         "title": "Match"
       },
@@ -9905,6 +10047,14 @@
             "type": "integer",
             "title": "Requested Count"
           },
+          "depth": {
+            "type": "string",
+            "enum": [
+              "bank",
+              "standard"
+            ],
+            "title": "Depth"
+          },
           "ai_used": {
             "type": "boolean",
             "title": "Ai Used"
@@ -9951,6 +10101,7 @@
           "current_step",
           "stage_counts",
           "requested_count",
+          "depth",
           "ai_used",
           "parent_run_id",
           "started_by_name",
@@ -9970,7 +10121,10 @@
           },
           "depth": {
             "type": "string",
-            "const": "bank",
+            "enum": [
+              "bank",
+              "standard"
+            ],
             "title": "Depth",
             "default": "bank"
           }
@@ -10361,6 +10515,18 @@
           "evidence"
         ],
         "title": "SkillRow"
+      },
+      "SourcesStatus": {
+        "properties": {
+          "github": {
+            "$ref": "#/components/schemas/GithubStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "github"
+        ],
+        "title": "SourcesStatus"
       },
       "SourcingView": {
         "properties": {
@@ -10963,6 +11129,21 @@
           "label"
         ],
         "title": "Title"
+      },
+      "TokenIn": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 20,
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "TokenIn"
       },
       "TokenOnly": {
         "properties": {

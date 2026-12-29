@@ -1006,6 +1006,12 @@ def _platform_audit(tenant_id: UUID, user_id: UUID, action: str,
                   {"t": tenant_id, "u": user_id, "a": action, "m": json.dumps(metadata or {})})
 
 
+def shares_bank(s: Session) -> bool:
+    """The current workspace shares with the common bank (the platform admin's switch)."""
+    return bool(s.execute(text("SELECT shared_bank_access FROM identity.tenants"
+                               " WHERE id = core.current_tenant_id()")).scalar())
+
+
 def set_shared_bank(current: CurrentSession, tenant_id: UUID, on: bool) -> None:
     _platform(current)
     with Session(engine) as s, s.begin():

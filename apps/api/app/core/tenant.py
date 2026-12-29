@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core.db import engine
+from app.core.db import engine, shared_engine
 
 
 @contextmanager
@@ -21,4 +21,12 @@ def tenant_session(tenant_id: UUID) -> Iterator[Session]:
         session.execute(
             text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(tenant_id)}
         )
+        yield session
+
+
+@contextmanager
+def shared_session() -> Iterator[Session]:
+    """One transaction as shared_writer: reads and writes only common-bank rows
+    (tenant_id NULL). No tenant is set, so no tenant row is visible."""
+    with Session(shared_engine) as session, session.begin():
         yield session
