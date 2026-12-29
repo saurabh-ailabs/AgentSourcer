@@ -2286,6 +2286,503 @@
         }
       }
     },
+    "/jobs/{job_id}/resume-uploads": {
+      "post": {
+        "tags": [
+          "resumes"
+        ],
+        "summary": "Start Uploads",
+        "operationId": "start_uploads_jobs__job_id__resume_uploads_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Upload"
+                  },
+                  "title": "Response Start Uploads Jobs  Job Id  Resume Uploads Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resume-parses/{parse_id}/uploaded": {
+      "post": {
+        "tags": [
+          "resumes"
+        ],
+        "summary": "Uploaded",
+        "description": "Call after the browser's PUT; safe to call again (it re-queues a waiting parse).",
+        "operationId": "uploaded_resume_parses__parse_id__uploaded_post",
+        "parameters": [
+          {
+            "name": "parse_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Parse Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeParse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{job_id}/resume-parses": {
+      "get": {
+        "tags": [
+          "resumes"
+        ],
+        "summary": "Job Parses",
+        "operationId": "job_parses_jobs__job_id__resume_parses_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResumeParse"
+                  },
+                  "title": "Response Job Parses Jobs  Job Id  Resume Parses Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resume-parses/events": {
+      "get": {
+        "tags": [
+          "resumes"
+        ],
+        "summary": "Events",
+        "description": "Live progress (SSE): one `data:` line per change, each a ResumeParse as JSON. Ends when\nevery upload is done, or after 10 minutes.",
+        "operationId": "events_resume_parses_events_get",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "maxItems": 50,
+              "title": "Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resume-parses/{parse_id}": {
+      "get": {
+        "tags": [
+          "resumes"
+        ],
+        "summary": "Review",
+        "operationId": "review_resume_parses__parse_id__get",
+        "parameters": [
+          {
+            "name": "parse_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Parse Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParseReview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "resumes"
+        ],
+        "summary": "Dismiss",
+        "operationId": "dismiss_resume_parses__parse_id__delete",
+        "parameters": [
+          {
+            "name": "parse_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Parse Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resume-parses/{parse_id}/confirm": {
+      "post": {
+        "tags": [
+          "resumes"
+        ],
+        "summary": "Confirm",
+        "operationId": "confirm_resume_parses__parse_id__confirm_post",
+        "parameters": [
+          {
+            "name": "parse_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Parse Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCandidate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCandidate"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resume-parses/{parse_id}/restore": {
+      "post": {
+        "tags": [
+          "resumes"
+        ],
+        "summary": "Restore",
+        "operationId": "restore_resume_parses__parse_id__restore_post",
+        "parameters": [
+          {
+            "name": "parse_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Parse Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{candidate_id}/resumes/{file_id}": {
+      "get": {
+        "tags": [
+          "resumes"
+        ],
+        "summary": "Resume Link",
+        "description": "A signed download link, valid 15 minutes.",
+        "operationId": "resume_link_candidates__candidate_id__resumes__file_id__get",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Resume Link Candidates  Candidate Id  Resumes  File Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/ai": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Status",
+        "operationId": "status_settings_ai_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/ai/key": {
+      "put": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Set Key",
+        "operationId": "set_key_settings_ai_key_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Remove Key",
+        "operationId": "remove_key_settings_ai_key_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -2632,6 +3129,16 @@
             "type": "array",
             "title": "Links"
           },
+          "history": {
+            "$ref": "#/components/schemas/History"
+          },
+          "resumes": {
+            "items": {
+              "$ref": "#/components/schemas/ResumeFile"
+            },
+            "type": "array",
+            "title": "Resumes"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/CandidateEntry"
@@ -2661,6 +3168,8 @@
           "contacts",
           "has_contact",
           "links",
+          "history",
+          "resumes",
           "entries",
           "notes"
         ],
@@ -2854,6 +3363,106 @@
         ],
         "title": "Contact"
       },
+      "Draft": {
+        "properties": {
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "current_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Title"
+          },
+          "current_company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Company"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "experience_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Years"
+          },
+          "links": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Links"
+          }
+        },
+        "type": "object",
+        "required": [
+          "full_name",
+          "email",
+          "phone",
+          "current_title",
+          "current_company",
+          "location",
+          "experience_years",
+          "links"
+        ],
+        "title": "Draft",
+        "description": "What parsing found, for the review form. Contacts only for a role with contacts.view."
+      },
       "Duplicate": {
         "properties": {
           "candidate_id": {
@@ -2907,6 +3516,67 @@
           "reason"
         ],
         "title": "Duplicate"
+      },
+      "EducationRow": {
+        "properties": {
+          "institution": {
+            "type": "string",
+            "title": "Institution"
+          },
+          "degree": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Degree"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "start_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Year"
+          },
+          "end_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Year"
+          }
+        },
+        "type": "object",
+        "required": [
+          "institution",
+          "degree",
+          "field",
+          "start_year",
+          "end_year"
+        ],
+        "title": "EducationRow"
       },
       "EmailOnly": {
         "properties": {
@@ -3289,6 +3959,55 @@
         ],
         "title": "EventRef"
       },
+      "ExperienceRow": {
+        "properties": {
+          "company_name": {
+            "type": "string",
+            "title": "Company Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "is_current": {
+            "type": "boolean",
+            "title": "Is Current"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company_name",
+          "title",
+          "start_date",
+          "end_date",
+          "is_current"
+        ],
+        "title": "ExperienceRow"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -3301,6 +4020,37 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "History": {
+        "properties": {
+          "experiences": {
+            "items": {
+              "$ref": "#/components/schemas/ExperienceRow"
+            },
+            "type": "array",
+            "title": "Experiences",
+            "default": []
+          },
+          "educations": {
+            "items": {
+              "$ref": "#/components/schemas/EducationRow"
+            },
+            "type": "array",
+            "title": "Educations",
+            "default": []
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillRow"
+            },
+            "type": "array",
+            "title": "Skills",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "History",
+        "description": "Work history from a resume: shown on the profile, scored later by sourcing."
       },
       "HistoryEntry": {
         "properties": {
@@ -4195,6 +4945,66 @@
         ],
         "title": "JobProcess"
       },
+      "KeyIn": {
+        "properties": {
+          "api_key": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 20,
+            "pattern": "^sk-ant-[A-Za-z0-9_\\-]+$",
+            "title": "Api Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "api_key"
+        ],
+        "title": "KeyIn"
+      },
+      "KeyStatus": {
+        "properties": {
+          "own_key": {
+            "type": "boolean",
+            "title": "Own Key"
+          },
+          "last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last4"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "platform_key": {
+            "type": "boolean",
+            "title": "Platform Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "own_key",
+          "last4",
+          "updated_at",
+          "platform_key"
+        ],
+        "title": "KeyStatus",
+        "description": "Which key the workspace's AI calls use. The key itself is never returned."
+      },
       "Link": {
         "properties": {
           "kind": {
@@ -4547,6 +5357,113 @@
           "body"
         ],
         "title": "NoteIn"
+      },
+      "ParseReview": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploading",
+              "queued",
+              "parsed",
+              "needs_review",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "candidate_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Id"
+          },
+          "candidate_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/Draft"
+          },
+          "low": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "full_name",
+                "contact",
+                "current_title",
+                "current_company",
+                "location",
+                "history",
+                "ai"
+              ]
+            },
+            "type": "array",
+            "title": "Low"
+          },
+          "duplicates": {
+            "items": {
+              "$ref": "#/components/schemas/Duplicate"
+            },
+            "type": "array",
+            "title": "Duplicates"
+          },
+          "history": {
+            "$ref": "#/components/schemas/History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "filename",
+          "status",
+          "error",
+          "candidate_id",
+          "candidate_name",
+          "created_at",
+          "draft",
+          "low",
+          "duplicates",
+          "history"
+        ],
+        "title": "ParseReview"
       },
       "PasswordLogin": {
         "properties": {
@@ -4901,6 +5818,110 @@
         ],
         "title": "ResetPassword"
       },
+      "ResumeFile": {
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_id",
+          "filename",
+          "version",
+          "created_at"
+        ],
+        "title": "ResumeFile"
+      },
+      "ResumeParse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploading",
+              "queued",
+              "parsed",
+              "needs_review",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "candidate_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Id"
+          },
+          "candidate_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "filename",
+          "status",
+          "error",
+          "candidate_id",
+          "candidate_name",
+          "created_at"
+        ],
+        "title": "ResumeParse"
+      },
       "Role": {
         "properties": {
           "id": {
@@ -5031,6 +6052,42 @@
           "kind"
         ],
         "title": "Skill"
+      },
+      "SkillRow": {
+        "properties": {
+          "skill_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Skill Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "raw_label": {
+            "type": "string",
+            "title": "Raw Label"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill_id",
+          "label",
+          "raw_label",
+          "evidence"
+        ],
+        "title": "SkillRow"
       },
       "Stage": {
         "properties": {
@@ -5465,6 +6522,76 @@
           "token"
         ],
         "title": "TokenOnly"
+      },
+      "Upload": {
+        "properties": {
+          "parse_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Parse Id"
+          },
+          "upload_url": {
+            "type": "string",
+            "title": "Upload Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parse_id",
+          "upload_url"
+        ],
+        "title": "Upload"
+      },
+      "UploadIn": {
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Filename"
+          },
+          "mime_type": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Mime Type"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Size Bytes"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filename",
+          "mime_type",
+          "size_bytes",
+          "sha256"
+        ],
+        "title": "UploadIn"
+      },
+      "UploadsIn": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/UploadIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Files"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "UploadsIn"
       },
       "User": {
         "properties": {

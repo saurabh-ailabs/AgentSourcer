@@ -1,0 +1,13 @@
+# LLM task config (ARCHITECTURE §8, SOURCING_AI_SPEC §9). Changing a model or prompt version
+# here is a release change: it must pass `evals` first, and the old prompt file stays.
+resume.structure:
+  provider: anthropic
+  model: claude-haiku-5-5
+  prompt_version: v1
+  schema: ResumeStructure
+  max_tokens: 2000          # output ≈ 800 (§9.1); room for long work histories
+  max_input_chars: 16000    # ≈ 4k tokens of resume text
+  effort: low               # bulk extraction runs at low effort (§9.3)
+  thinking: disabled        # plain extraction; Haiku 5.5 allows this at low effort
+  cache_scope: tenant       # key includes the tenant (file hash per tenant, §9.1)
+  cache_days: 90

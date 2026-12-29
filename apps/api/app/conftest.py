@@ -20,6 +20,9 @@ settings.database_url = _test_db(settings.database_url)
 settings.migration_database_url = _test_db(settings.migration_database_url)
 # Same for Redis: a separate db, emptied per run, so rate-limit counters don't carry over.
 settings.redis_url = str(make_url(settings.redis_url).set(database="15"))
+# Files go to their own bucket; no LLM key unless a test sets one (no real AI calls in tests).
+settings.s3_bucket = "files-test"
+settings.anthropic_api_key = None
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -28,4 +31,9 @@ def migrated_db() -> Iterator[None]:
     cfg = Config(str(Path(__file__).parents[1] / "alembic.ini"))
     command.downgrade(cfg, "base")  # also proves every downgrade runs
     command.upgrade(cfg, "head")
+    from app.core import files
+    from app.workers import celery
+
+    files.ensure_bucket()
+    celery.conf.task_always_eager = True  # tasks run inline, in the request that queues them
     yield

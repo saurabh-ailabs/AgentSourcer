@@ -630,6 +630,11 @@ def _tenant(current: CurrentSession, permission: str | None = None) -> UUID:
     return current.tenant_id
 
 
+def tenant_region(s: Session) -> str:
+    """The workspace's region (a country code such as "in"), in the caller's tenant session."""
+    return str(s.execute(text("SELECT region FROM identity.tenants")).scalar_one())
+
+
 def names(s: Session, user_ids: list[UUID]) -> dict[UUID, str]:
     """Display names for user ids (name, else email), in the caller's session."""
     rows = s.execute(text("SELECT id, coalesce(nullif(full_name, ''), email) AS name"

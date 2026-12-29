@@ -93,6 +93,20 @@ def title_by_label(label: str) -> UUID | None:
         return found
 
 
+def skills_by_labels(labels: list[str]) -> dict[str, UUID]:
+    """Exact (case-insensitive) matches of labels in any language: {lowercased label: skill}.
+    Labels with no exact match are left out."""
+    keys = list({" ".join(x.lower().split()) for x in labels if x.strip()})
+    if not keys:
+        return {}
+    with Session(engine) as s:
+        rows = s.execute(text(
+            "SELECT DISTINCT ON (lower(label)) lower(label) AS k, skill_id"
+            " FROM taxonomy.skill_labels WHERE lower(label) = ANY(:ks)"
+            " ORDER BY lower(label), is_preferred DESC"), {"ks": keys}).all()
+        return {r.k: r.skill_id for r in rows}
+
+
 def get_skills(ids: list[UUID]) -> dict[UUID, Skill]:
     if not ids:
         return {}

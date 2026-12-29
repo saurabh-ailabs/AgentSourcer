@@ -150,7 +150,8 @@
       "process_archived": "That process is archived. Pick another one."
     },
     "profile": "My profile",
-    "roles": "Roles"
+    "roles": "Roles",
+    "ai": "AI"
   },
   "people": {
     "invite": "Invite people",
@@ -845,7 +846,8 @@
       "already_in_job": "This person is already in this job.",
       "job_closed": "This job is closed, so no one new can join it.",
       "invalid_stage": "That stage isn't part of this job's process. Reload and try again.",
-      "duplicate": "This person may already be in your candidates."
+      "duplicate": "This person may already be in your candidates.",
+      "not_reviewable": "This resume was already handled."
     },
     "years": "{count, plural, one {# year} other {# years}}",
     "at": " at ",
@@ -869,6 +871,78 @@
       "website": "Website",
       "portfolio": "Portfolio",
       "other": "Link"
+    },
+    "review": {
+      "title": "Check this resume",
+      "body": "From {file}. Fix anything parsing got wrong, then add them to the job.",
+      "check": "Parsing wasn't sure about this. Please check it.",
+      "noAi": {
+        "no_key": "AI parsing is off: no AI key is set. Fill in the title and company yourself, or add a key in Settings → AI.",
+        "budget": "AI parsing paused: the workspace reached today's AI limit. Fill in the rest yourself, or try again tomorrow.",
+        "other": "AI parsing didn't work this time. Fill in the rest yourself."
+      },
+      "history": "Work history from the resume",
+      "historyUnsure": "Parts the resume didn't support were left out."
+    },
+    "upload": {
+      "label": "Resume upload",
+      "drop": "Drop resumes here, or pick them.",
+      "types": "PDF, Word (.docx) or a photo, up to 10 MB each.",
+      "pick": "Upload resumes",
+      "tooLarge": "{file} is over 10 MB.",
+      "wrongType": "{file} isn't a PDF, Word file or photo.",
+      "failed": "The upload didn't work. Try again.",
+      "dismissed": "{file} hidden",
+      "review": "Review",
+      "dismiss": "Dismiss",
+      "status": {
+        "uploading": "Uploading…",
+        "queued": "Reading the resume…",
+        "parsed": "Added {name}",
+        "needs_review": "Needs a quick check",
+        "failed": "Couldn't read it"
+      },
+      "error": {
+        "unsupported_type": "This isn't a PDF, Word file or photo.",
+        "no_text": "No text found in the file.",
+        "ocr_unavailable": "Photos and scans can't be read yet on this server.",
+        "too_large": "The file is over 10 MB.",
+        "upload_mismatch": "The file changed during upload. Upload it again.",
+        "upload_failed": "The upload didn't finish. Upload it again.",
+        "unreadable": "The file couldn't be read."
+      }
+    },
+    "present": "Present",
+    "experience": "Experience",
+    "skillsEducation": "Skills and education",
+    "skills": "Skills",
+    "education": "Education",
+    "resumes": "Resumes",
+    "version": "v{n}",
+    "download": "Download"
+  },
+  "ai": {
+    "title": "AI key",
+    "body": "Resume parsing and sourcing use Claude. Add your own Anthropic key to have AI usage billed to your Anthropic account; without one, the platform's key is used, within a daily limit.",
+    "own": "Your key ending in {last4}",
+    "ownSince": "Added {date}. AI usage is billed to your Anthropic account.",
+    "platform": "The platform key",
+    "platformBody": "AI features work within a daily limit for this workspace.",
+    "none": "No AI key",
+    "noneBody": "AI parsing is off until a key is added. Uploads still work; recruiters fill in the details.",
+    "add": "Anthropic API key",
+    "replace": "Replace with a new key",
+    "hint": "Starts with sk-ant-. It is checked with Anthropic, stored encrypted and never shown again.",
+    "save": "Check and save",
+    "remove": "Remove",
+    "saved": "Key saved",
+    "removed": "Key removed. The platform key is used again.",
+    "noAccessTitle": "Only admins can change this",
+    "noAccessBody": "Ask a workspace admin to manage the AI key.",
+    "errors": {
+      "format": "That doesn't look like an Anthropic API key.",
+      "invalid": "Anthropic didn't accept this key. Check it and try again.",
+      "generic": "Something went wrong. Try again."
     }
   }
 }

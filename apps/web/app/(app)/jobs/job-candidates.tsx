@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { AddCandidateSheet } from "./add-candidate-sheet";
+import { ResumeUploads } from "./resume-uploads";
 
 type Job = Schemas["Job"];
 type Entry = Schemas["JobCandidate"];
@@ -64,12 +65,19 @@ export function JobCandidates({
     </Button>
   );
   const sheet = adding && <AddCandidateSheet jobId={job.id} onClose={() => setAdding(false)} onAdded={(e) => setEntries((all) => [e, ...all])} />;
+  // A resume became a candidate: take the new list from the server (it may have added several).
+  const reload = async () => {
+    const { data } = await api.GET("/jobs/{job_id}/candidates", { params: { path: { job_id: job.id } } });
+    if (data) setEntries(() => data);
+  };
+  const uploads = canMove && open && <ResumeUploads jobId={job.id} onAdded={() => void reload()} />;
   if (entries.length === 0)
     return (
-      <>
+      <div className="grid gap-4">
+        {uploads}
         <EmptyState icon={view === "board" ? KanbanIcon : UsersIcon} title={t("emptyTitle")} body={open ? t("emptyBody") : t("closedBody")} action={addButton} />
         {sheet}
-      </>
+      </div>
     );
 
   const controls = (e: Entry) => <MoveControls entry={e} stages={stages} disabled={!canMove} onMove={(st, su) => void move(e, st, su)} />;
@@ -82,6 +90,7 @@ export function JobCandidates({
         <p className="text-sm text-muted-foreground">{t("count", { count: entries.length })}</p>
         {addButton}
       </div>
+      {uploads}
       {view === "table" ? (
         <DataTable
           columns={[
