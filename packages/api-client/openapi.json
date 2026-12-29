@@ -4079,6 +4079,7 @@
           "bank"
         ],
         "summary": "Delete Pool",
+        "description": "Returns the members it had, for undo (make the pool again and add them).",
         "operationId": "delete_pool_bank_pools__pool_id__delete",
         "parameters": [
           {
@@ -4093,8 +4094,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "Successful Response"
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolChange"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",

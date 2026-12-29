@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { BookmarkIcon, BookmarkPlusIcon, BriefcaseIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, FolderMinusIcon, FolderPlusIcon, Loader2Icon, SlidersHorizontalIcon, SparklesIcon, TagIcon, Trash2Icon, UsersIcon, XIcon } from "lucide-react";
+import { BookmarkIcon, BookmarkPlusIcon, BriefcaseIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, FolderIcon, FolderMinusIcon, FolderPlusIcon, Loader2Icon, SlidersHorizontalIcon, SparklesIcon, TagIcon, Trash2Icon, UsersIcon, XIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { EmptyState } from "@/components/empty-state";
 import { FormSheet } from "@/components/form-sheet";
@@ -50,7 +50,7 @@ export function TalentBank({ options: initial, jobs, saved: initialSaved, userId
   const [reload, setReload] = useState(0);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [allMatching, setAllMatching] = useState(false);
-  const [sheet, setSheet] = useState<"filters" | "job" | "tags" | "pool" | "save" | "saved" | null>(null);
+  const [sheet, setSheet] = useState<"filters" | "job" | "tags" | "pool" | "pools" | "save" | "saved" | null>(null);
   const [describing, setDescribing] = useState(false);
   const day = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
 
@@ -197,6 +197,12 @@ export function TalentBank({ options: initial, jobs, saved: initialSaved, userId
             <Button variant="ghost" onClick={() => setSheet("save")} aria-haspopup="dialog">
               <BookmarkPlusIcon aria-hidden />
               {t("saveSearch")}
+            </Button>
+          )}
+          {options.can_edit && options.pools.length > 0 && (
+            <Button variant="ghost" onClick={() => setSheet("pools")} aria-haspopup="dialog">
+              <FolderIcon aria-hidden />
+              {t("managePools")}
             </Button>
           )}
           {options.ai && (
@@ -358,6 +364,7 @@ export function TalentBank({ options: initial, jobs, saved: initialSaved, userId
       {sheet === "filters" && <FiltersSheet filter={filter} labels={labels} options={options} userId={userId} onClose={() => setSheet(null)} onApply={(f, l) => { apply(f, l); setSheet(null); }} />}
       {sheet === "job" && <AddToJobSheet jobs={jobs} selection={selection} count={count} onClose={() => setSheet(null)} onDone={() => { setSheet(null); clearPick(); }} />}
       {sheet === "pool" && <PoolSheet pools={options.pools} selection={selection} count={count} onClose={() => setSheet(null)} onDone={() => { setSheet(null); clearPick(); void refresh(); }} onUndone={() => void refresh()} />}
+      {sheet === "pools" && <PoolsSheet pools={options.pools} onClose={() => setSheet(null)} onChanged={() => void refresh()} onDeleted={(id) => filter.pool_ids.includes(id) && apply({ ...filter, pool_ids: filter.pool_ids.filter((x) => x !== id) })} />}
       {sheet === "save" && <SaveSearchSheet filter={filter} teams={options.teams} onClose={() => setSheet(null)} onDone={() => { setSheet(null); void reloadSaved(); }} />}
       {sheet === "saved" && <SavedSheet saved={saved} onOpen={openSaved} onClose={() => setSheet(null)} onChanged={() => void reloadSaved()} />}
       {sheet === "tags" && <TagsSheet tags={options.tags} selection={selection} count={count} onClose={() => setSheet(null)} onDone={() => { setSheet(null); clearPick(); void refresh(); }} onUndone={() => void refresh()} />}
@@ -827,6 +834,7 @@ function SavedSheet({ saved, onOpen, onClose, onChanged }: { saved: Saved[]; onO
   async function remove(x: Saved) {
     const { error } = await api.DELETE("/bank/saved-searches/{view_id}", { params: { path: { view_id: x.id } } });
     if (error) return toast.error(t("errors.generic"));
+    onClose(); // the open sheet would block the toast's Undo
     onChanged();
     toast.success(t("searchDeleted", { name: x.name }), {
       duration: 10_000,
@@ -866,6 +874,77 @@ function SavedSheet({ saved, onOpen, onClose, onChanged }: { saved: Saved[]; onO
           </li>
         ))}
       </ul>
+    </FormSheet>
+  );
+}
+
+// Rename or delete pools; deleting keeps the candidates and can be undone.
+function PoolsSheet({ pools, onClose, onChanged, onDeleted }: { pools: Schemas["Pool"][]; onClose: () => void; onChanged: () => void; onDeleted: (id: string) => void }) {
+  const t = useTranslations("bank");
+  const c = useTranslations("common");
+
+  async function rename(pool: Schemas["Pool"], input: HTMLInputElement) {
+    const name = input.value.trim().replace(/\s+/g, " ");
+    if (!name || name === pool.name) {
+      input.value = pool.name;
+      return;
+    }
+    const { error } = await api.PATCH("/bank/pools/{pool_id}", { params: { path: { pool_id: pool.id } }, body: { name } });
+    if (error) {
+      input.value = pool.name;
+      return toast.error(t((error as { detail?: unknown }).detail === "name_taken" ? "errors.nameTaken" : "errors.generic"));
+    }
+    onChanged();
+    toast.success(t("poolRenamed", { name }));
+  }
+
+  async function remove(pool: Schemas["Pool"]) {
+    const { data } = await api.DELETE("/bank/pools/{pool_id}", { params: { path: { pool_id: pool.id } } });
+    if (!data) return toast.error(t("errors.generic"));
+    onClose(); // the open sheet would block the toast's Undo
+    onDeleted(pool.id);
+    onChanged();
+    toast.success(t("poolDeleted", { name: pool.name }), {
+      duration: 10_000,
+      action: {
+        label: c("undo"),
+        onClick: async () => {
+          const made = (await api.POST("/bank/pools", { body: { name: pool.name } })).data;
+          if (made && data.candidate_ids.length) await api.POST("/bank/pools/{pool_id}/members", { params: { path: { pool_id: made.id } }, body: { ids: data.candidate_ids, filter: null } });
+          onChanged();
+        },
+      },
+    });
+  }
+
+  return (
+    <FormSheet open onOpenChange={(v) => !v && onClose()} title={t("poolsTitle")} description={t("poolsBody")} submitLabel={t("done")} pending={false} hideCancel onSubmit={(e) => { e.preventDefault(); onClose(); }}>
+      {pools.length === 0 ? null : (
+        <ul className="grid divide-y rounded-lg border">
+          {pools.map((pool) => (
+            <li key={pool.id} className="flex items-center gap-2 p-2">
+              <Input
+                key={pool.name}
+                aria-label={t("renamePool", { name: pool.name })}
+                defaultValue={pool.name}
+                maxLength={80}
+                className="min-w-0 flex-1"
+                onBlur={(e) => void rename(pool, e.currentTarget)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    e.currentTarget.blur();
+                  }
+                }}
+              />
+              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("poolMembers", { count: pool.count })}</span>
+              <Button type="button" variant="ghost" size="icon" onClick={() => void remove(pool)} aria-label={t("deletePool", { name: pool.name })}>
+                <Trash2Icon aria-hidden />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </FormSheet>
   );
 }

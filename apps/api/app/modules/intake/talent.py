@@ -278,10 +278,11 @@ def rename_pool(current: CurrentSession, pool_id: UUID, name: str) -> None:
         bank.rename_pool(s, pool_id, name)
 
 
-def delete_pool(current: CurrentSession, pool_id: UUID) -> None:
+def delete_pool(current: CurrentSession, pool_id: UUID) -> PoolChange:
     with tenant_session(_tenant(current, "pipeline.move")) as s:
-        bank.delete_pool(s, pool_id)
+        members = bank.delete_pool(s, pool_id)
         identity.audit(s, current, "pool.deleted", "pool", pool_id)
+        return PoolChange(candidate_ids=members)
 
 
 def add_to_pool(current: CurrentSession, pool_id: UUID, sel: BankSelection) -> PoolChange:

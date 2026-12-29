@@ -111,9 +111,10 @@ def rename_pool(pool_id: UUID, body: PoolIn, current: Current) -> None:
     intake.bank_rename_pool(current, pool_id, body.name)
 
 
-@router.delete("/bank/pools/{pool_id}", status_code=204)
-def delete_pool(pool_id: UUID, current: Current) -> None:
-    intake.bank_delete_pool(current, pool_id)
+@router.delete("/bank/pools/{pool_id}")
+def delete_pool(pool_id: UUID, current: Current) -> PoolChange:
+    """Returns the members it had, for undo (make the pool again and add them)."""
+    return intake.bank_delete_pool(current, pool_id)
 
 
 @router.post("/bank/pools/{pool_id}/members")

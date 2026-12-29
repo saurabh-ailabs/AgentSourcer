@@ -1449,7 +1449,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Pool */
+        /**
+         * Delete Pool
+         * @description Returns the members it had, for undo (make the pool again and add them).
+         */
         delete: operations["delete_pool_bank_pools__pool_id__delete"];
         options?: never;
         head?: never;
@@ -6604,11 +6607,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PoolChange"];
+                };
             };
             /** @description Validation Error */
             422: {

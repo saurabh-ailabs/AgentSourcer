@@ -117,7 +117,8 @@ def test_pools(client: TestClient) -> None:
     client.post(f"/bank/pools/{pool}/members", json={"ids": gone["candidate_ids"]})  # undo
     assert names(client, pool_ids=[pool]) == ["=Meena Shah", "Asha Rao"]
 
-    assert client.delete(f"/bank/pools/{pool}").status_code == 204
+    deleted = client.delete(f"/bank/pools/{pool}")
+    assert sorted(deleted.json()["candidate_ids"]) == sorted([ids["Asha Rao"], ids["=Meena Shah"]])
     assert client.delete(f"/bank/pools/{pool}").status_code == 404
     assert len(names(client)) == 3  # candidates stay
 

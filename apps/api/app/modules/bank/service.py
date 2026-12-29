@@ -715,10 +715,14 @@ def rename_pool(s: Session, pool_id: UUID, name: str) -> None:
         raise NotFound
 
 
-def delete_pool(s: Session, pool_id: UUID) -> None:
+def delete_pool(s: Session, pool_id: UUID) -> list[UUID]:
+    """Returns the members it had, so the pool can be made again (undo)."""
+    members = list(s.execute(text("SELECT candidate_id FROM bank.talent_pool_members"
+                                  " WHERE pool_id = :id"), {"id": pool_id}).scalars())
     if s.execute(text("DELETE FROM bank.talent_pools WHERE id = :id RETURNING id"),
                  {"id": pool_id}).first() is None:
         raise NotFound
+    return members
 
 
 def add_to_pool(s: Session, current: CurrentSession, pool_id: UUID,
