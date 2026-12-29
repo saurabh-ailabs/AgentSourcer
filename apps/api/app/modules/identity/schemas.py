@@ -81,6 +81,7 @@ class Workspace(BaseModel):
     name: str
     slug: str
     theme_key: str | None
+    via_platform: bool = False  # entered as platform admin, not a member
 
 
 class User(BaseModel):
@@ -110,6 +111,8 @@ class Me(BaseModel):
     profile: Profile | None
     permissions: list[str]
     workspaces: list[Workspace]
+    platform_admin: bool = False  # may open the Platform area
+    platform_access: bool = False  # this session is inside a tenant as platform admin
 
 
 # --- Organisation (PRD §5.3–5.5) ---------------------------------------------------------
@@ -140,6 +143,7 @@ class Member(BaseModel):
     place: Place | None
     timezone: str | None
     bu_id: UUID | None
+    via_platform: bool = False  # the platform admin, in to support this workspace
 
 
 class MemberUpdate(BaseModel):
@@ -186,3 +190,19 @@ class AuditEntry(BaseModel):
     actor_name: str
     action: str
     metadata: dict[str, str]
+
+
+# --- Platform admin (PRD §3.1, §5.1) ------------------------------------------------------
+
+class PlatformTenant(BaseModel):
+    id: UUID
+    name: str
+    slug: str
+    status: str
+    shared_bank_access: bool
+    members: int
+    created_at: datetime
+
+
+class SharedBankAccess(BaseModel):
+    shared_bank_access: bool

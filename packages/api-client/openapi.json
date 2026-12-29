@@ -3787,6 +3787,113 @@
         }
       }
     },
+    "/platform/tenants": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Tenants",
+        "operationId": "tenants_platform_tenants_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformTenant"
+                  },
+                  "type": "array",
+                  "title": "Response Tenants Platform Tenants Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/platform/tenants/{tenant_id}/shared-bank": {
+      "put": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Shared Bank",
+        "operationId": "shared_bank_platform_tenants__tenant_id__shared_bank_put",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Tenant Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedBankAccess"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/platform/tenants/{tenant_id}/open": {
+      "post": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Open Tenant",
+        "operationId": "open_tenant_platform_tenants__tenant_id__open_post",
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Tenant Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -7156,6 +7263,16 @@
             },
             "type": "array",
             "title": "Workspaces"
+          },
+          "platform_admin": {
+            "type": "boolean",
+            "title": "Platform Admin",
+            "default": false
+          },
+          "platform_access": {
+            "type": "boolean",
+            "title": "Platform Access",
+            "default": false
           }
         },
         "type": "object",
@@ -7237,6 +7354,11 @@
               }
             ],
             "title": "Bu Id"
+          },
+          "via_platform": {
+            "type": "boolean",
+            "title": "Via Platform",
+            "default": false
           }
         },
         "type": "object",
@@ -7622,6 +7744,51 @@
           "timezone"
         ],
         "title": "Place"
+      },
+      "PlatformTenant": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "shared_bank_access": {
+            "type": "boolean",
+            "title": "Shared Bank Access"
+          },
+          "members": {
+            "type": "integer",
+            "title": "Members"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "status",
+          "shared_bank_access",
+          "members",
+          "created_at"
+        ],
+        "title": "PlatformTenant"
       },
       "Process": {
         "properties": {
@@ -8168,6 +8335,19 @@
           "code"
         ],
         "title": "RowError"
+      },
+      "SharedBankAccess": {
+        "properties": {
+          "shared_bank_access": {
+            "type": "boolean",
+            "title": "Shared Bank Access"
+          }
+        },
+        "type": "object",
+        "required": [
+          "shared_bank_access"
+        ],
+        "title": "SharedBankAccess"
       },
       "SheetValues": {
         "properties": {
@@ -9090,6 +9270,11 @@
               }
             ],
             "title": "Theme Key"
+          },
+          "via_platform": {
+            "type": "boolean",
+            "title": "Via Platform",
+            "default": false
           }
         },
         "type": "object",

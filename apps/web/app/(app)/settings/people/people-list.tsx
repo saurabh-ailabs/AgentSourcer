@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { BanIcon, MailIcon, MapPinIcon, UserPlusIcon } from "lucide-react";
+import { BanIcon, MailIcon, MapPinIcon, ShieldIcon, UserPlusIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { Field } from "@/components/form";
 import { FormSheet } from "@/components/form-sheet";
@@ -96,6 +96,7 @@ export function PeopleList({
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
                     <span className="break-words">{name}</span>
                     {self && <span className="text-xs font-normal text-muted-foreground">({c("you")})</span>}
+                    {m.via_platform && <StatusBadge icon={ShieldIcon} label={t("platformAdmin")} tone="info" />}
                     {m.status === "invited" && <StatusBadge icon={MailIcon} label={t("invited")} tone="info" />}
                     {off && <StatusBadge icon={BanIcon} label={t("deactivated")} tone="muted" />}
                   </p>
@@ -122,7 +123,7 @@ export function PeopleList({
                   <Link href="/settings/profile">{t("yourProfile")}</Link>
                 </Button>
               ) : (
-                canManage && (
+                canManage && !m.via_platform && (
                   <RowMenu
                     name={name}
                     items={[

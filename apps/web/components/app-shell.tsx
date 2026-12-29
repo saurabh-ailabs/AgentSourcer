@@ -14,6 +14,8 @@ import {
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   SettingsIcon,
+  ShieldAlertIcon,
+  ShieldIcon,
   UsersIcon,
   WorkflowIcon,
   type LucideIcon,
@@ -38,7 +40,7 @@ import { signOut, switchWorkspace } from "@/lib/api";
 import { initials } from "@/lib/utils";
 import type { Me } from "@/lib/session";
 
-type NavKey = "home" | "jobs" | "events" | "candidates" | "processes" | "dashboards" | "settings";
+type NavKey = "home" | "jobs" | "events" | "candidates" | "processes" | "dashboards" | "settings" | "platform";
 type NavItem = { key: NavKey; href: string; icon: LucideIcon };
 
 // DESIGN_SYSTEM §4.3 order. Phone tabs: Home, Jobs, Candidates, Events + More.
@@ -51,6 +53,9 @@ const NAV: NavItem[] = [
   { key: "dashboards", href: "/dashboards", icon: ChartColumnIcon },
   { key: "settings", href: "/settings", icon: SettingsIcon },
 ];
+// Only for platform admins (PRD §3.1): their own area above every workspace.
+const PLATFORM: NavItem = { key: "platform", href: "/platform", icon: ShieldIcon };
+const navFor = (me: Me) => (me.platform_admin ? [...NAV, PLATFORM] : NAV);
 const PHONE_TABS: NavKey[] = ["home", "jobs", "candidates", "events"];
 const THEMES = ["system", "light", "dark"] as const;
 
@@ -82,7 +87,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
         </div>
         <nav aria-label={t("label")} className="flex-1 overflow-y-auto px-3">
           <ul className="grid gap-1">
-            {NAV.map((item) => (
+            {navFor(me).map((item) => (
               <li key={item.key}>
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -118,12 +123,34 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+        {me.platform_access && <PlatformBanner me={me} />}
         <main id="main" className="flex-1">
           {children}
         </main>
       </div>
 
       <PhoneTabs me={me} pathname={pathname} />
+    </div>
+  );
+}
+
+// Inside another workspace as platform admin: shown on top of every page, so it is never forgotten.
+function PlatformBanner({ me }: { me: Me }) {
+  const t = useTranslations("platform");
+  const f = useTranslations("form");
+  const own = me.workspaces[0];
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-warning/30 bg-warning-soft px-4 py-2 text-sm md:px-5 xl:px-6">
+      <ShieldAlertIcon className="size-4 shrink-0 text-warning" aria-hidden />
+      <p className="min-w-0 flex-1">{t("banner", { name: me.workspace?.name ?? "" })}</p>
+      <Link href="/platform" className="font-medium text-primary-text underline-offset-4 hover:underline">
+        {t("backToPlatform")}
+      </Link>
+      {own && (
+        <button type="button" onClick={() => void pickWorkspace(own.id, f("genericError"))} className="min-h-11 font-medium text-primary-text underline-offset-4 hover:underline md:min-h-0">
+          {t("leave", { name: own.name })}
+        </button>
+      )}
     </div>
   );
 }
@@ -211,7 +238,7 @@ function PhoneTabs({ me, pathname }: { me: Me; pathname: string }) {
   const f = useTranslations("form");
   const { theme, setTheme } = useTheme();
   const tabs = NAV.filter((item) => PHONE_TABS.includes(item.key));
-  const more = NAV.filter((item) => !PHONE_TABS.includes(item.key));
+  const more = navFor(me).filter((item) => !PHONE_TABS.includes(item.key));
   const tabClass =
     "flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground aria-[current=page]:text-primary-text";
   const rowClass = "flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm hover:bg-surface-subtle";

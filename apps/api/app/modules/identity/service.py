@@ -30,6 +30,7 @@ from app.modules.identity.schemas import (
     Me,
     Member,
     MemberUpdate,
+    PlatformTenant,
     Profile,
     ProfileUpdate,
     Role,
@@ -88,6 +89,7 @@ class CurrentSession:
     session_id: UUID
     user_id: UUID
     tenant_id: UUID | None
+    platform: bool = False  # in this tenant as platform admin (PRD §5.1): audited per request
 
 
 def _digest(value: str) -> bytes:
@@ -130,7 +132,7 @@ def _workspaces(s: Session, user_id: UUID) -> list[Workspace]:
         text("SELECT * FROM identity.user_workspaces(:u)"), {"u": user_id}
     ).mappings()
     return [Workspace(id=r["tenant_id"], name=r["name"], slug=r["slug"],
-                      theme_key=r["theme_key"]) for r in rows]
+                      theme_key=r["theme_key"], via_platform=r["via_platform"]) for r in rows]
 
 
 def _audit_sign_in(tenant_id: UUID, user_id: UUID, ip: str | None) -> None:
@@ -149,7 +151,7 @@ def _start_session(user_id: UUID, ip: str | None, user_agent: str | None,
     token = secrets.token_urlsafe(32)
     with Session(engine) as s, s.begin():
         if tenant_id is None:
-            spaces = _workspaces(s, user_id)
+            spaces = [w for w in _workspaces(s, user_id) if not w.via_platform]
             tenant_id = spaces[0].id if len(spaces) == 1 else None
         s.execute(
             text("INSERT INTO identity.sessions (id, user_id, active_tenant_id, token_hash,"
@@ -424,15 +426,17 @@ def resolve_session(token: str) -> CurrentSession | None:
     with Session(engine) as s:
         row = s.execute(
             # The workspace counts only while the membership and tenant are active.
-            text("SELECT s.id, s.user_id, CASE WHEN s.active_tenant_id IN"
-                 " (SELECT tenant_id FROM identity.user_workspaces(s.user_id))"
-                 " THEN s.active_tenant_id END AS active_tenant_id FROM identity.sessions s"
+            text("SELECT s.id, s.user_id, w.tenant_id AS active_tenant_id,"
+                 " coalesce(w.via_platform, false) AS via_platform FROM identity.sessions s"
                  " JOIN identity.users u ON u.id = s.user_id"
+                 " LEFT JOIN LATERAL identity.user_workspaces(s.user_id) w"
+                 " ON w.tenant_id = s.active_tenant_id"
                  " WHERE s.token_hash = :h AND s.revoked_at IS NULL"
                  " AND s.expires_at > now() AND u.status = 'active'"),
             {"h": _digest(token)},
         ).first()
-    return CurrentSession(row.id, row.user_id, row.active_tenant_id) if row else None
+    return (CurrentSession(row.id, row.user_id, row.active_tenant_id, row.via_platform)
+            if row else None)
 
 
 def logout(current: CurrentSession) -> None:
@@ -448,8 +452,8 @@ def switch_workspace(current: CurrentSession, tenant_id: UUID, ip: str | None,
     Only to a workspace the user belongs to.
     """
     with Session(engine) as s:
-        if tenant_id not in {w.id for w in _workspaces(s, current.user_id)}:
-            raise Forbidden
+        if tenant_id not in {w.id for w in _workspaces(s, current.user_id) if not w.via_platform}:
+            raise Forbidden  # a platform admin enters other tenants through open_tenant
     logout(current)
     return _start_session(current.user_id, ip, user_agent, tenant_id=tenant_id)
 
@@ -480,7 +484,9 @@ def get_me(current: CurrentSession) -> Me:
                               timezone=m.timezone, scope=reach.scope,
                               reach_bu_ids=sorted(reach.bu_ids))
     return Me(user=User(id=u.id, email=u.email, full_name=u.full_name), workspace=workspace,
-              profile=profile, permissions=permissions, workspaces=spaces)
+              profile=profile, permissions=permissions,
+              workspaces=[w for w in spaces if not w.via_platform],
+              platform_admin=is_platform_admin(current.user_id), platform_access=current.platform)
 
 
 def update_profile(current: CurrentSession, body: ProfileUpdate) -> None:
@@ -691,13 +697,15 @@ def _role_params(body: RoleIn) -> dict[str, Any]:
     return {"n": body.name.strip(), "s": body.scope, "p": sorted(set(body.permissions))}
 
 
-def _locked(s: Session, role_id: UUID) -> None:
+def _locked(s: Session, current: CurrentSession, role_id: UUID) -> None:
     key = s.execute(text("SELECT system_key FROM identity.roles WHERE id = :id"),
                     {"id": role_id}).first()
     if key is None:
         raise NotFound
-    if key.system_key == "tenant_admin":
-        raise Conflict("locked")  # so no workspace can lose its administrators
+    # So no workspace can lose its administrators; the platform admin may still change it.
+    if key.system_key == "tenant_admin" and not (current.platform
+                                                 or is_platform_admin(current.user_id)):
+        raise Conflict("locked")
 
 
 def create_role(current: CurrentSession, body: RoleIn) -> UUID:
@@ -713,7 +721,7 @@ def create_role(current: CurrentSession, body: RoleIn) -> UUID:
 
 def update_role(current: CurrentSession, role_id: UUID, body: RoleIn) -> None:
     with tenant_session(_tenant(current, "roles.manage")) as s:
-        _locked(s, role_id)
+        _locked(s, current, role_id)
         _role_write(s, "UPDATE identity.roles SET name = :n, permissions = :p, scope = :s"
                        " WHERE id = :id", {"id": role_id, **_role_params(body)})
         audit(s, current, "role.updated", "role", role_id)
@@ -722,7 +730,7 @@ def update_role(current: CurrentSession, role_id: UUID, body: RoleIn) -> None:
 def reset_role(current: CurrentSession, role_id: UUID) -> None:
     """Put a built-in role back to its defaults."""
     with tenant_session(_tenant(current, "roles.manage")) as s:
-        _locked(s, role_id)
+        _locked(s, current, role_id)
         key = s.execute(text("SELECT system_key FROM identity.roles WHERE id = :id"),
                         {"id": role_id}).scalar_one()
         if key is None:
@@ -750,7 +758,7 @@ def list_members(current: CurrentSession) -> list[Member]:
     with tenant_session(_tenant(current)) as s:
         rows = s.execute(text(
             "SELECT m.user_id, u.full_name, u.email, m.role_id, r.name AS role_name, m.status,"
-            " m.number, m.place_id, m.timezone, m.bu_id"
+            " m.number, m.place_id, m.timezone, m.bu_id, m.via_platform"
             " FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id"
             " JOIN identity.roles r ON r.tenant_id = m.tenant_id AND r.id = m.role_id"
             " ORDER BY m.status = 'deactivated', lower(u.full_name), u.email")).all()
@@ -767,11 +775,14 @@ def update_member(current: CurrentSession, user_id: UUID, change: MemberUpdate) 
     if "place_id" in sent:
         _check_place(change.place_id)
     with tenant_session(tenant_id) as s:
-        member = s.execute(text("SELECT u.status, m.bu_id FROM identity.memberships m"
+        member = s.execute(text("SELECT u.status, m.bu_id, m.via_platform"
+                                " FROM identity.memberships m"
                                 " JOIN identity.users u ON u.id = m.user_id"
                                 " WHERE m.user_id = :u"), {"u": user_id}).first()
         if member is None:
             raise NotFound
+        if member.via_platform:
+            raise Conflict("platform_member")  # the platform admin's access isn't the tenant's
         status = member.status
         _check_member_reach(s, current, member.bu_id)
         if "bu_id" in sent:
@@ -962,3 +973,78 @@ def delete_team(current: CurrentSession, team_id: UUID) -> None:
                      {"id": team_id}).first() is None:
             raise NotFound
         audit(s, current, "team.deleted", "team", team_id)
+
+
+# --- Platform admin (PRD §3.1, §5.1) ------------------------------------------------------
+# Tenants come from the request here, unlike everywhere else: each call first checks that the
+# signed-in user is in identity.platform_admins (written only by platform tooling).
+
+def is_platform_admin(user_id: UUID) -> bool:
+    with Session(engine) as s:
+        return s.execute(text("SELECT 1 FROM identity.platform_admins WHERE user_id = :u"),
+                         {"u": user_id}).first() is not None
+
+
+def _platform(current: CurrentSession) -> None:
+    if not is_platform_admin(current.user_id):
+        raise Forbidden
+
+
+def platform_tenants(current: CurrentSession) -> list[PlatformTenant]:
+    _platform(current)
+    with Session(engine) as s:
+        rows = s.execute(text("SELECT * FROM identity.platform_tenants(:u)"),
+                         {"u": current.user_id}).mappings()
+        return [PlatformTenant(**r) for r in rows]
+
+
+def _platform_audit(tenant_id: UUID, user_id: UUID, action: str,
+                    metadata: dict[str, str] | None = None) -> None:
+    with tenant_session(tenant_id) as s:
+        s.execute(text("INSERT INTO identity.audit_log (tenant_id, actor_type, actor_id, action,"
+                       " metadata) VALUES (:t, 'platform_support', :u, :a, CAST(:m AS jsonb))"),
+                  {"t": tenant_id, "u": user_id, "a": action, "m": json.dumps(metadata or {})})
+
+
+def set_shared_bank(current: CurrentSession, tenant_id: UUID, on: bool) -> None:
+    _platform(current)
+    with Session(engine) as s, s.begin():
+        found = s.execute(text("SELECT identity.platform_set_shared_bank(:u, :t, :on)"),
+                          {"u": current.user_id, "t": tenant_id, "on": on}).scalar()
+    if not found:
+        raise NotFound
+    _platform_audit(tenant_id, current.user_id, "platform.shared_bank_changed",
+                    {"on": str(on).lower()})
+
+
+def open_tenant(current: CurrentSession, tenant_id: UUID, ip: str | None,
+                user_agent: str | None) -> str:
+    """Enter a tenant as platform admin: a Tenant admin membership marked via_platform (made
+    or restored here), then a new session in it. Returns the session token."""
+    if tenant_id not in {t.id for t in platform_tenants(current)}:  # also checks the admin
+        raise NotFound
+    with tenant_session(tenant_id) as s:
+        admin = s.execute(text("SELECT id FROM identity.roles WHERE system_key = 'tenant_admin'")
+                          ).scalar_one()
+        member = s.execute(text("SELECT via_platform FROM identity.memberships"
+                                " WHERE user_id = :u"), {"u": current.user_id}).first()
+        if member is None:
+            s.execute(text("INSERT INTO identity.memberships (id, tenant_id, user_id, role_id,"
+                           " status, joined_at, number, via_platform)"
+                           " VALUES (:id, :t, :u, :r, 'active', now(), :n, true)"),
+                      {"id": uuid7(), "t": tenant_id, "u": current.user_id, "r": admin,
+                       "n": _next_number(s, tenant_id)})
+        elif member.via_platform:  # the tenant can't lock the platform admin out
+            s.execute(text("UPDATE identity.memberships SET role_id = :r, status = 'active'"
+                           " WHERE user_id = :u"), {"r": admin, "u": current.user_id})
+    _platform_audit(tenant_id, current.user_id, "platform.opened")
+    logout(current)
+    return _start_session(current.user_id, ip, user_agent, tenant_id=tenant_id)
+
+
+def audit_platform_request(current: CurrentSession, method: str, path: str) -> None:
+    """Every request a platform admin makes inside a tenant lands in its audit log. The path
+    holds only ids (never query strings, which can carry search text)."""
+    if current.platform and current.tenant_id:
+        _platform_audit(current.tenant_id, current.user_id, "platform.request",
+                        {"method": method, "path": path[:300]})
