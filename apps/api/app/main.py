@@ -2,7 +2,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.api import auth, org, processes
+from app.api import auth, org, processes, taxonomy
 from app.api.deps import check_csrf
 from app.core.db import engine
 from app.modules.identity import service as identity
@@ -11,6 +11,7 @@ app = FastAPI(title="API", version="0.1.0")
 app.include_router(auth.router, dependencies=[Depends(check_csrf)])
 app.include_router(org.router, dependencies=[Depends(check_csrf)])
 app.include_router(processes.router, dependencies=[Depends(check_csrf)])
+app.include_router(taxonomy.router, dependencies=[Depends(check_csrf)])
 
 # Service errors → HTTP, in one place. Other tenants' rows are invisible (RLS), so they are 404.
 _STATUS = {identity.Forbidden: (403, "You don't have permission to do this"),

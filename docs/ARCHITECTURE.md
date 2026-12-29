@@ -82,7 +82,7 @@
 | Resume and document parsing | PyMuPDF (PDF), python-docx (DOCX), **Tesseract OCR** (images, incl. Arabic and Hindi scripts), `phonenumbers`, `dateparser` | Free, deterministic first (§8.4). | Paid parsing APIs. |
 | Language detection | `lingua` | Accurate on short texts; free. | |
 | Excel / CSV | openpyxl (streaming read) + csv | Handles large sheets without loading them fully. | |
-| Taxonomies (free data) | **ESCO** (skills and occupations, multilingual), **O\*NET** (US titles and skills), **GeoNames** (cities) | Free, licensed for reuse, and ESCO covers the launch languages (§8.4). Loaded into Postgres. | Paid taxonomies. |
+| Taxonomies (free data) | **ESCO** (skills and occupations, multilingual), **O\*NET** (US titles and skills), **GeoNames** (cities) | Free, licensed for reuse. ESCO covers the launch languages except Hindi (§8.4); Hindi resumes and JDs match through ESCO's English labels (skills are mostly written in English) and the cached `query.synonym_expand` step. Loaded into Postgres. | Paid taxonomies. |
 | LLM access | **LiteLLM Python SDK** behind our own gateway module (Arch §8) | One interface for Claude, OpenAI, Google and open-weight models; reports token usage and cost. | Each provider's SDK called directly (the PRD requires one gateway, §10.1). |
 | Auth | Built into the API: Argon2 passwords, magic links, **Authlib** (Google, Microsoft, OIDC), **python3-saml** (SAML) | No per-user auth vendor fees; covers every sign-in method in §5.3. | Auth0 / Clerk (cost per active user grows with tenants). |
 | Transactional email | Resend or Amazon SES (chosen at setup) | Cheap, reliable notification emails (§5.7). | |
