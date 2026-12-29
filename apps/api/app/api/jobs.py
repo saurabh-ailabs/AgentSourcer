@@ -11,8 +11,9 @@ router = APIRouter(tags=["jobs"])
 
 
 @router.get("/jobs")
-def jobs(current: Current, process_id: UUID | None = None) -> list[Job]:
-    return workspace.list_jobs(current, process_id)
+def jobs(current: Current, process_id: UUID | None = None,
+         event_id: UUID | None = None) -> list[Job]:
+    return workspace.list_jobs(current, process_id, event_id)
 
 
 @router.post("/jobs", status_code=201)

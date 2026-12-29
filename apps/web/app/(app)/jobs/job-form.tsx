@@ -66,6 +66,7 @@ export function JobForm({
   me,
   canSeePay,
   startProcess,
+  startEvent,
 }: {
   job: Job | null; // null: a new job, created on the first save
   onCancel?: () => void; // back to the job page, for an existing job
@@ -77,6 +78,7 @@ export function JobForm({
   me: string;
   canSeePay: boolean;
   startProcess?: string;
+  startEvent?: string; // a new job started from an event joins it once created
 }) {
   const t = useTranslations("jobs");
   const f = useTranslations("jobs.fields");
@@ -188,6 +190,11 @@ export function JobForm({
       return toast.error(message);
     }
     if (isNew) {
+      // shortcut: two calls, not one transaction; if this one fails the job exists outside the event and can be added from the event page.
+      if (startEvent) {
+        const added = await api.POST("/events/{event_id}/jobs", { params: { path: { event_id: startEvent } }, body: { job_id: res.data.id } });
+        if (!added.response.ok) toast.error(t("eventAddFailed"));
+      }
       toast.success(t("created", { title: res.data.title }));
       return router.replace(`/jobs/${res.data.id}`);
     }

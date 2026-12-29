@@ -14,6 +14,11 @@ from app.modules.identity.service import Access, Conflict, CurrentSession, Forbi
 from app.modules.taxonomy import service as taxonomy
 from app.modules.workspace.schemas import (
     DetailField,
+    Event,
+    EventField,
+    EventHistoryEntry,
+    EventIn,
+    EventRef,
     HistoryEntry,
     Job,
     JobField,
@@ -256,9 +261,9 @@ def history(current: CurrentSession, process_id: UUID) -> list[HistoryEntry]:
 
 
 # --- Jobs (PRD §6.1) ---------------------------------------------------------------------
-# Seen by: whole-workspace access; a BU scope sees its units' jobs; a BU or team scope sees
-# its teams' jobs; everyone sees jobs they own or are a member of (hiring manager). Edited
-# with jobs.edit by anyone who sees it, into a unit and team within their reach.
+# Seen by: whole-workspace access; a BU scope sees its units' jobs; everyone sees the jobs of
+# teams they're in (PRD §3.3) and jobs they own or manage (hiring manager). Edited with
+# jobs.edit by anyone who sees it, into a unit and team within their reach.
 
 _JOB = ("SELECT j.*, p.id AS process_id, p.name AS process_name, v.version,"
         " lv.version AS latest_version FROM workspace.jobs j"
@@ -281,7 +286,7 @@ _GROUPS: dict[JobField, tuple[str, ...]] = {
 def _scope_params(a: Access) -> dict[str, Any]:
     return {"all": a.scope == "tenant", "me": a.user_id,
             "bus": list(a.bu_ids) if a.scope == "bu" else [],
-            "teams": list(a.team_ids) if a.scope in ("bu", "team") else []}
+            "teams": list(a.team_ids)}
 
 
 def _jobs(s: Session, current: CurrentSession, where: str, params: dict[str, Any]) -> list[Job]:
@@ -299,6 +304,10 @@ def _jobs(s: Session, current: CurrentSession, where: str, params: dict[str, Any
     managers = s.execute(text("SELECT job_id, user_id FROM workspace.job_members WHERE job_id ="
                               " ANY(:ids) AND role = 'hiring_manager' ORDER BY user_id"),
                          {"ids": ids}).all()
+    events = s.execute(text(
+        "SELECT ej.job_id, e.id, e.name FROM workspace.event_jobs ej JOIN workspace.events e"
+        " ON e.id = ej.event_id WHERE ej.job_id = ANY(:ids) AND " + _EVENT_SEES
+        + " ORDER BY lower(e.name)"), {**_scope_params(a), "ids": ids}).all()
     places = taxonomy.get_places([x.place_id for x in locs])
     skill_by_id = taxonomy.get_skills([x.skill_id for x in skills])
     editor = identity.has_permission(current, "jobs.edit")
@@ -329,16 +338,20 @@ def _jobs(s: Session, current: CurrentSession, where: str, params: dict[str, Any
                         if q.job_id == r.id and q.kind == "certification"],
         process=JobProcess(id=r.process_id, name=r.process_name, version=r.version,
                            latest_version=r.latest_version, stages=stages[r.process_version_id]),
+        events=[EventRef(id=x.id, name=x.name) for x in events if x.job_id == r.id],
         additional_instructions=r.additional_instructions, can_edit=editor,
         created_at=r.created_at, updated_at=r.updated_at, closed_at=r.closed_at)
         for r in rows]
 
 
-def list_jobs(current: CurrentSession, process_id: UUID | None = None) -> list[Job]:
+def list_jobs(current: CurrentSession, process_id: UUID | None = None,
+              event_id: UUID | None = None) -> list[Job]:
     # shortcut: no paging or search yet; add them when a workspace has a few hundred jobs.
     with tenant_session(_tenant(current)) as s:
-        return _jobs(s, current, " AND (CAST(:p AS uuid) IS NULL OR p.id = :p)",
-                     {"p": process_id})
+        return _jobs(s, current, " AND (CAST(:p AS uuid) IS NULL OR p.id = :p)"
+                     " AND (CAST(:e AS uuid) IS NULL OR EXISTS (SELECT 1 FROM"
+                     " workspace.event_jobs ej WHERE ej.job_id = j.id AND ej.event_id = :e))",
+                     {"p": process_id, "e": event_id})
 
 
 def _job(s: Session, current: CurrentSession, job_id: UUID) -> Job:
@@ -484,3 +497,173 @@ def job_history(current: CurrentSession, job_id: UUID) -> list[JobHistoryEntry]:
             "fields": [f for f in e.metadata.get("fields", "").split(",") if f],
             "status": e.metadata.get("status")})
             for e in identity.object_history(s, "job", job_id)][::-1]
+
+
+# --- Events (PRD §6.2) -------------------------------------------------------------------
+# Seen by: whole-workspace access; a BU scope sees events of its units; everyone sees events
+# of teams they're in and events they own. Edited with events.edit by anyone who sees it.
+# An event shows only the jobs the member can see; its job count includes all of them.
+
+_EVENT_SEES = (
+    "(:all OR e.owner_id = :me OR e.team_id = ANY(:teams) OR EXISTS (SELECT 1 FROM"
+    " workspace.event_bus b WHERE b.event_id = e.id AND b.bu_id = ANY(:bus)))")
+_EVENT_GROUPS: dict[EventField, tuple[str, ...]] = {
+    "name": ("name",), "description": ("description",), "type": ("type",),
+    "dates": ("start_date", "end_date"), "locations": ("locations",), "units": ("bu_ids",),
+    "owner": ("owner_id",), "team": ("team_id",), "process": ("default_process_id",),
+    "status": ("status",)}
+
+
+def _events(s: Session, current: CurrentSession, where: str, params: dict[str, Any]
+            ) -> list[Event]:
+    a = identity.access(current)
+    rows = s.execute(text(
+        "SELECT e.*, (SELECT count(*) FROM workspace.event_jobs ej WHERE ej.event_id = e.id)"
+        " AS job_count FROM workspace.events e WHERE " + _EVENT_SEES + where
+        + " ORDER BY e.status = 'closed', e.start_date NULLS LAST, lower(e.name)"),
+        {**_scope_params(a), **params}).all()
+    ids = [r.id for r in rows]
+    locs = s.execute(text("SELECT event_id, place_id FROM workspace.event_locations"
+                          " WHERE event_id = ANY(:ids) ORDER BY position"), {"ids": ids}).all()
+    bus = s.execute(text("SELECT event_id, bu_id FROM workspace.event_bus"
+                         " WHERE event_id = ANY(:ids) ORDER BY bu_id"), {"ids": ids}).all()
+    places = taxonomy.get_places([x.place_id for x in locs])
+    editor = identity.has_permission(current, "events.edit")
+    return [Event(
+        id=r.id, name=r.name, description=r.description, type=r.type, status=r.status,
+        start_date=r.start_date, end_date=r.end_date,
+        locations=[places[x.place_id] for x in locs if x.event_id == r.id],
+        bu_ids=[x.bu_id for x in bus if x.event_id == r.id], owner_id=r.owner_id,
+        team_id=r.team_id, default_process_id=r.default_process_id, job_count=r.job_count,
+        can_edit=editor, updated_at=r.updated_at) for r in rows]
+
+
+def list_events(current: CurrentSession) -> list[Event]:
+    with tenant_session(_tenant(current)) as s:
+        return _events(s, current, "", {})
+
+
+def _event(s: Session, current: CurrentSession, event_id: UUID) -> Event:
+    found = _events(s, current, " AND e.id = :id", {"id": event_id})
+    if not found:
+        raise NotFound
+    return found[0]
+
+
+def get_event(current: CurrentSession, event_id: UUID) -> Event:
+    with tenant_session(_tenant(current)) as s:
+        return _event(s, current, event_id)
+
+
+def _check_event_placement(current: CurrentSession, a: Access, body: EventIn) -> None:
+    """Units and team must be in the member's reach."""
+    if a.scope != "tenant" and not set(body.bu_ids) <= a.bu_ids | a.home_bu_ids:
+        raise Forbidden
+    if body.team_id is None:
+        return
+    team = next((t for t in identity.list_teams(current) if t.id == body.team_id), None)
+    if team is None:
+        raise NotFound
+    if not (body.team_id in a.team_ids or a.reaches_team(body.team_id, team.bu_id)):
+        raise Forbidden
+
+
+def _write_event(s: Session, current: CurrentSession, event_id: UUID, body: EventIn,
+                 insert: bool) -> None:
+    values = {
+        "id": event_id, "t": current.tenant_id, "name": " ".join(body.name.split()),
+        "description": (body.description or "").strip() or None, "type": body.type,
+        "status": body.status, "start_date": body.start_date, "end_date": body.end_date,
+        "owner_id": body.owner_id or current.user_id, "team_id": body.team_id,
+        "default_process_id": body.default_process_id}
+    cols = [k for k in values if k not in ("id", "t")]
+    sql = (f"INSERT INTO workspace.events (id, tenant_id, created_by, {', '.join(cols)})"
+           f" VALUES (:id, :t, :me, :{', :'.join(cols)})" if insert else
+           f"UPDATE workspace.events SET {', '.join(f'{c} = :{c}' for c in cols)},"
+           " updated_at = now() WHERE id = :id")
+
+    def write() -> None:
+        s.execute(text(sql), {**values, "me": current.user_id})
+        for table in ("event_locations", "event_bus"):
+            s.execute(text(f"DELETE FROM workspace.{table} WHERE event_id = :id"),
+                      {"id": event_id})
+        for i, place in enumerate(dict.fromkeys(body.location_ids)):
+            s.execute(text("INSERT INTO workspace.event_locations (tenant_id, event_id,"
+                           " place_id, position) VALUES (:t, :e, :p, :i)"),
+                      {"t": current.tenant_id, "e": event_id, "p": place, "i": i})
+        for bu in dict.fromkeys(body.bu_ids):
+            s.execute(text("INSERT INTO workspace.event_bus (tenant_id, event_id, bu_id)"
+                           " VALUES (:t, :e, :b)"),
+                      {"t": current.tenant_id, "e": event_id, "b": bu})
+
+    _refs_exist(s, write)
+
+
+def create_event(current: CurrentSession, body: EventIn) -> Event:
+    if not identity.has_permission(current, "events.edit"):
+        raise Forbidden
+    a = identity.access(current)
+    _check_event_placement(current, a, body)
+    event_id = uuid7()
+    with tenant_session(_tenant(current)) as s:
+        if body.default_process_id:
+            _pick_process(s, a, body.default_process_id)
+        _write_event(s, current, event_id, body, insert=True)
+        identity.audit(s, current, "event.created", "event", event_id)
+        return _event(s, current, event_id)
+
+
+def save_event(current: CurrentSession, event_id: UUID, body: EventIn) -> Event:
+    a = identity.access(current)
+    with tenant_session(_tenant(current)) as s:
+        before = _event(s, current, event_id)
+        if not before.can_edit:
+            raise Forbidden
+        if (set(body.bu_ids), body.team_id) != (set(before.bu_ids), before.team_id):
+            _check_event_placement(current, a, body)
+        if body.default_process_id and body.default_process_id != before.default_process_id:
+            _pick_process(s, a, body.default_process_id)
+        _write_event(s, current, event_id, body, insert=False)
+        after = _event(s, current, event_id)
+        old, new = before.model_dump(), after.model_dump()
+        old["bu_ids"], new["bu_ids"] = set(old["bu_ids"]), set(new["bu_ids"])
+        fields = [f for f, keys in _EVENT_GROUPS.items() if any(old[k] != new[k] for k in keys)]
+        if fields:
+            identity.audit(s, current, "event.updated", "event", event_id,
+                           {"fields": ",".join(fields)})
+        return after
+
+
+def set_event_job(current: CurrentSession, event_id: UUID, job_id: UUID, member: bool) -> None:
+    """Adds a job to an event, or takes it out. The job itself is never changed."""
+    with tenant_session(_tenant(current)) as s:
+        if not _event(s, current, event_id).can_edit:
+            raise Forbidden
+        _job(s, current, job_id)  # a job the member can see
+        if member:
+            done = s.execute(text(
+                "INSERT INTO workspace.event_jobs (tenant_id, event_id, job_id, position)"
+                " VALUES (:t, :e, :j, (SELECT coalesce(max(position), -1) + 1 FROM"
+                " workspace.event_jobs WHERE event_id = :e)) ON CONFLICT DO NOTHING RETURNING 1"),
+                {"t": current.tenant_id, "e": event_id, "j": job_id}).first()
+        else:
+            done = s.execute(text("DELETE FROM workspace.event_jobs WHERE event_id = :e"
+                                  " AND job_id = :j RETURNING 1"),
+                             {"e": event_id, "j": job_id}).first()
+        if done:
+            # The job's id only: ids aren't personal data, titles stay out of the log.
+            identity.audit(s, current, "event.job_added" if member else "event.job_removed",
+                           "event", event_id, {"job": str(job_id)})
+
+
+def event_history(current: CurrentSession, event_id: UUID) -> list[EventHistoryEntry]:
+    with tenant_session(_tenant(current)) as s:
+        _event(s, current, event_id)
+        entries = identity.object_history(s, "event", event_id)
+        titles = {str(j.id): j.title for j in _jobs(
+            s, current, " AND j.id = ANY(:jobs)",
+            {"jobs": [UUID(e.metadata["job"]) for e in entries if "job" in e.metadata]})}
+        return [EventHistoryEntry.model_validate({
+            "at": e.at, "actor_name": e.actor_name, "action": e.action.removeprefix("event."),
+            "fields": [f for f in e.metadata.get("fields", "").split(",") if f],
+            "job_title": titles.get(e.metadata.get("job", ""))}) for e in entries][::-1]
