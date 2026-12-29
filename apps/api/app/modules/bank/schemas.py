@@ -219,3 +219,44 @@ class Pool(BaseModel):
     count: int  # candidates in it (all of them, also ones outside the member's reach)
     owner_name: str
     created_at: datetime
+
+
+# --- What sourcing reads (bank.pool) ------------------------------------------------------
+
+class PoolSkill(BaseModel):
+    skill_id: UUID
+    label: str
+    evidence: str | None
+
+
+class PoolExperience(BaseModel):
+    title: str
+    company: str
+    start: date | None
+    end: date | None
+    is_current: bool
+    description: str | None
+
+
+class PoolEducation(BaseModel):
+    degree: str | None
+    field: str | None
+
+
+class PoolProfile(BaseModel):
+    """A bank profile as sourcing scores it. full_name is only for taking the name out of
+    free text (bank.pool.scrub); it never leaves the scorer."""
+    profile_id: UUID
+    candidate_id: UUID
+    notice_days: int | None
+    full_name: str
+    headline: str | None
+    current_title: str | None
+    current_company: str | None
+    place_id: int | None
+    country_code: str | None
+    months: int | None
+    skills: list[PoolSkill]
+    experiences: list[PoolExperience]
+    education: list[PoolEducation]
+    updated_at: datetime

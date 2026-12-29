@@ -481,8 +481,8 @@ careers.applications
 
 ```
 sourcing.briefs                                 -- §7.2; versioned; the edited brief drives the run
-  id PK · tenant_id · job_id · version int · jd_hash bytea · content jsonb (schema in the AI spec)
-  fairness_flags jsonb                          -- refused discriminatory instructions (§7.8)
+  id PK · tenant_id · job_id · version int · content_hash bytea · content jsonb (schema in the AI spec)
+  fairness_flags jsonb                          -- protected-attribute words found in the job (§7.8), shown, never a filter
   edited_by? · created_at · U (job_id, version)
 
 sourcing.runs
@@ -490,23 +490,24 @@ sourcing.runs
   kind CHECK(sourcing, applicant_scoring)       -- applicant ranking reuses Stages E–F (§6.7)
   depth CHECK(bank, standard, deep) · requested_count int · connectors text[]
   status CHECK(queued, running, paused, completed, cancelled, failed)
-  current_step? · stage_counts jsonb · caps jsonb
+  current_step? · stage_counts jsonb · caps jsonb · ai_used bool  -- false: ranked by rules only
   cost_estimate numeric(10,4) · cost_actual numeric(10,4) · llm_tokens bigint · contact_lookups int
   started_by? · created_at · started_at? · finished_at?
   IX (tenant_id, job_id, created_at desc) · IX (status) WHERE status IN ('queued','running')
 
 sourcing.run_events                             -- live progress (Arch §7.1); kept 90 days
-  id bigint identity PK · tenant_id · run_id · step · message · data jsonb? · created_at
+  id bigint identity PK · tenant_id · run_id · step · data jsonb? · created_at
   IX (run_id, id)
 
 sourcing.matches
-  id PK · tenant_id · run_id · profile_id FK bank.profiles · rank int
+  id PK · tenant_id · run_id · profile_id FK bank.profiles · candidate_id? (tenant_id, candidate_id) FK bank.candidates · rank int
   final_score smallint · feature_score smallint · llm_score? smallint
-  coverage jsonb                                -- [{skill_id, status: present|partial|missing, evidence}]
+  features jsonb                                -- the pre-score feature values (AI spec §7.1.2); null = unknown
+  coverage jsonb                                -- [{skill, status: present|partial|missing|unverified, evidence}]
   reasons jsonb · concerns jsonb · source_connectors text[]
   decision CHECK(pending, accepted, rejected, saved) default 'pending'
   decision_reason? · decided_by? · decided_at? · pipeline_entry_id?
-  U (run_id, profile_id) · IX (tenant_id, run_id, rank) · IX (tenant_id, profile_id)
+  U (run_id, profile_id) · IX (tenant_id, run_id, rank) · IX (tenant_id, candidate_id)
 
 sourcing.score_weights                          -- §7.6 feedback learning
   tenant_id · job_id? (NULL = tenant default) · weights jsonb · updated_at

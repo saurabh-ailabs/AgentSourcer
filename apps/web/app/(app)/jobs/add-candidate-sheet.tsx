@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, ExternalLinkIcon, FileTextIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { Field } from "@/components/form";
 import { FormSheet } from "@/components/form-sheet";
@@ -99,6 +99,19 @@ export function AddCandidateSheet({ jobId, review, onClose, onAdded }: { jobId: 
       pending={pending}
       onSubmit={submit}
     >
+      {review && (
+        <a href={review.file_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 justify-self-start rounded-md border bg-surface px-3 text-sm font-medium hover:bg-surface-subtle md:min-h-9">
+          <FileTextIcon className="size-4 shrink-0" aria-hidden />
+          {t("review.openFile", { file: review.filename })}
+          <ExternalLinkIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        </a>
+      )}
+      {review && low.size > 0 && !low.has("ai") && (
+        <p role="note" className="flex items-start gap-2 rounded-lg border border-warning bg-warning-soft p-3 text-sm">
+          <CircleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+          {t("review.unsureSummary", { count: [...low].filter((x) => x !== "history").length })}
+        </p>
+      )}
       {review && low.has("ai") && (
         <p role="note" className="flex items-start gap-2 rounded-lg bg-surface-subtle p-3 text-sm text-muted-foreground">
           <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -116,11 +129,8 @@ export function AddCandidateSheet({ jobId, review, onClose, onAdded }: { jobId: 
               <li key={d.candidate_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface p-3">
                 <span className="min-w-0">
                   <span className="block text-sm font-medium break-words">{d.full_name}</span>
-                  <span className="block text-xs break-words text-muted-foreground">
-                    {[d.current_title, d.current_company].filter(Boolean).join(" · ")}
-                    {(d.current_title || d.current_company) && " · "}
-                    {t(`dupe.reason.${d.reason}`)}
-                  </span>
+                  {(d.current_title || d.current_company) && <span className="block text-sm break-words text-muted-foreground">{[d.current_title, d.current_company].filter(Boolean).join(" · ")}</span>}
+                  <span className="mt-1 inline-flex rounded-md border border-warning px-1.5 py-0.5 text-xs font-medium">{t(`dupe.reason.${d.reason}`)}</span>
                 </span>
                 <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => void send({ existing_id: d.candidate_id, keep_separate: false, note: draft.note || null })}>
                   {t("dupe.useExisting")}
@@ -131,15 +141,23 @@ export function AddCandidateSheet({ jobId, review, onClose, onAdded }: { jobId: 
           {!exact && <p className="text-xs text-muted-foreground">{t("dupe.orNew")}</p>}
         </div>
       )}
-      <Field id="cand-name" label={t("fields.name")} autoComplete="off" maxLength={200} value={draft.full_name} onChange={(e) => set({ full_name: e.target.value })} error={error} hint={check("full_name")} />
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field id="cand-email" label={t("fields.email")} type="email" autoComplete="off" hint={check("contact")} value={draft.email} onChange={(e) => set({ email: e.target.value })} />
+      <Field id="cand-name" label={t("fields.name")} autoComplete="off" maxLength={200} value={draft.full_name} onChange={(e) => set({ full_name: e.target.value })} error={error} warn={check("full_name")} />
+      <div className="grid items-start gap-5 sm:grid-cols-2">
+        <Field id="cand-email" label={t("fields.email")} type="email" autoComplete="off" warn={check("contact")} value={draft.email} onChange={(e) => set({ email: e.target.value })} />
         <Field id="cand-phone" label={t("fields.phone")} type="tel" autoComplete="off" placeholder="+91 98765 43210" value={draft.phone} onChange={(e) => set({ phone: e.target.value })} />
-        <Field id="cand-title" label={t("fields.title")} maxLength={200} hint={check("current_title")} value={draft.current_title} onChange={(e) => set({ current_title: e.target.value })} />
-        <Field id="cand-company" label={t("fields.company")} maxLength={200} hint={check("current_company")} value={draft.current_company} onChange={(e) => set({ current_company: e.target.value })} />
+        <Field id="cand-title" label={t("fields.title")} maxLength={200} warn={check("current_title")} value={draft.current_title} onChange={(e) => set({ current_title: e.target.value })} />
+        <Field id="cand-company" label={t("fields.company")} maxLength={200} warn={check("current_company")} value={draft.current_company} onChange={(e) => set({ current_company: e.target.value })} />
       </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <MultiPicker id="cand-place" label={t("fields.location")} placeholder={t("fields.locationPlaceholder")} values={place} onChange={(v) => { setPlace(v); setDupes([]); }} search={searchPlaces} max={1} />
+      <div className="grid items-start gap-5 sm:grid-cols-2">
+        <div className="grid gap-1.5">
+          <MultiPicker id="cand-place" label={t("fields.location")} placeholder={t("fields.locationPlaceholder")} values={place} onChange={(v) => { setPlace(v); setDupes([]); }} search={searchPlaces} max={1} />
+          {check("location") && (
+            <p className="flex items-center gap-1.5 text-small text-warning">
+              <CircleAlertIcon className="size-4 shrink-0" aria-hidden />
+              {check("location")}
+            </p>
+          )}
+        </div>
         <Field id="cand-exp" label={t("fields.experience")} type="number" inputMode="decimal" min={0} max={70} step={0.5} value={draft.experience} onChange={(e) => set({ experience: e.target.value })} />
       </div>
       <div className="grid gap-1.5">
@@ -165,7 +183,12 @@ function HistoryPreview({ history, unsure }: { history: Schemas["History"]; unsu
       <h3 id="review-history" className="text-sm font-medium">
         {t("review.history")}
       </h3>
-      {unsure && <p className="text-xs text-muted-foreground">{t("review.historyUnsure")}</p>}
+      {unsure && (
+        <p className="flex items-center gap-1.5 text-small text-warning">
+          <CircleAlertIcon className="size-4 shrink-0" aria-hidden />
+          {t("review.historyUnsure")}
+        </p>
+      )}
       <ul className="grid gap-1 text-sm">
         {history.experiences.map((e, i) => (
           <li key={i} className="break-words">
@@ -175,7 +198,7 @@ function HistoryPreview({ history, unsure }: { history: Schemas["History"]; unsu
           </li>
         ))}
       </ul>
-      {history.skills.length > 0 && <p className="text-xs break-words text-muted-foreground">{history.skills.map((k) => k.label).join(", ")}</p>}
+      {history.skills.length > 0 && <p className="text-sm break-words text-muted-foreground">{history.skills.map((k) => k.label).join(", ")}</p>}
     </section>
   );
 }

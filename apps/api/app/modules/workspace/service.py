@@ -824,6 +824,12 @@ def remove_new_entries(s: Session, current: CurrentSession, entry_ids: list[UUID
     return len(gone)
 
 
+def job_candidate_ids(s: Session, job_id: UUID) -> list[UUID]:
+    """Everyone already in this job's pipeline (sourcing leaves them out)."""
+    return list(s.execute(text("SELECT candidate_id FROM workspace.pipeline_entries"
+                               " WHERE job_id = :j"), {"j": job_id}).scalars())
+
+
 def in_any_pipeline(s: Session, candidate_id: UUID) -> bool:
     return bool(s.execute(text("SELECT EXISTS (SELECT 1 FROM workspace.pipeline_entries"
                                " WHERE candidate_id = :c)"), {"c": candidate_id}).scalar())

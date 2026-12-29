@@ -16,6 +16,7 @@ export function Field({
   id,
   label,
   hint,
+  warn,
   check,
   error,
   aside,
@@ -26,6 +27,7 @@ export function Field({
   id: string;
   label: string;
   hint?: string;
+  warn?: string; // "check this" (e.g. a value parsing wasn't sure of): warning colour + icon
   check?: Check;
   error?: string;
   aside?: React.ReactNode;
@@ -34,7 +36,7 @@ export function Field({
   const t = useTranslations("form");
   const [visible, setVisible] = useState(false);
   const isPassword = type === "password";
-  const below = error ? "error" : check ? "check" : hint ? "hint" : undefined;
+  const below = error ? "error" : warn ? "warn" : check ? "check" : hint ? "hint" : undefined;
 
   return (
     <div className="grid gap-1.5">
@@ -54,7 +56,7 @@ export function Field({
           type={isPassword && visible ? "text" : type}
           aria-invalid={!!error}
           aria-describedby={below && `${id}-${below}`}
-          className={cn(Icon && "ps-9", isPassword && "pe-11")}
+          className={cn(Icon && "ps-9", isPassword && "pe-11", warn && !error && "border-warning")}
           {...input}
         />
         {isPassword && (
@@ -73,6 +75,12 @@ export function Field({
         <p id={`${id}-error`} className="flex items-center gap-1.5 text-small text-danger">
           <CircleAlertIcon className="size-4 shrink-0" aria-hidden />
           {error}
+        </p>
+      )}
+      {below === "warn" && (
+        <p id={`${id}-warn`} className="flex items-center gap-1.5 text-small text-warning">
+          <CircleAlertIcon className="size-4 shrink-0" aria-hidden />
+          {warn}
         </p>
       )}
       {below === "check" && check && (

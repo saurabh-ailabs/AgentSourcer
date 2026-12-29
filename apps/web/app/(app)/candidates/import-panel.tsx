@@ -1,31 +1,44 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { type Ref, useCallback, useEffect, useImperativeHandle, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { CircleAlertIcon, CircleCheckIcon, CircleXIcon, DownloadIcon, FileSpreadsheetIcon, Loader2Icon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { ActionLine } from "../jobs/resume-uploads";
 import { DuplicatesSheet } from "./duplicates-sheet";
 import { ImportSheet, type ImportTarget } from "./import-sheet";
 
 type Import = Schemas["ImportJob"];
 const BUSY = new Set(["uploading", "reading", "validating", "importing"]);
 
+const HIDDEN = "hidden-imports";
+const hiddenIds = (): string[] => JSON.parse(localStorage.getItem(HIDDEN) ?? "[]");
+
 // Excel / CSV import into a job, an event or the Talent Bank (PRD §6.4): a start button,
 // the template, and this target's imports of the last 30 days with what each still needs.
-export function ImportPanel({ target, onAdded }: { target: ImportTarget; onAdded: () => void }) {
+// compact: no box or button (the parent starts imports through ref); only imports that still
+// need something show, as slim lines a person can hide.
+export function ImportPanel({ target, onAdded, compact, ref }: { target: ImportTarget; onAdded: () => void; compact?: boolean; ref?: Ref<{ start: () => void }> }) {
   const t = useTranslations("imports");
+  const c = useTranslations("common");
   const [imports, setImports] = useState<Import[]>([]);
   const [open, setOpen] = useState<Import | "new">();
   const [dupes, setDupes] = useState<Import>();
+  // shortcut: hidden lines live in this browser only, move to the server if people ask for it across devices.
+  const [hidden, setHidden] = useState<string[]>([]);
+  useImperativeHandle(ref, () => ({ start: () => setOpen("new") }));
   const jobId = target.kind === "job" ? target.jobId : undefined;
   const eventId = target.kind === "event" ? target.eventId : undefined;
 
   const load = useCallback(() => api.GET("/imports", { params: { query: { job_id: jobId, event_id: eventId } } }).then(({ data }) => data && setImports(data)), [jobId, eventId]);
   useEffect(() => {
-    void api.GET("/imports", { params: { query: { job_id: jobId, event_id: eventId } } }).then(({ data }) => data && setImports(data));
+    void api.GET("/imports", { params: { query: { job_id: jobId, event_id: eventId } } }).then(({ data }) => {
+      setHidden(hiddenIds());
+      if (data) setImports(data);
+    });
   }, [jobId, eventId]);
 
   const merge = (i: Import) => setImports((all) => (all.some((x) => x.id === i.id) ? all.map((x) => (x.id === i.id ? i : x)) : [i, ...all]));
@@ -34,6 +47,94 @@ export function ImportPanel({ target, onAdded }: { target: ImportTarget; onAdded
     const { data } = await api.GET("/imports/{import_id}/failed-rows", { params: { path: { import_id: i.id } } });
     if (!data) return toast.error(t("errors.generic"));
     window.location.assign(data.url);
+  }
+
+  const sheets = (
+    <>
+      {open && (
+        <ImportSheet
+          target={target}
+          initial={open === "new" ? undefined : open}
+          onChange={(i) => {
+            merge(i);
+            if (i.status === "done") onAdded();
+          }}
+          onClose={() => setOpen(undefined)}
+          onReviewDuplicates={(i) => {
+            setOpen(undefined);
+            setDupes(i);
+          }}
+        />
+      )}
+      {dupes && (
+        <DuplicatesSheet
+          job={dupes}
+          onClose={() => {
+            setDupes(undefined);
+            void load();
+          }}
+          onChanged={onAdded}
+        />
+      )}
+    </>
+  );
+
+  const actions = (i: Import) => (
+      <span className="flex flex-wrap gap-1">
+        {(i.status === "mapping" || i.status === "ready" || BUSY.has(i.status)) && (
+          <Button type="button" size="sm" variant={BUSY.has(i.status) ? "ghost" : "primary"} onClick={() => setOpen(i)}>
+            {t(BUSY.has(i.status) ? "show" : "continue")}
+          </Button>
+        )}
+        {i.pending_duplicates > 0 && (
+          <Button type="button" size="sm" onClick={() => setDupes(i)}>
+            {t("reviewDuplicates", { count: i.pending_duplicates })}
+          </Button>
+        )}
+        {i.has_error_file && (
+          <Button type="button" size="sm" variant="ghost" onClick={() => void failedRows(i)}>
+            <DownloadIcon aria-hidden />
+            {t("failedRows")}
+          </Button>
+        )}
+      </span>
+  );
+
+  if (compact) {
+    const needs = (i: Import) => i.status !== "done" || i.pending_duplicates > 0 || i.has_error_file;
+    const shown = imports.filter((i) => needs(i) && !hidden.includes(i.id));
+    const keep = (ids: string[]) => {
+      localStorage.setItem(HIDDEN, JSON.stringify(ids));
+      setHidden(ids);
+    };
+    const hide = (i: Import) => {
+      keep([...hiddenIds(), i.id].slice(-200));
+      toast.success(t("hidden", { file: i.filename }), {
+        duration: 10_000,
+        action: { label: c("undo"), onClick: () => keep(hiddenIds().filter((x) => x !== i.id)) },
+      });
+    };
+    return (
+      <>
+        {shown.length > 0 && (
+          <ul className="grid gap-1" aria-label={t("label")} aria-live="polite">
+            {shown.map((i) => (
+              <ActionLine
+                key={i.id}
+                icon={<StatusIcon job={i} />}
+                name={i.filename}
+                note={<ImportLine job={i} />}
+                onDismiss={BUSY.has(i.status) ? undefined : () => hide(i)}
+                dismissLabel={t("hide", { file: i.filename })}
+              >
+                {actions(i)}
+              </ActionLine>
+            ))}
+          </ul>
+        )}
+        {sheets}
+      </>
+    );
   }
 
   return (
@@ -60,58 +161,17 @@ export function ImportPanel({ target, onAdded }: { target: ImportTarget; onAdded
                 <StatusIcon job={i} />
                 <span className="min-w-0">
                   <span className="block font-medium break-all">{i.filename}</span>
-                  <span className="block text-xs text-muted-foreground">
+                  <span className="block text-sm text-muted-foreground">
                     <ImportLine job={i} />
                   </span>
                 </span>
               </span>
-              <span className="flex flex-wrap gap-1">
-                {(i.status === "mapping" || i.status === "ready" || BUSY.has(i.status)) && (
-                  <Button type="button" size="sm" variant={BUSY.has(i.status) ? "ghost" : "primary"} onClick={() => setOpen(i)}>
-                    {t(BUSY.has(i.status) ? "show" : "continue")}
-                  </Button>
-                )}
-                {i.pending_duplicates > 0 && (
-                  <Button type="button" size="sm" onClick={() => setDupes(i)}>
-                    {t("reviewDuplicates", { count: i.pending_duplicates })}
-                  </Button>
-                )}
-                {i.has_error_file && (
-                  <Button type="button" size="sm" variant="ghost" onClick={() => void failedRows(i)}>
-                    <DownloadIcon aria-hidden />
-                    {t("failedRows")}
-                  </Button>
-                )}
-              </span>
+              {actions(i)}
             </li>
           ))}
         </ul>
       )}
-      {open && (
-        <ImportSheet
-          target={target}
-          initial={open === "new" ? undefined : open}
-          onChange={(i) => {
-            merge(i);
-            if (i.status === "done") onAdded();
-          }}
-          onClose={() => setOpen(undefined)}
-          onReviewDuplicates={(i) => {
-            setOpen(undefined);
-            setDupes(i);
-          }}
-        />
-      )}
-      {dupes && (
-        <DuplicatesSheet
-          job={dupes}
-          onClose={() => {
-            setDupes(undefined);
-            void load();
-          }}
-          onChanged={onAdded}
-        />
-      )}
+      {sheets}
     </section>
   );
 }

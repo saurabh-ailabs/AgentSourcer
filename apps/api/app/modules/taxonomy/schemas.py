@@ -22,3 +22,15 @@ class Title(BaseModel):
     id: UUID
     label: str
     matched: str | None = None
+
+
+class SkillTerms(BaseModel):
+    """A skill's names in every language and the skills next to it (sourcing, AI spec §7.1)."""
+    labels: list[str]
+    related: list[UUID]  # related or broader/narrower, either way
+
+
+class Coords(BaseModel):
+    lat: float
+    lon: float
+    country_code: str

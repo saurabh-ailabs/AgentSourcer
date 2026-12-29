@@ -1,44 +1,54 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { KanbanIcon, LockIcon, UserPlusIcon, UsersIcon } from "lucide-react";
+import { ArrowRightLeftIcon, ChevronDownIcon, FileSpreadsheetIcon, FileUpIcon, KanbanIcon, ListIcon, LockIcon, UserPlusIcon, UsersIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { EmptyState } from "@/components/empty-state";
+import { FormSheet } from "@/components/form-sheet";
 import { Cell, DataTable, Row, RowLink } from "@/components/list-view";
 import { placeLabel } from "@/components/location-fields";
 import { StageChip } from "@/components/stage-chip";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { ImportPanel } from "../candidates/import-panel";
 import { AddCandidateSheet } from "./add-candidate-sheet";
-import { ResumeUploads } from "./resume-uploads";
+import { ResumeUploads, type UploadHandle } from "./resume-uploads";
 
 type Job = Schemas["Job"];
 type Entry = Schemas["JobCandidate"];
 type Stage = Job["process"]["stages"][number];
 
-// A job's candidates: a table (Candidates tab) or one column per stage (Pipeline tab). Every
-// move is a select, so it works by tap and keyboard; drag-and-drop on the board comes later.
+// A job's candidates as a table or a board (one column per stage), switched in place. Moving
+// someone is one Move button (a sheet with stage and status), so it works by tap and keyboard;
+// drag-and-drop on the board comes later.
 export function JobCandidates({
   job,
   entries,
   setEntries,
   canMove,
   view,
+  setView,
 }: {
   job: Job;
   entries: Entry[] | null; // null: the member can't see candidates
   setEntries: (fn: (e: Entry[]) => Entry[]) => void;
   canMove: boolean;
   view: "table" | "board";
+  setView: (v: "table" | "board") => void;
 }) {
   const t = useTranslations("candidates");
   const c = useTranslations("common");
   const locale = useLocale();
   const [adding, setAdding] = useState(false);
+  const [moving, setMoving] = useState<Entry | null>(null);
+  const [over, setOver] = useState(false);
+  const resumes = useRef<UploadHandle>(null);
+  const sheetImport = useRef<{ start: () => void }>(null);
   const stages = job.process.stages;
   const stage = (id: string) => stages.find((s) => s.id === id);
   const open = !job.status.startsWith("closed");
@@ -59,11 +69,35 @@ export function JobCandidates({
   }
 
   if (entries === null) return <EmptyState icon={LockIcon} title={t("noAccessTitle")} body={t("noAccessBody")} />;
-  const addButton = canMove && open && (
-    <Button onClick={() => setAdding(true)}>
-      <UserPlusIcon aria-hidden />
-      {t("add")}
-    </Button>
+  const canAdd = canMove && open;
+  // One Add menu: a single person, a batch of resumes, or a sheet. Resumes can also be dropped anywhere on the tab.
+  const addButton = canAdd && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button>
+          <UserPlusIcon aria-hidden />
+          {t("add")}
+          <ChevronDownIcon aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72">
+        <DropdownMenuItem onSelect={() => setAdding(true)}>
+          <UserPlusIcon aria-hidden />
+          {t("addOne")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => resumes.current?.pick()} className="items-start">
+          <FileUpIcon aria-hidden className="mt-0.5" />
+          <span>
+            <span className="block">{t("upload.pick")}</span>
+            <span className="block text-sm text-muted-foreground">{t("upload.menuHint")}</span>
+          </span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => sheetImport.current?.start()}>
+          <FileSpreadsheetIcon aria-hidden />
+          {t("importSheet")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
   const sheet = adding && <AddCandidateSheet jobId={job.id} onClose={() => setAdding(false)} onAdded={(e) => setEntries((all) => [e, ...all])} />;
   // A resume became a candidate: take the new list from the server (it may have added several).
@@ -71,29 +105,65 @@ export function JobCandidates({
     const { data } = await api.GET("/jobs/{job_id}/candidates", { params: { path: { job_id: job.id } } });
     if (data) setEntries(() => data);
   };
-  const uploads = canMove && open && (
+  const uploads = canAdd && (
     <>
-      <ResumeUploads jobId={job.id} onAdded={() => void reload()} />
-      <ImportPanel target={{ kind: "job", jobId: job.id }} onAdded={() => void reload()} />
+      <ResumeUploads ref={resumes} jobId={job.id} onAdded={() => void reload()} />
+      <ImportPanel ref={sheetImport} compact target={{ kind: "job", jobId: job.id }} onAdded={() => void reload()} />
     </>
+  );
+  // Dropping resumes anywhere on the tab uploads them (only files, not dragged text or links).
+  const drop = canAdd
+    ? {
+        onDragOver: (e: React.DragEvent) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setOver(true);
+        },
+        onDragLeave: (e: React.DragEvent) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+        },
+        onDrop: (e: React.DragEvent) => {
+          if (!e.dataTransfer.files.length) return;
+          e.preventDefault();
+          setOver(false);
+          resumes.current?.upload(e.dataTransfer.files);
+        },
+      }
+    : {};
+  const dropHint = over && (
+    <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-lg border-2 border-dashed border-primary bg-primary-soft/90 text-sm font-medium">
+      {t("upload.dropHere")}
+    </div>
   );
   if (entries.length === 0)
     return (
-      <div className="grid gap-4">
+      <div className="relative grid gap-4" {...drop}>
+        {dropHint}
         {uploads}
         <EmptyState icon={view === "board" ? KanbanIcon : UsersIcon} title={t("emptyTitle")} body={open ? t("emptyBody") : t("closedBody")} action={addButton} />
         {sheet}
       </div>
     );
 
-  const controls = (e: Entry) => <MoveControls entry={e} stages={stages} disabled={!canMove} onMove={(st, su) => void move(e, st, su)} />;
   const where = (e: Entry) =>
     [e.candidate.current_title, e.candidate.current_company, e.candidate.location && placeLabel(e.candidate.location, locale)].filter(Boolean).join(" · ");
+  const statusName = (e: Entry) => stage(e.stage_id)?.statuses.find((x) => x.id === e.status_id)?.name ?? "";
+  const moveButton = (e: Entry) =>
+    canMove && (
+      <Button size="sm" variant="secondary" aria-label={t("moveOf", { name: e.candidate.full_name })} onClick={() => setMoving(e)}>
+        <ArrowRightLeftIcon aria-hidden />
+        <span className="hidden sm:inline">{t("move")}</span>
+      </Button>
+    );
 
   return (
-    <section className="grid gap-3">
+    <section className="relative grid gap-3" {...drop}>
+      {dropHint}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">{t("count", { count: entries.length })}</p>
+        <div className="flex items-center gap-3">
+          <p className="text-sm text-muted-foreground">{t("count", { count: entries.length })}</p>
+          <ViewSwitch view={view} onChange={setView} />
+        </div>
         {addButton}
       </div>
       {uploads}
@@ -101,34 +171,38 @@ export function JobCandidates({
         <DataTable
           columns={[
             { label: t("col.candidate") },
-            { label: t("col.stage"), className: "w-48" },
-            { label: t("col.status"), className: "hidden md:table-cell w-48" },
-            { label: t("col.source"), className: "hidden lg:table-cell" },
+            { label: t("col.stage"), className: "hidden sm:table-cell w-56" },
+            { label: t("col.source"), className: "hidden lg:table-cell w-36" },
             { label: t("col.added"), className: "hidden xl:table-cell w-32" },
+            { label: "", className: "w-12 sm:w-28" },
           ]}
         >
-          {entries.map((e) => (
+          {entries.map((e) => {
+            const st = stage(e.stage_id);
+            return (
               <Row key={e.id}>
-                <Cell>
+                <Cell className="py-3">
                   <RowLink href={`/candidates/${e.candidate_id}`}>{e.candidate.full_name}</RowLink>
-                  <p className="text-xs break-words text-muted-foreground">{where(e)}</p>
-                </Cell>
-                <Cell className="relative z-1">
-                  <StagePick entry={e} stages={stages} disabled={!canMove} onMove={(st) => void move(e, st, null)} />
-                  <div className="mt-1.5 md:hidden">
-                    <StatusPick entry={e} stage={stage(e.stage_id)} disabled={!canMove} onMove={(su) => void move(e, e.stage_id, su)} />
+                  {where(e) && <p className="mt-0.5 text-sm break-words text-muted-foreground">{where(e)}</p>}
+                  {/* Phone: the stage sits under the name so the name gets the full width. */}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 sm:hidden">
+                    {st && <StageChip name={st.name} color={st.color} />}
+                    <span className="text-sm text-muted-foreground">{statusName(e)}</span>
                   </div>
                 </Cell>
-                <Cell className="relative z-1 hidden md:table-cell">
-                  <StatusPick entry={e} stage={stage(e.stage_id)} disabled={!canMove} onMove={(su) => void move(e, e.stage_id, su)} />
+                <Cell className="hidden sm:table-cell">
+                  {st && <StageChip name={st.name} color={st.color} />}
+                  <p className="mt-1 text-sm text-muted-foreground">{statusName(e)}</p>
                 </Cell>
                 <Cell className="hidden text-muted-foreground lg:table-cell">{t(`source.${e.source}`)}</Cell>
                 <Cell className="hidden text-muted-foreground xl:table-cell">{day.format(new Date(e.added_at))}</Cell>
+                <Cell className="relative z-1 text-end">{moveButton(e)}</Cell>
               </Row>
-          ))}
+            );
+          })}
         </DataTable>
       ) : (
-        // Columns scroll sideways on narrow screens; each card keeps its own move controls.
+        // Columns scroll sideways on narrow screens; Move on each card is the tap way to change stage.
         <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
           {stages.map((s) => {
             const here = entries.filter((e) => e.stage_id === s.id);
@@ -136,16 +210,19 @@ export function JobCandidates({
               <section key={s.id} aria-label={s.name} className="flex w-72 shrink-0 snap-start flex-col gap-2 rounded-lg bg-surface-subtle p-2">
                 <h3 className="flex items-center justify-between gap-2 px-1 py-1 text-sm font-medium">
                   <StageChip name={s.name} color={s.color} />
-                  <span className="text-xs tabular-nums text-muted-foreground">{here.length}</span>
+                  <span className="text-sm tabular-nums text-muted-foreground">{here.length}</span>
                 </h3>
                 <ul className="grid gap-2">
                   {here.map((e) => (
                     <li key={e.id} className="relative grid gap-2 rounded-md border bg-surface p-3">
                       <div className="min-w-0">
                         <RowLink href={`/candidates/${e.candidate_id}`}>{e.candidate.full_name}</RowLink>
-                        <p className="text-xs break-words text-muted-foreground">{where(e)}</p>
+                        {where(e) && <p className="mt-0.5 text-sm break-words text-muted-foreground">{where(e)}</p>}
                       </div>
-                      <div className="relative z-1">{controls(e)}</div>
+                      <div className="relative z-1 flex items-center justify-between gap-2">
+                        <span className="text-sm text-muted-foreground">{statusName(e)}</span>
+                        {moveButton(e)}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -154,42 +231,85 @@ export function JobCandidates({
           })}
         </div>
       )}
+      {moving && (
+        <MoveSheet
+          entry={moving}
+          stages={stages}
+          onClose={() => setMoving(null)}
+          onMove={(st, su) => {
+            setMoving(null);
+            void move(moving, st, su);
+          }}
+        />
+      )}
       {sheet}
     </section>
   );
 }
 
-function StagePick({ entry, stages, disabled, onMove }: { entry: Entry; stages: Stage[]; disabled: boolean; onMove: (stageId: string) => void }) {
+function ViewSwitch({ view, onChange }: { view: "table" | "board"; onChange: (v: "table" | "board") => void }) {
   const t = useTranslations("candidates");
   return (
-    <Select aria-label={t("stageOf", { name: entry.candidate.full_name })} value={entry.stage_id} disabled={disabled} onChange={(ev) => onMove(ev.target.value)}>
-      {stages.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.name}
-        </option>
-      ))}
-    </Select>
-  );
-}
-
-function StatusPick({ entry, stage, disabled, onMove }: { entry: Entry; stage?: Stage; disabled: boolean; onMove: (statusId: string) => void }) {
-  const t = useTranslations("candidates");
-  return (
-    <Select aria-label={t("statusOf", { name: entry.candidate.full_name })} value={entry.status_id} disabled={disabled} onChange={(ev) => onMove(ev.target.value)}>
-      {(stage?.statuses ?? []).map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.name}
-        </option>
-      ))}
-    </Select>
-  );
-}
-
-function MoveControls({ entry, stages, disabled, onMove }: { entry: Entry; stages: Stage[]; disabled: boolean; onMove: (stageId: string, statusId: string | null) => void }) {
-  return (
-    <div className="grid gap-1.5">
-      <StagePick entry={entry} stages={stages} disabled={disabled} onMove={(st) => onMove(st, null)} />
-      <StatusPick entry={entry} stage={stages.find((s) => s.id === entry.stage_id)} disabled={disabled} onMove={(su) => onMove(entry.stage_id, su)} />
+    <div role="group" aria-label={t("viewLabel")} className="inline-flex rounded-md border bg-surface p-0.5">
+      {(["table", "board"] as const).map((v) => {
+        const Icon = v === "table" ? ListIcon : KanbanIcon;
+        return (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={view === v}
+            onClick={() => onChange(v)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-sm text-muted-foreground transition-colors duration-(--duration-fast) hover:text-foreground aria-pressed:bg-surface-subtle aria-pressed:font-medium aria-pressed:text-foreground pointer-coarse:h-11"
+          >
+            <Icon className="size-4" aria-hidden />
+            {t(`view.${v}`)}
+          </button>
+        );
+      })}
     </div>
+  );
+}
+
+// The one way to move someone (by tap or keyboard): pick a stage, then its status.
+function MoveSheet({ entry, stages, onClose, onMove }: { entry: Entry; stages: Stage[]; onClose: () => void; onMove: (stageId: string, statusId: string | null) => void }) {
+  const t = useTranslations("candidates");
+  const [stageId, setStageId] = useState(entry.stage_id);
+  const statuses = stages.find((s) => s.id === stageId)?.statuses ?? [];
+  const [statusId, setStatusId] = useState(entry.status_id);
+  const status = statuses.some((x) => x.id === statusId) ? statusId : (statuses.find((x) => x.is_default)?.id ?? statuses[0]?.id ?? "");
+  return (
+    <FormSheet
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={t("moveTitle", { name: entry.candidate.full_name })}
+      submitLabel={t("move")}
+      pending={false}
+      disabled={stageId === entry.stage_id && status === entry.status_id}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onMove(stageId, status || null);
+      }}
+    >
+      <div className="grid gap-1.5">
+        <Label htmlFor="move-stage">{t("col.stage")}</Label>
+        <Select id="move-stage" value={stageId} onChange={(ev) => setStageId(ev.target.value)}>
+          {stages.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="move-status">{t("col.status")}</Label>
+        <Select id="move-status" value={status} onChange={(ev) => setStatusId(ev.target.value)}>
+          {statuses.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+    </FormSheet>
   );
 }

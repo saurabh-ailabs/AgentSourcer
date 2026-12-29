@@ -8,7 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.db import engine
-from app.modules.taxonomy.schemas import Place, Skill, Title
+from app.modules.taxonomy.schemas import Coords, Place, Skill, SkillTerms, Title
 
 _COLUMNS = "geonames_id AS id, name, country_code, timezone"
 
@@ -114,3 +114,41 @@ def get_skills(ids: list[UUID]) -> dict[UUID, Skill]:
         rows = s.execute(text("SELECT id, preferred_label AS label, kind FROM taxonomy.skills"
                               " WHERE id = ANY(:ids)"), {"ids": ids})
         return {r.id: Skill.model_validate(r._mapping) for r in rows}
+
+
+def skill_terms(ids: list[UUID]) -> dict[UUID, SkillTerms]:
+    """Each skill's labels and its neighbours: what counts as a match (labels) or a related
+    skill (0.6 in the pre-score, AI spec §7.1.2)."""
+    if not ids:
+        return {}
+    with Session(engine) as s:
+        labels = s.execute(text("SELECT skill_id, label FROM taxonomy.skill_labels"
+                                " WHERE skill_id = ANY(:ids)"), {"ids": ids}).all()
+        near = s.execute(text(
+            "SELECT parent_id AS a, child_id AS b FROM taxonomy.skill_relations"
+            " WHERE parent_id = ANY(:ids) UNION"
+            " SELECT child_id, parent_id FROM taxonomy.skill_relations WHERE child_id = ANY(:ids)"),
+            {"ids": ids}).all()
+    out = {i: SkillTerms(labels=[], related=[]) for i in ids}
+    for r in labels:
+        out[r.skill_id].labels.append(r.label)
+    for r in near:
+        if r.a in out and r.b not in out[r.a].related:
+            out[r.a].related.append(r.b)
+    return out
+
+
+def title_labels(title_id: UUID) -> list[str]:
+    """A title's names (other names count as the same title, AI spec §3.3)."""
+    with Session(engine) as s:
+        return list(s.execute(text("SELECT DISTINCT label FROM taxonomy.title_labels"
+                                   " WHERE title_id = :t"), {"t": title_id}).scalars())
+
+
+def place_coords(ids: list[int]) -> dict[int, Coords]:
+    if not ids:
+        return {}
+    with Session(engine) as s:
+        rows = s.execute(text("SELECT geonames_id AS id, lat, lon, country_code"
+                              " FROM taxonomy.places WHERE geonames_id = ANY(:ids)"), {"ids": ids})
+        return {r.id: Coords(lat=r.lat, lon=r.lon, country_code=r.country_code) for r in rows}

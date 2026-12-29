@@ -14,6 +14,7 @@ from app.api import (
     platform,
     processes,
     resumes,
+    sourcing,
     taxonomy,
 )
 from app.api.deps import check_csrf
@@ -33,6 +34,7 @@ app.include_router(imports.router, dependencies=[Depends(check_csrf)])
 app.include_router(ai.router, dependencies=[Depends(check_csrf)])
 app.include_router(bank.router, dependencies=[Depends(check_csrf)])
 app.include_router(platform.router, dependencies=[Depends(check_csrf)])
+app.include_router(sourcing.router, dependencies=[Depends(check_csrf)])
 
 # Service errors → HTTP, in one place. Other tenants' rows are invisible (RLS), so they are 404.
 _STATUS = {identity.Forbidden: (403, "You don't have permission to do this"),

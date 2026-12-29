@@ -1,0 +1,63 @@
+import asyncio
+import json
+from collections.abc import AsyncIterator
+from uuid import UUID
+
+from fastapi import APIRouter
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import StreamingResponse
+
+from app.api.deps import Current
+from app.modules.sourcing import service as sourcing
+from app.modules.sourcing.schemas import DecisionIn, Match, Run, RunIn, RunResults, SourcingView
+from app.workers import sourcing_run
+
+router = APIRouter(tags=["sourcing"])
+_DONE = {"completed", "cancelled", "failed"}
+
+
+@router.get("/jobs/{job_id}/sourcing")
+def overview(job_id: UUID, current: Current) -> SourcingView:
+    """The job's Sourcing tab: brief, cost preview and recent runs."""
+    return sourcing.overview(current, job_id)
+
+
+@router.post("/jobs/{job_id}/sourcing/runs", status_code=201)
+def start(job_id: UUID, body: RunIn, current: Current) -> Run:
+    run = sourcing.start_run(current, job_id, body)
+    if current.tenant_id:
+        sourcing_run.delay(str(current.tenant_id), str(run.id))
+    return run
+
+
+@router.get("/sourcing/runs/{run_id}")
+def results(run_id: UUID, current: Current) -> RunResults:
+    return sourcing.results(current, run_id)
+
+
+@router.get("/sourcing/runs/{run_id}/events", response_class=StreamingResponse,
+            responses={200: {"content": {"text/event-stream": {}}}})
+async def events(run_id: UUID, current: Current) -> StreamingResponse:
+    """Live progress (SSE): `data: {"status", "current_step", "stage_counts"}` on each change.
+    Ends when the run is finished, or after 10 minutes."""
+    await run_in_threadpool(sourcing.progress, current, run_id)  # 404 before the stream starts
+
+    async def stream() -> AsyncIterator[str]:
+        seen = None
+        for tick in range(600):
+            now = (await run_in_threadpool(sourcing.progress, current, run_id)).model_dump()
+            if now != seen:
+                seen = now
+                yield f"data: {json.dumps(now)}\n\n"
+            if now["status"] in _DONE:
+                return
+            if tick % 15 == 0:
+                yield ": keep-alive\n\n"
+            await asyncio.sleep(1)
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.post("/sourcing/matches/{match_id}/decision")
+def decide(match_id: UUID, body: DecisionIn, current: Current) -> Match:
+    return sourcing.decide(current, match_id, body)

@@ -519,7 +519,6 @@
     "tabs": {
       "label": "Job sections",
       "overview": "Overview",
-      "pipeline": "Pipeline",
       "candidates": "Candidates",
       "sourcing": "Sourcing",
       "dashboard": "Dashboard",
@@ -638,8 +637,6 @@
       "someone": "Someone",
       "more": "Show full description",
       "less": "Show less",
-      "sourcingTitle": "Sourcing isn't switched on yet",
-      "sourcingBody": "Soon this searches your talent bank first, then free public sources, and returns ranked, explained candidates. You'll see the cost before anything runs.",
       "dashboardTitle": "No numbers yet",
       "dashboardBody": "Funnel, time in stage and source mix for this job appear here once candidates move through it.",
       "skills": "Skills",
@@ -784,8 +781,6 @@
     "closedBody": "This job is closed, so no one new can join it.",
     "noAccessTitle": "You can't see candidates",
     "noAccessBody": "Your role doesn't include viewing candidates. Ask a workspace admin if you need it.",
-    "stageOf": "Stage for {name}",
-    "statusOf": "Status for {name}",
     "col": {
       "candidate": "Candidate",
       "stage": "Stage",
@@ -884,7 +879,9 @@
         "other": "AI parsing didn't work this time. Fill in the rest yourself."
       },
       "history": "Work history from the resume",
-      "historyUnsure": "Parts the resume didn't support were left out."
+      "historyUnsure": "Parts the resume didn't support were left out.",
+      "openFile": "Open {file}",
+      "unsureSummary": "{count, plural, =0 {Check the work history below before adding.} one {Parsing wasn't sure of # field, marked below. Check it against the resume.} other {Parsing wasn't sure of # fields, marked below. Check them against the resume.}}"
     },
     "upload": {
       "label": "Resume upload",
@@ -912,7 +909,10 @@
         "upload_mismatch": "The file changed during upload. Upload it again.",
         "upload_failed": "The upload didn't finish. Upload it again.",
         "unreadable": "The file couldn't be read."
-      }
+      },
+      "menuHint": "PDF, Word or a photo. You can also drop them on this page.",
+      "dropHere": "Drop resumes to add them to this job",
+      "dismissOf": "Dismiss {file}"
     },
     "present": "Present",
     "experience": "Experience",
@@ -943,7 +943,17 @@
       "from": "from",
       "to": "to",
       "empty": "(empty)"
-    }
+    },
+    "move": "Move",
+    "moveOf": "Move {name}",
+    "moveTitle": "Move {name}",
+    "viewLabel": "Show as",
+    "view": {
+      "table": "Table",
+      "board": "Board"
+    },
+    "addOne": "Add one person",
+    "importSheet": "Import a sheet (Excel or CSV)"
   },
   "ai": {
     "title": "AI provider",
@@ -1134,10 +1144,10 @@
       "intoJob": "Into {title}",
       "compare": "Row {n}: details now and in the sheet",
       "fieldCol": "Field",
-      "now": "Now",
-      "sheet": "In the sheet",
-      "willUpdate": "(will change)",
-      "updated": "(changed)",
+      "now": "Now in your workspace",
+      "sheet": "From the sheet",
+      "willUpdate": "will change",
+      "updated": "changed",
       "years": "{n} years",
       "links": "Links",
       "decided": {
@@ -1146,8 +1156,13 @@
       },
       "approved": "{count, plural, one {# candidate updated} other {# candidates updated}}",
       "skipped": "{count, plural, one {# row skipped} other {# rows skipped}}",
-      "failed": "That didn't work. Please try again."
-    }
+      "failed": "That didn't work. Please try again.",
+      "empty": "Not set",
+      "same": "Same",
+      "changeCount": "{count, plural, =0 {Nothing will change} one {# field will change} other {# fields will change}}"
+    },
+    "hide": "Hide {file}",
+    "hidden": "{file} hidden"
   },
   "duplicateRules": {
     "title": "Duplicate rules",
@@ -1357,5 +1372,96 @@
     "banner": "You're in {name} as platform admin. Everything you do here is recorded in its audit log.",
     "backToPlatform": "Back to Platform",
     "leave": "Return to {name}"
+  },
+  "sourcing": {
+    "loading": "Loading sourcing…",
+    "noAccessTitle": "You can't see sourcing for this job",
+    "noAccessBody": "Ask a workspace admin for access to candidates.",
+    "searchesFor": "A run searches your talent bank for",
+    "years": "{min}–{max} years",
+    "workMode": {
+      "onsite": "On-site",
+      "hybrid": "Hybrid",
+      "remote": "Remote"
+    },
+    "mustHave": "Must-have:",
+    "noSkills": "No must-have skills yet. Add them to the job for better matches.",
+    "running": "Sourcing…",
+    "aiOn": "AI ranks the best matches and explains each one. It never rejects or moves anyone: you decide.",
+    "aiOff": "No AI provider is set, so matches are ranked by rules only, without AI explanations. Add a key in Settings → AI.",
+    "fairnessTitle": "Check the job's wording",
+    "fairnessBody": "The job mentions {words}. Sourcing never filters on age, gender, family, religion, caste, nationality, looks or disability, so these words are ignored. Consider removing them from the job.",
+    "sheetTitle": "Source candidates",
+    "sheetBody": "Searches your talent bank for people who fit this job, leaving out anyone already in its pipeline.",
+    "count": "How many matches",
+    "countOption": "Up to {count}",
+    "costTitle": "Cost (visible to the platform admin only)",
+    "costAi": "Up to {cost} of AI use. Bank search itself is free.",
+    "costNone": "Free: no AI is used.",
+    "start": "Start sourcing",
+    "progressTitle": "Sourcing in progress",
+    "step": {
+      "bank": "{count, plural, one {# candidate} other {# candidates}} found in your talent bank",
+      "bankWaiting": "Searching your talent bank",
+      "scored": "{count, plural, one {# candidate} other {# candidates}} scored by rules",
+      "scoredWaiting": "Scoring by skills, title, experience and location",
+      "reranked": "{count, plural, one {# candidate} other {# candidates}} ranked by AI",
+      "rerankedWaiting": "AI ranking (when an AI provider is set)"
+    },
+    "failed": "This run stopped because of an error. Try again; if it keeps failing, tell your admin.",
+    "emptyTitle": "No sourcing runs yet",
+    "emptyBody": "Use Source candidates at the top of the page to find people in your talent bank who fit this job.",
+    "noMatchesTitle": "No matches in your talent bank",
+    "noMatchesBody": "Nobody in the bank fits the must-have skills or title yet. Add more candidates, or widen the job's skills.",
+    "resultsTitle": "{count, plural, one {# match} other {# matches}}",
+    "rulesOnly": "Ranked by rules only",
+    "score": "Match score",
+    "coverage": "Must-have skills",
+    "status": {
+      "present": "found",
+      "partial": "partly",
+      "missing": "missing",
+      "unverified": "not verified"
+    },
+    "noExplanation": "AI explanation unavailable: ranked by skills, title, experience and location.",
+    "reasons": "Why it fits",
+    "concerns": "Concerns",
+    "accept": "Add to pipeline",
+    "inPipeline": "In pipeline",
+    "save": "Save",
+    "reject": "Reject",
+    "undo": "Undo",
+    "state": {
+      "accepted": "Added to pipeline",
+      "saved": "Saved",
+      "rejected": "Rejected",
+      "pending": ""
+    },
+    "rejectedFor": "Rejected: {reason}",
+    "decided": {
+      "accepted": "{name} added to the pipeline",
+      "saved": "{name} saved",
+      "rejected": "{name} rejected"
+    },
+    "rejectTitle": "Reject {name}?",
+    "rejectBody": "The reason helps the next runs. The candidate stays in your talent bank.",
+    "reasonLabel": "Reason",
+    "reason": {
+      "too_junior": "Too junior",
+      "too_senior": "Too senior",
+      "missing_skill": "Missing a skill",
+      "wrong_location": "Wrong location",
+      "wrong_background": "Wrong background",
+      "other": "Other"
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "run_active": "A run for this job is already going.",
+      "job_closed": "This job is closed.",
+      "reason_required": "Pick a reason.",
+      "entry_moved": "They've moved on in the pipeline; undo it there.",
+      "already_in_job": "Already in this job."
+    },
+    "emptyNoRun": "Nobody has sourced for this job yet."
   }
 }
