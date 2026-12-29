@@ -82,7 +82,6 @@ class Run(BaseModel):
     stage_counts: dict[str, int]
     requested_count: int
     ai_used: bool
-    cost_estimate: float
     started_by_name: str
     created_at: datetime
     finished_at: datetime | None
@@ -91,8 +90,9 @@ class Run(BaseModel):
 class Estimate(BaseModel):
     requested_count: int
     ai: bool  # an AI provider is set: results get scores and reasons from it
-    cost_usd: float  # 0 without AI
-    tokens: int
+    # Only the platform admin sees these (None for everyone else); 0 without AI.
+    cost_usd: float | None
+    tokens: int | None
 
 
 class SourcingView(BaseModel):

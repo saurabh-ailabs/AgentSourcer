@@ -108,7 +108,7 @@ Windows notes: run `pnpm` from PowerShell or cmd (its npm shim breaks in Git Bas
 - Never put real candidate data in seeds, tests, fixtures or evals. Use synthetic data.
 
 ### Cost
-- Respect run and tenant caps (SOURCING_AI_SPEC §10.3). Anything that costs credits shows a cost preview and asks for confirmation in the UI.
+- Respect run and tenant caps (SOURCING_AI_SPEC §10.3). Anything that costs credits asks for confirmation in the UI; the cost preview itself is shown only to the platform admin (tenant users never see costs).
 - Cache by content hash where the spec says so (brief, resume parse, synonyms). Use the batch API for bulk, non-urgent work.
 
 ### UI

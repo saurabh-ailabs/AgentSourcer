@@ -2204,9 +2204,9 @@ export interface components {
             /** Ai */
             ai: boolean;
             /** Cost Usd */
-            cost_usd: number;
+            cost_usd: number | null;
             /** Tokens */
-            tokens: number;
+            tokens: number | null;
         };
         /** Event */
         Event: {
@@ -3399,8 +3399,6 @@ export interface components {
             requested_count: number;
             /** Ai Used */
             ai_used: boolean;
-            /** Cost Estimate */
-            cost_estimate: number;
             /** Started By Name */
             started_by_name: string;
             /**

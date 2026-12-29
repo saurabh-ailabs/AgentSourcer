@@ -173,8 +173,9 @@ function RunSheet({ open, onOpenChange, view, jobId, onStarted }: { open: boolea
   const [count, setCount] = useState(50);
   const [pending, setPending] = useState(false);
   // The estimate is for 50; cost grows with the count (the AI reads up to twice as many).
-  const cost = (view.estimate.cost_usd * count) / view.estimate.requested_count;
-  const money = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(Math.max(cost, 0.01));
+  // Only the platform admin gets a cost from the API; nobody else sees one.
+  const cost = view.estimate.cost_usd === null ? null : (view.estimate.cost_usd * count) / view.estimate.requested_count;
+  const money = cost === null ? "" : new Intl.NumberFormat(locale, { style: "currency", currency: "USD", maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(Math.max(cost, 0.01));
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setPending(true);
@@ -196,10 +197,12 @@ function RunSheet({ open, onOpenChange, view, jobId, onStarted }: { open: boolea
         </Select>
       </div>
       <Fairness flags={view.brief.fairness_flags} />
-      <div className="grid gap-1 rounded-md border bg-surface-subtle p-3 text-sm">
-        <p className="font-medium">{t("costTitle")}</p>
-        <p className="text-muted-foreground">{view.estimate.ai ? t("costAi", { cost: money }) : t("costNone")}</p>
-      </div>
+      {cost !== null && (
+        <div className="grid gap-1 rounded-md border bg-surface-subtle p-3 text-sm">
+          <p className="font-medium">{t("costTitle")}</p>
+          <p className="text-muted-foreground">{view.estimate.ai ? t("costAi", { cost: money }) : t("costNone")}</p>
+        </div>
+      )}
     </FormSheet>
   );
 }

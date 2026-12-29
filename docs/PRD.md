@@ -128,7 +128,7 @@ Built-in roles (tenants can clone them and create custom roles):
 - Each job belongs to one BU. BUs drive dashboard slicing and data scope.
 
 ### 5.6 Audit log screen
-- Tenant admins see a log of every sensitive action (the list in §13 Security) plus sign-ins, settings changes, role changes, process edits, sourcing runs and credit spend.
+- Tenant admins see a log of every sensitive action (the list in §13 Security) plus sign-ins, settings changes, role changes, process edits and sourcing runs. Credit spend is visible to the platform admin only.
 - Filter by user, action, object (job, candidate, process) and date; export to CSV.
 - Nobody in the tenant can edit or delete entries. Platform support access (§5.1) is logged here too, so the tenant sees it.
 - Entries are kept for at least 1 year (longer if the tenant's retention policy says so).
@@ -242,7 +242,7 @@ Built-in roles (tenants can clone them and create custom roles):
 ### 7.1 User flow
 1. The recruiter clicks **Source candidates** on a job (or on an event for all its jobs).
 2. **Review the brief** (pre-filled, editable): parsed must-haves, nice-to-haves, experience, locations, platforms, extra instructions, the number of candidates wanted (default 50), and the search depth (*Bank only* / *Standard* / *Deep*).
-3. **Cost preview:** "estimated ~N external credits". The tenant's quota is shown.
+3. **Confirm:** the run is confirmed before it starts. The cost estimate ("estimated ~N external credits", AI usage) is shown **only to the platform admin**; tenant users never see costs.
 4. Run in the background, with live progress: *Searching Talent Bank → found 32 → searching external sources → 120 raw → deduplicated 85 → scored → top 50 ready*. Results stream in as they are scored. The user can leave the page and gets a notification when it finishes.
 5. **Results screen:** a ranked list showing match score, a one-line "why", must-have coverage chips (✅/⚠️/❌), source badges (Bank / External + platform), and a freshness date. On desktop, selecting a candidate opens a **split review** panel beside the list with the full explanation and evidence (tablet: side sheet; phone: full page).
 6. Actions per candidate or in bulk: **Accept → added to the job pipeline** in the first stage automatically (no manual tagging), **Reject** with a quick reason, **Save to bank only**, **Open profile**.
@@ -415,7 +415,7 @@ Identity (name, emails, phones, profile URLs, each tagged with its source) · he
 - **Sharing follows the provider's licence:** contact details are shared across tenants (§8.2) only when the source's licence allows it (§9.2 licence flags). Otherwise they are kept in the private bank of the tenant whose run fetched them.
 - Contact lookups count in the run's cost preview (§7.1) and credit caps.
 - Caching at every layer: query → results (with a time-to-live), profile URL → profile, JD hash → brief.
-- Per-run and per-tenant credit caps, with a cost estimate before each run.
+- Per-run and per-tenant credit caps, with a cost estimate before each run (shown to the platform admin only).
 - **Free-tier limits:** search APIs allow a fixed number of free queries a day. Queries are cached (above) and each tenant gets a daily share, so one tenant cannot use up the platform's free quota.
 
 ### 9.5 Compliance and legal
@@ -493,7 +493,7 @@ All dashboards can be filtered by date range, BU, team, owner, job, and event, a
 - **Long-running work never blocks the user:** sourcing, imports, and parsing run in the background with progress indicators and notifications (in-app and email).
 - **Explain everything:** every AI output can be expanded to its "why" and evidence.
 - **Bulk-first:** multi-select and bulk actions on every list.
-- **Undo** for destructive and bulk actions; confirmation for anything that costs credits.
+- **Undo** for destructive and bulk actions; confirmation for anything that costs credits (the cost itself is shown to the platform admin only).
 - Keyboard shortcuts for power users (move stage, next candidate). Shortcuts are an extra; every action also works by touch.
 - Accessibility to WCAG 2.1 AA.
 - Empty states that teach (for example, "No processes yet → start from a template").

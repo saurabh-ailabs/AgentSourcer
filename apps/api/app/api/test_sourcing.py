@@ -19,6 +19,7 @@ from app.api.test_jobs import setup, skill_id
 from app.api.test_jobs import taxonomy as taxonomy  # noqa: F401 (fixture)
 from app.api.test_org import MUMBAI, add_member, sign_in
 from app.api.test_org import places as places  # noqa: F401 (fixture)
+from app.api.test_platform import make_platform_admin
 from app.api.test_processes import set_role
 from app.core.config import settings
 from app.core.tenant import tenant_session
@@ -106,7 +107,7 @@ def test_run_without_ai_ranks_by_rules(client: TestClient) -> None:
     b = sourcing_job(client, ws)
     view = client.get(f"/jobs/{b}/sourcing").json()
     assert view["can_run"] and view["estimate"] == {"requested_count": 50, "ai": False,
-                                                    "cost_usd": 0, "tokens": 0}
+                                                    "cost_usd": None, "tokens": None}
     assert [k["label"] for k in view["brief"]["must_have"]] == ["SQL"]
 
     results = run(client, b)
@@ -144,7 +145,9 @@ def test_ai_rerank_is_grounded_fair_and_ignores_injected_text(
 
     b = sourcing_job(client, ws)
     view = client.get(f"/jobs/{b}/sourcing").json()
-    assert view["estimate"]["ai"] and view["estimate"]["cost_usd"] > 0
+    assert view["estimate"]["ai"] and view["estimate"]["cost_usd"] is None  # not for tenants
+    make_platform_admin(ws["user"])
+    assert client.get(f"/jobs/{b}/sourcing").json()["estimate"]["cost_usd"] > 0
     results = run(client, b)
     got = by_name(results)
     assert results["run"]["ai_used"]

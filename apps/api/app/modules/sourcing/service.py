@@ -124,7 +124,7 @@ def estimate(tenant_id: UUID, n: int) -> Estimate:
 
 
 _RUN = ("SELECT r.id, r.job_id, r.status, r.current_step, r.stage_counts, r.requested_count,"
-        " r.ai_used, r.cost_estimate, r.started_by, r.created_at, r.finished_at"
+        " r.ai_used, r.started_by, r.created_at, r.finished_at"
         " FROM sourcing.runs r")
 
 
@@ -133,7 +133,7 @@ def _runs(s: Session, where: str, params: dict[str, Any]) -> list[Run]:
     names = identity.names(s, list({r.started_by for r in rows if r.started_by}))
     return [Run(id=r.id, job_id=r.job_id, status=r.status, current_step=r.current_step,
                 stage_counts=r.stage_counts, requested_count=r.requested_count,
-                ai_used=r.ai_used, cost_estimate=float(r.cost_estimate),
+                ai_used=r.ai_used,
                 started_by_name=names.get(r.started_by, ""), created_at=r.created_at,
                 finished_at=r.finished_at) for r in rows]
 
@@ -153,7 +153,10 @@ def overview(current: CurrentSession, job_id: UUID) -> SourcingView:
         job = workspace.visible_job(s, current, job_id)
         runs = _runs(s, " WHERE r.job_id = :j ORDER BY r.created_at DESC LIMIT 10",
                      {"j": job_id})
-    return SourcingView(brief=brief_of(job), estimate=estimate(tenant_id, 50), runs=runs,
+    cost = estimate(tenant_id, 50)
+    if not identity.is_platform_admin(current.user_id):  # cost is the platform owner's business
+        cost = cost.model_copy(update={"cost_usd": None, "tokens": None})
+    return SourcingView(brief=brief_of(job), estimate=cost, runs=runs,
                         can_run=identity.has_permission(current, "sourcing.run")
                         and not job.status.startswith("closed"))
 
