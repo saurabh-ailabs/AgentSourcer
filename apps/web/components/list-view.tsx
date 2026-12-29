@@ -45,11 +45,17 @@ export function FilterBar<K extends string>({
           </button>
         ))}
       </div>
-      <div className="pb-3 sm:w-64 sm:shrink-0 sm:py-2">
-        <div className="relative">
-          <SearchIcon className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input type="search" aria-label={searchLabel} placeholder={searchLabel} value={search} onChange={(e) => onSearch(e.target.value)} className="ps-9" />
-        </div>
+      <SearchField label={searchLabel} value={search} onChange={onSearch} className="pb-3 sm:w-64 sm:shrink-0 sm:py-2" />
+    </div>
+  );
+}
+
+export function SearchField({ label, value, onChange, className }: { label: string; value: string; onChange: (q: string) => void; className?: string }) {
+  return (
+    <div className={className}>
+      <div className="relative">
+        <SearchIcon className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Input type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} className="ps-9" />
       </div>
     </div>
   );

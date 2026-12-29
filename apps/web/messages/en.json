@@ -125,7 +125,8 @@
     "copyOf": "{name} (copy)",
     "saved": "Changes saved",
     "loading": "Loading…",
-    "actionsColumn": "Actions"
+    "actionsColumn": "Actions",
+    "noMatch": "Nothing matches your search."
   },
   "settings": {
     "title": "Settings",
@@ -180,7 +181,8 @@
     "yourProfile": "Edit your profile",
     "bu": "Business unit",
     "buNone": "None",
-    "buHint": "Used when their role can only see their business unit."
+    "buHint": "Used when their role can only see their business unit.",
+    "search": "Search name, email or ID"
   },
   "units": {
     "add": "Add business unit",
@@ -195,7 +197,8 @@
     "deleted": "{name} deleted",
     "emptyTitle": "No business units yet",
     "emptyBody": "Add your first unit, such as Engineering or Sales. Jobs and dashboards are grouped by them.",
-    "subCount": "{count, plural, =0 {No sub-units} one {# sub-unit} other {# sub-units}}"
+    "subCount": "{count, plural, =0 {No sub-units} one {# sub-unit} other {# sub-units}}",
+    "search": "Search business units"
   },
   "teams": {
     "add": "Create team",
@@ -212,7 +215,8 @@
     "leadLabel": "Lead: {name}",
     "deleted": "{name} deleted",
     "emptyTitle": "No teams yet",
-    "emptyBody": "Create a team to share jobs and events with the people who work on them."
+    "emptyBody": "Create a team to share jobs and events with the people who work on them.",
+    "search": "Search teams"
   },
   "location": {
     "city": "City",
@@ -304,7 +308,8 @@
       "salary_view": "See salary ranges on jobs and candidates' expected pay.",
       "data_export": "Download lists of candidates, jobs and reports as files.",
       "audit_view": "See who changed what, and when, across the workspace."
-    }
+    },
+    "search": "Search roles"
   },
   "profile": {
     "title": "Your details",
