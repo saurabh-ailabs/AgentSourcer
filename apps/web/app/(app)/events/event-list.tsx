@@ -20,11 +20,13 @@ export function EventStatusBadge({ status }: { status: Event["status"] }) {
   return <StatusBadge icon={icon} label={t(status)} tone={status === "active" ? "info" : "muted"} />;
 }
 
-// "10–12 Jan 2027" from plain dates; read as UTC so no timezone shifts the day.
+// "Mar 12, 2027 – Mar 14, 2027" from plain dates; read as UTC so no timezone shifts the day.
+// Not Intl formatRange: Node and browsers put different invisible spaces around its dash, so the
+// server's HTML and the browser's render disagree (a hydration error).
 export function dateRange(start: string | null, end: string | null, locale: string) {
   const fmt = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
-  if (start && end) return fmt.formatRange(new Date(start), new Date(end));
-  return start ? fmt.format(new Date(start)) : end ? fmt.format(new Date(end)) : null;
+  const days = [start, end].filter((d): d is string => !!d);
+  return days.length ? [...new Set(days)].map((d) => fmt.format(new Date(d))).join(" – ") : null;
 }
 
 export function EventList({ events, canCreate, lists }: { events: Event[]; canCreate: boolean; lists: EventLists }) {
