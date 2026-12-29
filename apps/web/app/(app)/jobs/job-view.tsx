@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { CalendarDaysIcon, ChartColumnIcon, ChevronDownIcon, KanbanIcon, PencilIcon, SparklesIcon, UsersIcon } from "lucide-react";
+import { CalendarDaysIcon, ChartColumnIcon, ChevronDownIcon, PencilIcon, SparklesIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { cn } from "cn";
 import { EmptyState } from "@/components/empty-state";
@@ -15,6 +15,7 @@ import { StageChip, type StageColor } from "@/components/stage-chip";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useUrlTab } from "@/lib/use-url-tab";
+import { JobCandidates } from "./job-candidates";
 import { JobForm } from "./job-form";
 import { JobStatusBadge } from "./job-list";
 
@@ -37,13 +38,15 @@ const DOT: Record<StageColor, string> = {
 };
 
 // The job page: read by default, Edit swaps in the form (Figma "Job · view" / "Job · edit").
-export function JobView({ job: initial, history, updated, events, tab: startTab, ...lists }: Lists & { job: Job; history: JobHistoryItem[]; updated: string; events: Schemas["Event"][]; tab?: string | string[] }) {
+export function JobView({ job: initial, history, updated, events, candidates, canMove, tab: startTab, ...lists }: Lists & { job: Job; history: JobHistoryItem[]; updated: string; events: Schemas["Event"][]; candidates: Schemas["JobCandidate"][] | null; canMove: boolean; tab?: string | string[] }) {
   const t = useTranslations("jobs");
   const v = useTranslations("jobs.view");
   const locale = useLocale();
   const [job, setJob] = useState(initial);
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useUrlTab<Tab>(TABS, startTab);
+  const [entries, setEntries] = useState(candidates);
+  const updateEntries = (fn: (e: Schemas["JobCandidate"][]) => Schemas["JobCandidate"][]) => setEntries((e) => (e ? fn(e) : e));
 
   if (editing)
     return (
@@ -117,7 +120,6 @@ export function JobView({ job: initial, history, updated, events, tab: startTab,
             ))}
           </p>
           <div className="flex gap-2 sm:hidden [&>*:last-child]:flex-1">{actions}</div>
-          {/* shortcut: counts stay 0 until pipelines exist (talent bank step); then read them per stage. */}
           <ol aria-label={v("pipeline")} className="flex gap-2 overflow-x-auto [scrollbar-width:none] sm:gap-0 sm:divide-x">
             {stages.map((s) => (
               <li key={s.id} className="grid w-28 shrink-0 gap-0.5 rounded-md bg-surface-subtle px-3 py-2 sm:w-auto sm:min-w-0 sm:flex-1 sm:shrink sm:rounded-none sm:bg-transparent sm:py-1 sm:first:ps-0">
@@ -125,7 +127,7 @@ export function JobView({ job: initial, history, updated, events, tab: startTab,
                   <span aria-hidden className={cn("size-2 shrink-0 rounded-full", DOT[s.color])} />
                   <span className="truncate">{s.name}</span>
                 </span>
-                <span className="text-lg font-semibold tabular-nums">0</span>
+                <span className="text-lg font-semibold tabular-nums">{entries ? entries.filter((e) => e.stage_id === s.id).length : "–"}</span>
               </li>
             ))}
           </ol>
@@ -239,8 +241,9 @@ export function JobView({ job: initial, history, updated, events, tab: startTab,
             </div>
           </div>
         )}
-        {tab === "pipeline" && <EmptyState icon={KanbanIcon} title={v("pipelineTitle")} body={v("pipelineBody")} />}
-        {tab === "candidates" && <EmptyState icon={UsersIcon} title={v("candidatesTitle")} body={v("candidatesBody")} />}
+        {(tab === "pipeline" || tab === "candidates") && (
+          <JobCandidates job={job} entries={entries} setEntries={updateEntries} canMove={canMove} view={tab === "pipeline" ? "board" : "table"} />
+        )}
         {tab === "sourcing" && <EmptyState icon={SparklesIcon} title={v("sourcingTitle")} body={v("sourcingBody")} />}
         {tab === "dashboard" && <EmptyState icon={ChartColumnIcon} title={v("dashboardTitle")} body={v("dashboardBody")} />}
         {tab === "activity" && <Activity items={history} />}

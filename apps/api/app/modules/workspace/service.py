@@ -13,6 +13,7 @@ from app.modules.identity import service as identity
 from app.modules.identity.service import Access, Conflict, CurrentSession, Forbidden, NotFound
 from app.modules.taxonomy import service as taxonomy
 from app.modules.workspace.schemas import (
+    CandidateEntry,
     DetailField,
     Event,
     EventField,
@@ -25,9 +26,13 @@ from app.modules.workspace.schemas import (
     JobHistoryEntry,
     JobIn,
     JobProcess,
+    MoveIn,
+    Note,
+    PipelineEntry,
     Process,
     ProcessIn,
     ProcessStatus,
+    Source,
     Stage,
     StageChange,
     StageIn,
@@ -273,9 +278,12 @@ _JOB = ("SELECT j.*, p.id AS process_id, p.name AS process_name, v.version,"
         " JOIN workspace.process_versions v ON v.id = j.process_version_id"
         " JOIN workspace.processes p ON p.id = v.process_id"
         " JOIN workspace.process_versions lv ON lv.id = p.current_version_id"
-        " WHERE (:all OR j.owner_id = :me OR j.bu_id = ANY(:bus) OR j.team_id = ANY(:teams)"
-        "  OR EXISTS (SELECT 1 FROM workspace.job_members m WHERE m.job_id = j.id"
-        "   AND m.user_id = :me))")
+        " WHERE ")
+# Who sees a job: whole-workspace access, its owner, its unit or team, or a hiring manager.
+_JOB_SEES = ("(:all OR j.owner_id = :me OR j.bu_id = ANY(:bus) OR j.team_id = ANY(:teams)"
+             " OR EXISTS (SELECT 1 FROM workspace.job_members m WHERE m.job_id = j.id"
+             " AND m.user_id = :me))")
+_JOB += _JOB_SEES
 _GROUPS: dict[JobField, tuple[str, ...]] = {
     "title": ("title",), "description": ("description",), "experience": ("exp_min", "exp_max"),
     "work_mode": ("work_mode",), "locations": ("locations",), "openings": ("openings",),
@@ -670,3 +678,126 @@ def event_history(current: CurrentSession, event_id: UUID) -> list[EventHistoryE
             "at": e.at, "actor_name": e.actor_name, "action": e.action.removeprefix("event."),
             "fields": [f for f in e.metadata.get("fields", "").split(",") if f],
             "job_title": titles.get(e.metadata.get("job", ""))}) for e in entries][::-1]
+
+
+# --- Pipelines (PRD §6.3–§6.4) ---------------------------------------------------------------
+# A candidate sits in a job's process at one stage and status. Functions taking a Session run
+# in the caller's transaction (intake adds the candidate and the entry together).
+
+_ENTRY = ("SELECT id, job_id, candidate_id, stage_id, status_id, outcome, source, added_at,"
+          " stage_entered_at FROM workspace.pipeline_entries")
+_OUTCOME = {"hired": "hired", "rejected": "rejected"}  # DATA_MODEL A.1; anything else: active
+
+
+def visible_job(s: Session, current: CurrentSession, job_id: UUID) -> Job:
+    """The job if the member can see it, else NotFound."""
+    return _job(s, current, job_id)
+
+
+def _entry(s: Session, where: str, params: dict[str, Any]) -> Any:
+    row = s.execute(text(_ENTRY + where), params).first()
+    if row is None:
+        raise NotFound
+    return row
+
+
+def add_to_pipeline(s: Session, current: CurrentSession, job_id: UUID, candidate_id: UUID,
+                    source: Source) -> PipelineEntry:
+    """Into the job's first stage at its default status (PRD §6.4)."""
+    if _job(s, current, job_id).status.startswith("closed"):
+        raise Conflict("job_closed")
+    first = s.execute(text(
+        "SELECT st.id, st.type, su.id AS status_id FROM workspace.jobs j"
+        " JOIN workspace.stages st ON st.process_version_id = j.process_version_id"
+        " JOIN workspace.statuses su ON su.stage_id = st.id AND su.is_default"
+        " WHERE j.id = :j ORDER BY st.position LIMIT 1"), {"j": job_id}).one()
+    entry_id = s.execute(text(
+        "INSERT INTO workspace.pipeline_entries (id, tenant_id, job_id, candidate_id, stage_id,"
+        " status_id, outcome, source, added_by) VALUES (:id, :t, :j, :c, :st, :su, :o, :src, :u)"
+        " ON CONFLICT (job_id, candidate_id) DO NOTHING RETURNING id"),
+        {"id": uuid7(), "t": current.tenant_id, "j": job_id, "c": candidate_id, "st": first.id,
+         "su": first.status_id, "o": _OUTCOME.get(first.type, "active"), "src": source,
+         "u": current.user_id}).scalar()
+    if entry_id is None:
+        raise Conflict("already_in_job")
+    s.execute(text("INSERT INTO workspace.stage_moves (tenant_id, pipeline_entry_id, to_stage_id,"
+                   " to_status_id, moved_by) VALUES (:t, :e, :st, :su, :u)"),
+              {"t": current.tenant_id, "e": entry_id, "st": first.id, "su": first.status_id,
+               "u": current.user_id})
+    return PipelineEntry(**_entry(s, " WHERE id = :id", {"id": entry_id})._mapping)
+
+
+def pipeline(s: Session, current: CurrentSession, job_id: UUID) -> list[PipelineEntry]:
+    # shortcut: the whole pipeline at once; page it when a job holds a few thousand candidates.
+    _job(s, current, job_id)
+    rows = s.execute(text(_ENTRY + " WHERE job_id = :j ORDER BY added_at DESC"), {"j": job_id})
+    return [PipelineEntry(**r._mapping) for r in rows]
+
+
+def move(s: Session, current: CurrentSession, entry_id: UUID, body: MoveIn) -> PipelineEntry:
+    """Move to a stage (and status) of the job's own process; every move is recorded."""
+    if not identity.has_permission(current, "pipeline.move"):
+        raise Forbidden
+    e = _entry(s, " WHERE id = :id FOR UPDATE", {"id": entry_id})
+    _job(s, current, e.job_id)
+    to = s.execute(text(
+        "SELECT st.type, su.id AS status_id FROM workspace.jobs j"
+        " JOIN workspace.stages st ON st.process_version_id = j.process_version_id"
+        " JOIN workspace.statuses su ON su.stage_id = st.id"
+        " WHERE j.id = :j AND st.id = :st"
+        "  AND (su.id = :su OR (CAST(:su AS uuid) IS NULL AND su.is_default))"),
+        {"j": e.job_id, "st": body.stage_id, "su": body.status_id}).first()
+    if to is None:
+        raise Conflict("invalid_stage")
+    if (body.stage_id, to.status_id) != (e.stage_id, e.status_id):
+        s.execute(text(
+            "UPDATE workspace.pipeline_entries SET stage_id = :st, status_id = :su, outcome = :o,"
+            " stage_entered_at = CASE WHEN stage_id = :st THEN stage_entered_at ELSE now() END,"
+            " last_activity_at = now() WHERE id = :id"),
+            {"st": body.stage_id, "su": to.status_id, "o": _OUTCOME.get(to.type, "active"),
+             "id": entry_id})
+        s.execute(text(
+            "INSERT INTO workspace.stage_moves (tenant_id, pipeline_entry_id, from_stage_id,"
+            " from_status_id, to_stage_id, to_status_id, moved_by)"
+            " VALUES (:t, :e, :fst, :fsu, :st, :su, :u)"),
+            {"t": current.tenant_id, "e": entry_id, "fst": e.stage_id, "fsu": e.status_id,
+             "st": body.stage_id, "su": to.status_id, "u": current.user_id})
+    return PipelineEntry(**_entry(s, " WHERE id = :id", {"id": entry_id})._mapping)
+
+
+def candidate_entries(s: Session, current: CurrentSession,
+                      candidate_id: UUID) -> list[CandidateEntry]:
+    """The candidate's jobs that the member can see."""
+    rows = s.execute(text(
+        "SELECT e.id, e.job_id, j.title AS job_title, st.name AS stage_name,"
+        " st.color AS stage_color, su.name AS status_name, e.outcome, e.added_at"
+        " FROM workspace.pipeline_entries e JOIN workspace.jobs j ON j.id = e.job_id"
+        " JOIN workspace.stages st ON st.id = e.stage_id"
+        " JOIN workspace.statuses su ON su.id = e.status_id"
+        " WHERE e.candidate_id = :c AND " + _JOB_SEES + " ORDER BY e.added_at DESC"),
+        {**_scope_params(identity.access(current)), "c": candidate_id}).all()
+    return [CandidateEntry(**r._mapping) for r in rows]
+
+
+def in_any_pipeline(s: Session, candidate_id: UUID) -> bool:
+    return bool(s.execute(text("SELECT EXISTS (SELECT 1 FROM workspace.pipeline_entries"
+                               " WHERE candidate_id = :c)"), {"c": candidate_id}).scalar())
+
+
+def add_note(s: Session, current: CurrentSession, candidate_id: UUID, body: str) -> Note:
+    note_id = uuid7()
+    s.execute(text("INSERT INTO workspace.notes (id, tenant_id, candidate_id, author_id, body)"
+                   " VALUES (:id, :t, :c, :u, :b)"),
+              {"id": note_id, "t": current.tenant_id, "c": candidate_id, "u": current.user_id,
+               "b": body})
+    return next(n for n in notes(s, candidate_id) if n.id == note_id)
+
+
+def notes(s: Session, candidate_id: UUID) -> list[Note]:
+    # shortcut: every note at once; page them when a candidate passes a few hundred.
+    rows = s.execute(text("SELECT id, author_id, body, created_at FROM workspace.notes"
+                          " WHERE candidate_id = :c ORDER BY created_at DESC"),
+                     {"c": candidate_id}).all()
+    who = identity.names(s, list({r.author_id for r in rows}))
+    return [Note(id=r.id, author_id=r.author_id, author_name=who.get(r.author_id, ""),
+                 body=r.body, created_at=r.created_at) for r in rows]
