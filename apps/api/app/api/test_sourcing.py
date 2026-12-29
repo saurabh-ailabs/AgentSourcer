@@ -26,6 +26,8 @@ from app.core.tenant import tenant_session
 from app.modules.bank.pool import summary_compact
 from app.modules.bank.schemas import PoolExperience, PoolProfile, PoolSkill
 from app.modules.llm import service as llm
+from app.modules.sourcing import scoring
+from app.modules.sourcing.schemas import Features
 from app.modules.sourcing.service import fairness_flags
 
 PERMS = (*EVERYTHING, "sourcing.run")
@@ -224,3 +226,68 @@ def test_permissions_and_other_workspaces(client: TestClient) -> None:
     assert client.get(f"/sourcing/runs/{run_id}/events").status_code == 404
     assert client.post(f"/sourcing/matches/{match_id}/decision",
                        json={"decision": "accepted"}).status_code == 404
+
+
+def test_weights_learn_from_reasons_and_decisions() -> None:
+    w = scoring.after_reject(dict(scoring.WEIGHTS), "too_junior")
+    assert w["experience"] > scoring.WEIGHTS["experience"] and abs(sum(w.values()) - 1) < 1e-3
+    assert scoring.after_reject(dict(scoring.WEIGHTS), "other") == scoring.WEIGHTS
+    for _ in range(40):  # never past the bounds, however many rejects
+        w = scoring.after_reject(w, "missing_skill")
+    assert max(w.values()) <= scoring.HIGH + 1e-3 and min(w.values()) >= scoring.LOW - 1e-3
+
+    def f(location: float) -> Features:
+        return Features(must_have=1, title=1, experience=0.5, semantic=None, nice_to_have=None,
+                        location=location, recency=0.5)
+    moved = scoring.after_batch(dict(scoring.WEIGHTS), [f(1.0), f(0.9)], [f(0.1)])
+    assert moved["location"] > scoring.WEIGHTS["location"]  # the only feature that separates
+    assert scoring.after_batch(dict(scoring.WEIGHTS), [f(1)], []) == scoring.WEIGHTS
+
+
+def test_learning_find_more_and_bulk_accept(client: TestClient) -> None:
+    ws = setup(client, PERMS)
+    other_job, _ = people(client, ws)
+    b = sourcing_job(client, ws)
+    first = run(client, b)
+    run_id = first["run"]["id"]
+    assert not first["learned"]
+    ravi = by_name(first)["Ravi Kumar"]
+    r = client.post(f"/sourcing/matches/{ravi['id']}/decision",
+                    json={"decision": "rejected", "reason": "wrong_background"})
+    assert r.status_code == 200, r.text
+    with tenant_session(ws["tenant"]) as s:
+        w = s.execute(text("SELECT weights FROM sourcing.score_weights")).scalar_one()
+    assert w["title"] > scoring.WEIGHTS["title"]
+    assert client.get(f"/sourcing/runs/{run_id}").json()["learned"]
+
+    # Find more: a new data engineer joined the bank; nobody shown before comes back.
+    assert add(client, other_job, candidate={"full_name": "Kiran Iyer", **TWIN}).status_code == 201
+    r = client.post(f"/sourcing/runs/{run_id}/more")
+    assert r.status_code == 201, r.text
+    more = client.get(f"/sourcing/runs/{r.json()['id']}").json()
+    assert more["run"]["parent_run_id"] == run_id and more["run"]["status"] == "completed"
+    names = [m["full_name"] for m in more["matches"]]
+    assert len(names) == len(set(names)) and set(names) == set(by_name(first)) | {"Kiran Iyer"}
+    assert more["run"]["stage_counts"]["results"] == 1
+    assert client.post(f"/sourcing/runs/{run_id}/more").status_code == 409  # not the latest
+
+    # Accept the top 2 pending ones in one go, then undo both.
+    child = more["run"]["id"]
+    assert client.post(f"/sourcing/runs/{child}/accept", json={}).status_code == 422
+    r = client.post(f"/sourcing/runs/{child}/accept", json={"top": 2})
+    assert r.status_code == 200, r.text
+    accepted = r.json()["match_ids"]
+    pending = [m for m in more["matches"] if m["decision"] == "pending"]
+    assert accepted == [m["id"] for m in pending[:2]]
+    assert len(client.get(f"/jobs/{b}/candidates").json()) == 2
+    r = client.post(f"/sourcing/runs/{child}/accept/undo", json={"match_ids": accepted})
+    assert sorted(r.json()["match_ids"]) == sorted(accepted)
+    assert client.get(f"/jobs/{b}/candidates").json() == []
+    assert client.post(f"/sourcing/runs/{child}/accept",
+                       json={"min_score": 100}).json()["match_ids"] == []
+
+    setup(client, PERMS)  # another workspace
+    assert client.post(f"/sourcing/runs/{child}/more").status_code == 404
+    assert client.post(f"/sourcing/runs/{child}/accept", json={"top": 1}).status_code == 404
+    assert client.post(f"/sourcing/runs/{child}/accept/undo",
+                       json={"match_ids": accepted}).status_code == 404

@@ -4,13 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { AlertTriangleIcon, BookmarkIcon, CheckIcon, CircleDashedIcon, CircleHelpIcon, LoaderIcon, SparklesIcon, XIcon } from "lucide-react";
+import { AlertTriangleIcon, BookmarkIcon, CheckCheckIcon, CheckIcon, CircleDashedIcon, CircleHelpIcon, LoaderIcon, SlidersHorizontalIcon, SparklesIcon, XIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { cn } from "cn";
 import { EmptyState } from "@/components/empty-state";
 import { FormSheet } from "@/components/form-sheet";
 import { placeLabel } from "@/components/location-fields";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
@@ -36,6 +37,7 @@ export function JobSourcing({ jobId, runOpen, setRunOpen, onAccepted }: { jobId:
   const [failed, setFailed] = useState(false);
   const [run, setRun] = useState<Run | null>(null);
   const [matches, setMatches] = useState<Match[] | null>(null);
+  const [learned, setLearned] = useState(false);
   const stream = useRef<EventSource | null>(null);
 
   const loadResults = useCallback(async (id: string) => {
@@ -43,6 +45,7 @@ export function JobSourcing({ jobId, runOpen, setRunOpen, onAccepted }: { jobId:
     if (data) {
       setRun(data.run);
       setMatches(data.matches);
+      setLearned(data.learned);
     }
   }, []);
 
@@ -100,7 +103,23 @@ export function JobSourcing({ jobId, runOpen, setRunOpen, onAccepted }: { jobId:
           {t("failed")}
         </p>
       )}
-      {run?.status === "completed" && matches && <Results run={run} matches={matches} setMatches={setMatches} onAccepted={onAccepted} />}
+      {run?.status === "completed" && matches && (
+        <Results
+          run={run}
+          matches={matches}
+          learned={learned}
+          reload={() => loadResults(run.id)}
+          onAccepted={onAccepted}
+          onFindMore={
+            view.can_run
+              ? (r) => {
+                  setView({ ...view, runs: [r, ...view.runs] });
+                  follow(r);
+                }
+              : undefined
+          }
+        />
+      )}
       {!run && <EmptyState icon={SparklesIcon} title={t("emptyTitle")} body={view.can_run ? t("emptyBody") : t("emptyNoRun")} />}
       <RunSheet
         open={runOpen}
@@ -234,16 +253,51 @@ function RunProgress({ run }: { run: Run }) {
   );
 }
 
-function Results({ run, matches, setMatches, onAccepted }: { run: Run; matches: Match[]; setMatches: (m: Match[]) => void; onAccepted: () => void }) {
+function Results({
+  run,
+  matches,
+  learned,
+  reload,
+  onAccepted,
+  onFindMore,
+}: {
+  run: Run;
+  matches: Match[];
+  learned: boolean;
+  reload: () => Promise<void>;
+  onAccepted: () => void;
+  onFindMore?: (r: Run) => void;
+}) {
   const t = useTranslations("sourcing");
   const [rejecting, setRejecting] = useState<Match | null>(null);
-  if (!matches.length) return <EmptyState icon={SparklesIcon} title={t("noMatchesTitle")} body={t("noMatchesBody")} />;
+  const [bulk, setBulk] = useState(false);
+  const [finding, setFinding] = useState(false);
 
-  const replace = (m: Match) => setMatches(matches.map((x) => (x.id === m.id ? m : x)));
+  async function findMore() {
+    setFinding(true);
+    const { data, error } = await api.POST("/sourcing/runs/{run_id}/more", { params: { path: { run_id: run.id } } });
+    setFinding(false);
+    if (!data) return toast.error(t(`errors.${errorCode(error)}`));
+    onFindMore?.(data);
+  }
+  const more = onFindMore && (
+    <Button variant="ai" onClick={() => void findMore()} disabled={finding}>
+      <SparklesIcon aria-hidden />
+      {t("findMore")}
+    </Button>
+  );
+  if (!matches.length)
+    return (
+      <div className="grid gap-3">
+        <EmptyState icon={SparklesIcon} title={t("noMatchesTitle")} body={t("noMatchesBody")} action={more} />
+      </div>
+    );
+
+  // A decision can re-rank the rest (§7.6), so read the list again after each one.
   async function decide(m: Match, decision: Match["decision"], reason?: Reason, undo = true) {
     const { data, error } = await api.POST("/sourcing/matches/{match_id}/decision", { params: { path: { match_id: m.id } }, body: { decision, reason: reason ?? null } });
     if (!data) return toast.error(t(`errors.${errorCode(error)}`));
-    replace(data);
+    await reload();
     if (decision === "accepted" || m.decision === "accepted") onAccepted();
     if (undo && decision !== "pending")
       toast.success(t(`decided.${decision}`, { name: m.full_name }), {
@@ -251,19 +305,104 @@ function Results({ run, matches, setMatches, onAccepted }: { run: Run; matches: 
       });
   }
 
+  async function acceptMany(body: { top: number | null; min_score: number | null }) {
+    const { data, error } = await api.POST("/sourcing/runs/{run_id}/accept", { params: { path: { run_id: run.id } }, body });
+    if (!data) return toast.error(t(`errors.${errorCode(error)}`));
+    setBulk(false);
+    await reload();
+    onAccepted();
+    const ids = data.match_ids;
+    if (!ids.length) return toast.info(t("bulk.none"));
+    toast.success(t("bulk.done", { count: ids.length }), {
+      duration: 10_000,
+      action: {
+        label: t("undo"),
+        onClick: () =>
+          void api.POST("/sourcing/runs/{run_id}/accept/undo", { params: { path: { run_id: run.id } }, body: { match_ids: ids } }).then(async ({ data: back, error: e }) => {
+            if (!back) return toast.error(t(`errors.${errorCode(e)}`));
+            await reload();
+            onAccepted();
+          }),
+      },
+    });
+  }
+
+  const pending = matches.filter((m) => m.decision === "pending" && !m.in_pipeline).length;
   return (
     <section className="grid gap-3">
-      <h2 className="text-sm font-medium">
-        {t("resultsTitle", { count: matches.length })}
-        {!run.ai_used && <span className="ms-2 font-normal text-muted-foreground">{t("rulesOnly")}</span>}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="grid gap-0.5">
+          <h2 className="text-sm font-medium">
+            {t("resultsTitle", { count: matches.length })}
+            {!run.ai_used && <span className="ms-2 font-normal text-muted-foreground">{t("rulesOnly")}</span>}
+          </h2>
+          {learned && (
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <SlidersHorizontalIcon className="size-3.5 shrink-0" aria-hidden />
+              {t("learned")}
+            </p>
+          )}
+        </div>
+        {pending > 0 && (
+          <Button variant="secondary" onClick={() => setBulk(true)}>
+            <CheckCheckIcon aria-hidden />
+            {t("bulk.open")}
+          </Button>
+        )}
+      </div>
       <ol className="grid gap-3">
         {matches.map((m) => (
           <MatchCard key={m.id} m={m} onDecide={(d) => (d === "rejected" ? setRejecting(m) : void decide(m, d))} />
         ))}
       </ol>
+      {more && (
+        <div className="grid justify-items-center gap-2 rounded-lg border border-dashed p-4 text-center">
+          <p className="text-sm text-muted-foreground">{t("findMoreBody")}</p>
+          {more}
+        </div>
+      )}
       {rejecting && <RejectSheet m={rejecting} onClose={() => setRejecting(null)} onReject={(r) => { setRejecting(null); void decide(rejecting, "rejected", r); }} />}
+      {bulk && <BulkSheet pending={pending} onClose={() => setBulk(false)} onAccept={async (b) => void (await acceptMany(b))} />}
     </section>
+  );
+}
+
+// Accept top N, or everyone at or above a score (§7.1 step 7). One action, undo for 10 seconds.
+function BulkSheet({ pending, onClose, onAccept }: { pending: number; onClose: () => void; onAccept: (b: { top: number | null; min_score: number | null }) => Promise<void> }) {
+  const t = useTranslations("sourcing");
+  const [mode, setMode] = useState<"top" | "score">("top");
+  const [top, setTop] = useState(Math.min(10, pending));
+  const [score, setScore] = useState(70);
+  const [busy, setBusy] = useState(false);
+  return (
+    <FormSheet
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={t("bulk.title")}
+      description={t("bulk.body", { count: pending })}
+      submitLabel={t("bulk.submit")}
+      pending={busy}
+      onSubmit={(e) => {
+        e.preventDefault();
+        setBusy(true);
+        void onAccept(mode === "top" ? { top, min_score: null } : { top: null, min_score: score }).finally(() => setBusy(false));
+      }}
+    >
+      <fieldset className="grid gap-3">
+        <legend className="sr-only">{t("bulk.title")}</legend>
+        <label className="flex min-h-11 flex-wrap items-center gap-2 text-sm md:min-h-9">
+          <input type="radio" name="bulk" checked={mode === "top"} onChange={() => setMode("top")} className="size-4 accent-primary" />
+          {t("bulk.top")}
+          <Input type="number" aria-label={t("bulk.topCount")} min={1} max={pending} value={top} disabled={mode !== "top"} onChange={(e) => setTop(Math.max(1, Math.min(pending, Number(e.target.value) || 1)))} className="w-20" />
+        </label>
+        <label className="flex min-h-11 flex-wrap items-center gap-2 text-sm md:min-h-9">
+          <input type="radio" name="bulk" checked={mode === "score"} onChange={() => setMode("score")} className="size-4 accent-primary" />
+          {t("bulk.score")}
+          <Input type="number" aria-label={t("bulk.minScore")} min={0} max={100} value={score} disabled={mode !== "score"} onChange={(e) => setScore(Math.max(0, Math.min(100, Number(e.target.value) || 0)))} className="w-20" />
+        </label>
+      </fieldset>
+      <p className="text-sm text-muted-foreground">{t("bulk.note")}</p>
+    </FormSheet>
   );
 }
 

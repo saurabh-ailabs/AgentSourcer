@@ -223,3 +223,52 @@ def final(feature: float, llm: int | None) -> int:
     if llm is None:
         return round(100 * feature)
     return round(0.4 * 100 * feature + 0.6 * llm)
+
+
+# --- Learning from decisions (§7.6, no LLM) ------------------------------------------------
+
+# Which feature a reject reason points at. "other" points at none.
+REASON_FEATURES = {"too_junior": ["experience"], "too_senior": ["experience"],
+                   "missing_skill": ["must_have"], "wrong_location": ["location"],
+                   "wrong_background": ["title", "semantic"]}
+LOW, HIGH = 0.02, 0.50
+LEARN_EVERY = 5  # decisions between two comparisons of accepted and rejected candidates
+
+
+def bounded(weights: dict[str, float]) -> dict[str, float]:
+    """Each weight within [LOW, HIGH], summing to 1 (a few rounds: renormalising can push a
+    clamped weight back out)."""
+    w = dict(weights)
+    for _ in range(10):
+        total = sum(w.values())
+        w = {k: v / total for k, v in w.items()}
+        if all(LOW - 1e-9 <= v <= HIGH + 1e-9 for v in w.values()):
+            break
+        w = {k: min(HIGH, max(LOW, v)) for k, v in w.items()}
+    return {k: round(v, 4) for k, v in w.items()}
+
+
+def after_reject(weights: dict[str, float], reason: str | None) -> dict[str, float]:
+    """A reject reason makes its feature count 15% more."""
+    keys = REASON_FEATURES.get(reason or "", [])
+    if not keys:
+        return weights
+    return bounded({k: v * (1.15 if k in keys else 1) for k, v in weights.items()})
+
+
+def after_batch(weights: dict[str, float], accepted: list[Features],
+                rejected: list[Features]) -> dict[str, float]:
+    """Move weights 10% toward the features where accepted candidates score higher than
+    rejected ones. Needs both groups."""
+    if not accepted or not rejected:
+        return weights
+
+    def mean(group: list[Features], k: str) -> float:
+        values = [getattr(f, k) for f in group]
+        return sum(v if v is not None else NEUTRAL for v in values) / len(values)
+
+    gaps = {k: max(0.0, mean(accepted, k) - mean(rejected, k)) for k in weights}
+    total = sum(gaps.values())
+    if total == 0:
+        return weights
+    return bounded({k: 0.9 * v + 0.1 * gaps[k] / total for k, v in weights.items()})

@@ -4563,6 +4563,157 @@
         }
       }
     },
+    "/sourcing/runs/{run_id}/more": {
+      "post": {
+        "tags": [
+          "sourcing"
+        ],
+        "summary": "Find More",
+        "description": "Find more: a new run continuing this one, without anyone it already showed.",
+        "operationId": "find_more_sourcing_runs__run_id__more_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sourcing/runs/{run_id}/accept": {
+      "post": {
+        "tags": [
+          "sourcing"
+        ],
+        "summary": "Accept Many",
+        "description": "Accept top N / all above a score, in one go. Returns the matches accepted.",
+        "operationId": "accept_many_sourcing_runs__run_id__accept_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkAcceptIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchIds"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sourcing/runs/{run_id}/accept/undo": {
+      "post": {
+        "tags": [
+          "sourcing"
+        ],
+        "summary": "Undo Accept",
+        "operationId": "undo_accept_sourcing_runs__run_id__accept_undo_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchIds"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchIds"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -5317,6 +5468,39 @@
           "related"
         ],
         "title": "BriefSkill"
+      },
+      "BulkAcceptIn": {
+        "properties": {
+          "top": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top"
+          },
+          "min_score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Score"
+          }
+        },
+        "type": "object",
+        "title": "BulkAcceptIn",
+        "description": "Accept top N, or all above a score, or both (the top N of those above it)."
       },
       "BusinessUnit": {
         "properties": {
@@ -8451,6 +8635,24 @@
         ],
         "title": "Match"
       },
+      "MatchIds": {
+        "properties": {
+          "match_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Match Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "match_ids"
+        ],
+        "title": "MatchIds"
+      },
       "Me": {
         "properties": {
           "user": {
@@ -9707,6 +9909,18 @@
             "type": "boolean",
             "title": "Ai Used"
           },
+          "parent_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Run Id"
+          },
           "started_by_name": {
             "type": "string",
             "title": "Started By Name"
@@ -9738,6 +9952,7 @@
           "stage_counts",
           "requested_count",
           "ai_used",
+          "parent_run_id",
           "started_by_name",
           "created_at",
           "finished_at"
@@ -9774,12 +9989,17 @@
             },
             "type": "array",
             "title": "Matches"
+          },
+          "learned": {
+            "type": "boolean",
+            "title": "Learned"
           }
         },
         "type": "object",
         "required": [
           "run",
-          "matches"
+          "matches",
+          "learned"
         ],
         "title": "RunResults"
       },

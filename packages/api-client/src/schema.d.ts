@@ -1637,6 +1637,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sourcing/runs/{run_id}/more": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find More
+         * @description Find more: a new run continuing this one, without anyone it already showed.
+         */
+        post: operations["find_more_sourcing_runs__run_id__more_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sourcing/runs/{run_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Many
+         * @description Accept top N / all above a score, in one go. Returns the matches accepted.
+         */
+        post: operations["accept_many_sourcing_runs__run_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sourcing/runs/{run_id}/accept/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo Accept */
+        post: operations["undo_accept_sourcing_runs__run_id__accept_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1916,6 +1973,16 @@ export interface components {
             synonyms: string[];
             /** Related */
             related: string[];
+        };
+        /**
+         * BulkAcceptIn
+         * @description Accept top N, or all above a score, or both (the top N of those above it).
+         */
+        BulkAcceptIn: {
+            /** Top */
+            top?: number | null;
+            /** Min Score */
+            min_score?: number | null;
         };
         /** BusinessUnit */
         BusinessUnit: {
@@ -2943,6 +3010,11 @@ export interface components {
             /** In Pipeline */
             in_pipeline: boolean;
         };
+        /** MatchIds */
+        MatchIds: {
+            /** Match Ids */
+            match_ids: string[];
+        };
         /** Me */
         Me: {
             user: components["schemas"]["User"];
@@ -3401,6 +3473,8 @@ export interface components {
             requested_count: number;
             /** Ai Used */
             ai_used: boolean;
+            /** Parent Run Id */
+            parent_run_id: string | null;
             /** Started By Name */
             started_by_name: string;
             /**
@@ -3430,6 +3504,8 @@ export interface components {
             run: components["schemas"]["Run"];
             /** Matches */
             matches: components["schemas"]["Match"][];
+            /** Learned */
+            learned: boolean;
         };
         /**
          * SavedSearch
@@ -7290,6 +7366,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Match"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_more_sourcing_runs__run_id__more_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_many_sourcing_runs__run_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkAcceptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchIds"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_accept_sourcing_runs__run_id__accept_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchIds"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchIds"];
                 };
             };
             /** @description Validation Error */
