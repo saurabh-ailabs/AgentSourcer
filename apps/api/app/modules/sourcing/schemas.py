@@ -13,6 +13,7 @@ Decision = Literal["pending", "accepted", "rejected", "saved"]
 RejectReason = Literal["too_junior", "too_senior", "missing_skill", "wrong_location",
                        "wrong_background", "other"]
 CoverageStatus = Literal["present", "partial", "missing", "unverified"]
+Depth = Literal["bank", "standard"]
 
 
 class BriefSkill(BaseModel):
@@ -71,7 +72,9 @@ class CoverageItem(BaseModel):
 
 class RunIn(BaseModel):
     requested_count: int = Field(50, ge=10, le=100)
-    depth: Literal["bank"] = "bank"  # standard and deep come with external sources
+    # bank: the talent bank only. standard: also the free public sources when the bank has
+    # too few strong matches. deep comes with the deep review.
+    depth: Depth = "bank"
 
 
 class Run(BaseModel):
@@ -81,6 +84,7 @@ class Run(BaseModel):
     current_step: str | None
     stage_counts: dict[str, int]
     requested_count: int
+    depth: Depth
     ai_used: bool
     parent_run_id: UUID | None  # set on a "Find more" run: it continues that run
     started_by_name: str
@@ -122,6 +126,7 @@ class Match(BaseModel):
     decision: Decision
     decision_reason: RejectReason | None
     in_pipeline: bool
+    sources: list[str]  # where the person was found: bank, github, stackexchange, orcid
 
 
 class RunResults(BaseModel):

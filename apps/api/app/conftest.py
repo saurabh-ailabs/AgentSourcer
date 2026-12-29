@@ -18,6 +18,7 @@ def _test_db(url: str) -> str:
 # drops and rebuilds the schema, so it must never touch the dev database.
 settings.database_url = _test_db(settings.database_url)
 settings.migration_database_url = _test_db(settings.migration_database_url)
+settings.shared_database_url = _test_db(settings.shared_database_url)
 # Same for Redis: a separate db, emptied per run, so rate-limit counters don't carry over.
 settings.redis_url = str(make_url(settings.redis_url).set(database="15"))
 # Files go to their own bucket; no LLM key unless a test sets one (no real AI calls in tests).

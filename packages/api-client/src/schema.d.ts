@@ -1694,6 +1694,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status
+         * @description External sources for sourcing: whether the workspace added its own GitHub token.
+         */
+        get: operations["status_settings_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/sources/github": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Github Token
+         * @description Checked with GitHub before it's saved (encrypted). 409 invalid_token if GitHub refuses.
+         */
+        put: operations["set_github_token_settings_sources_github_put"];
+        post?: never;
+        /**
+         * Remove Github Token
+         * @description Back to GitHub's free limits.
+         */
+        delete: operations["remove_github_token_settings_sources_github_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -2441,6 +2485,17 @@ export interface components {
             /** Recency */
             recency: number | null;
         };
+        /** GithubStatus */
+        GithubStatus: {
+            /** Has Token */
+            has_token: boolean;
+            /** Last4 */
+            last4: string | null;
+            /** Updated By Name */
+            updated_by_name: string | null;
+            /** Updated At */
+            updated_at: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -3009,6 +3064,8 @@ export interface components {
             decision_reason: ("too_junior" | "too_senior" | "missing_skill" | "wrong_location" | "wrong_background" | "other") | null;
             /** In Pipeline */
             in_pipeline: boolean;
+            /** Sources */
+            sources: string[];
         };
         /** MatchIds */
         MatchIds: {
@@ -3471,6 +3528,11 @@ export interface components {
             };
             /** Requested Count */
             requested_count: number;
+            /**
+             * Depth
+             * @enum {string}
+             */
+            depth: "bank" | "standard";
             /** Ai Used */
             ai_used: boolean;
             /** Parent Run Id */
@@ -3495,9 +3557,9 @@ export interface components {
             /**
              * Depth
              * @default bank
-             * @constant
+             * @enum {string}
              */
-            depth: "bank";
+            depth: "bank" | "standard";
         };
         /** RunResults */
         RunResults: {
@@ -3619,6 +3681,10 @@ export interface components {
             raw_label: string;
             /** Evidence */
             evidence: string | null;
+        };
+        /** SourcesStatus */
+        SourcesStatus: {
+            github: components["schemas"]["GithubStatus"];
         };
         /**
          * SourcingView
@@ -3853,6 +3919,11 @@ export interface components {
             label: string;
             /** Matched */
             matched?: string | null;
+        };
+        /** TokenIn */
+        TokenIn: {
+            /** Token */
+            token: string;
         };
         /** TokenOnly */
         TokenOnly: {
@@ -7476,6 +7547,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_settings_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcesStatus"];
+                };
+            };
+        };
+    };
+    set_github_token_settings_sources_github_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcesStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_github_token_settings_sources_github_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcesStatus"];
                 };
             };
         };

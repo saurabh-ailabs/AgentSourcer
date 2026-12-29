@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
@@ -260,3 +260,34 @@ class PoolProfile(BaseModel):
     experiences: list[PoolExperience]
     education: list[PoolEducation]
     updated_at: datetime
+
+
+class ExternalSkill(BaseModel):
+    skill_id: UUID  # a brief skill the source showed evidence for
+    label: str
+    evidence: str
+
+
+class ExternalProfile(BaseModel):
+    """A person found on a public source, already mapped to the bank's shape (§4.2).
+    Public profile data only: no contact details (see connectors' licence notes)."""
+    connector_key: str
+    external_id: str
+    url: str  # the profile page; the dedupe key (§6)
+    full_name: str
+    headline: str | None = None
+    current_title: str | None = None
+    current_company: str | None = None
+    place_id: int | None = None
+    country_code: str | None = None
+    skills: list[ExternalSkill] = []
+    links: list[str] = []  # other public pages (a website)
+    raw: dict[str, Any] = {}  # the fields kept from the source, for provenance
+    can_share: bool = False  # the source's licence allows the common bank
+    retention_days: int = 365
+
+
+class Stored(BaseModel):
+    candidate_id: UUID
+    connector_key: str
+    new: bool  # a profile created now (not one already in the bank)

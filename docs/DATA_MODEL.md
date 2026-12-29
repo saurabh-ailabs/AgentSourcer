@@ -355,9 +355,9 @@ bank.profile_links
   url · url_normalized · IX (url_normalized)                 -- dedupe key (§6.4)
 
 bank.source_records                             -- where each profile came from (§8.3, §9.2)
-  id PK · tenant_id? · profile_id FK · connector_key · external_id? · url?
+  id PK · tenant_id? · profile_id FK · connector_key · external_id · url?
   fetched_at · raw jsonb · licence_can_share bool · retention_until? date
-  U (connector_key, external_id) · IX (profile_id) · IX (retention_until)
+  U (tenant_id, connector_key, external_id) NULLS NOT DISTINCT · IX (profile_id) · IX (retention_until)
 
 bank.contact_points                             -- §9.4
   id PK · tenant_id?                            -- NULL only if the source licence allows sharing
@@ -522,6 +522,7 @@ sourcing.score_weights                          -- §7.6 feedback learning
 ```
 connectors.connector_configs                    -- tenant_id NULL = platform default
   id PK · tenant_id? · connector_key · enabled bool · credentials_encrypted bytea? · key_id?
+  last4? · updated_by? · updated_at             -- shown in Settings → Sources; the token never is
   settings jsonb · daily_query_share? int       -- tenant's share of free-tier limits (§9.4)
   U (tenant_id, connector_key) NULLS NOT DISTINCT
 

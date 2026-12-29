@@ -10,6 +10,8 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://app:app@localhost:5432/app"
     migration_database_url: str = "postgresql+psycopg://owner:owner@localhost:5432/app"
+    # Writes the common bank (rows with tenant_id NULL) and nothing else (DATA_MODEL §2.4).
+    shared_database_url: str = "postgresql+psycopg://shared_writer:shared_writer@localhost:5432/app"
     redis_url: str = "redis://localhost:6379/0"
 
     # Links in emails point here (the web app).
