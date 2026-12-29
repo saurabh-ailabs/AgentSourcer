@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -33,7 +34,8 @@ type Labels = { skills: Option[]; places: Option[] };
 
 // The talent bank (PRD §8.5): everyone in the workspace the member may see, searched and
 // filtered on the server, picked in the table and acted on in bulk.
-export function TalentBank({ options: initial, jobs, saved: initialSaved, userId }: { options: Options; jobs: Job[]; saved: Saved[]; userId: string }) {
+// With `pool`, the list is that pool's members (its page): the pool stays in the filter.
+export function TalentBank({ options: initial, jobs, saved: initialSaved, userId, pool }: { options: Options; jobs: Job[]; saved: Saved[]; userId: string; pool?: Schemas["Pool"] }) {
   const t = useTranslations("bank");
   const c = useTranslations("common");
   const o = useTranslations("candidates.origin");
@@ -41,7 +43,9 @@ export function TalentBank({ options: initial, jobs, saved: initialSaved, userId
   const router = useRouter();
   const [options, setOptions] = useState(initial);
   const [saved, setSaved] = useState(initialSaved);
-  const [filter, setFilter] = useState<Filter>(EMPTY);
+  const fixed = (f: Filter): Filter => (pool && !f.pool_ids.includes(pool.id) ? { ...f, pool_ids: [pool.id, ...f.pool_ids] } : f);
+  const base = fixed(EMPTY);
+  const [filter, setFilter] = useState<Filter>(base);
   const [labels, setLabels] = useState<Labels>({ skills: [], places: [] });
   const [q, setQ] = useState(""); // typed now; becomes filter.q after a pause
   const [offset, setOffset] = useState(0);
@@ -50,7 +54,7 @@ export function TalentBank({ options: initial, jobs, saved: initialSaved, userId
   const [reload, setReload] = useState(0);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [allMatching, setAllMatching] = useState(false);
-  const [sheet, setSheet] = useState<"filters" | "job" | "tags" | "pool" | "pools" | "save" | "saved" | null>(null);
+  const [sheet, setSheet] = useState<"filters" | "job" | "tags" | "pool" | "save" | "saved" | null>(null);
   const [describing, setDescribing] = useState(false);
   const day = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
 
@@ -65,7 +69,8 @@ export function TalentBank({ options: initial, jobs, saved: initialSaved, userId
   }, [q]);
 
   // A new filter starts at the first page with nothing picked.
-  const apply = (f: Filter, l: Labels = labels) => {
+  const apply = (raw: Filter, l: Labels = labels) => {
+    const f = fixed(raw);
     setFilter(f);
     setQ(f.q);
     setLabels(l);
@@ -135,7 +140,8 @@ export function TalentBank({ options: initial, jobs, saved: initialSaved, userId
   const allOnPage = pageIds.length > 0 && pageIds.every((id) => picked.has(id));
   const count = allMatching ? total : picked.size;
   const selection = allMatching ? { filter, ids: [] } : { ids: [...picked], filter: null };
-  const filtered = JSON.stringify({ ...filter, q: "" }) !== JSON.stringify(EMPTY) || filter.q !== "";
+  const filtered = JSON.stringify({ ...filter, q: "" }) !== JSON.stringify(base) || filter.q !== "";
+  const [jobAll, setJobAll] = useState(false); // "Add everyone to a job" on a pool's page
 
   const toggle = (id: string) => {
     setAllMatching(false);
@@ -172,7 +178,7 @@ export function TalentBank({ options: initial, jobs, saved: initialSaved, userId
     toast.success(t("exported", { count }));
   }
 
-  const chips = activeChips(filter, labels, options, userId, t, o, (f, l) => apply(f, l));
+  const chips = activeChips(filter, labels, options, userId, t, o, (f, l) => apply(f, l), pool?.id);
   const years = (m: number | null | undefined) => (m ? t("years", { count: Math.round(m / 1.2) / 10 }) : "");
   const where = (r: (typeof rows)[number]) => [r.current_title, r.current_company].filter(Boolean).join(" · ");
 
@@ -186,23 +192,31 @@ export function TalentBank({ options: initial, jobs, saved: initialSaved, userId
             {t("filters")}
             {chips.length > 0 && <span className="rounded-sm bg-surface-subtle px-1.5 text-xs tabular-nums">{chips.length}</span>}
           </Button>
-          {saved.length > 0 && (
+          {pool && options.can_edit && total > 0 && (
+            <Button variant="secondary" onClick={() => { setJobAll(true); setSheet("job"); }} aria-haspopup="dialog">
+              <BriefcaseIcon aria-hidden />
+              {t("addAllToJob")}
+            </Button>
+          )}
+          {!pool && saved.length > 0 && (
             <Button variant="ghost" onClick={() => setSheet("saved")} aria-haspopup="dialog">
               <BookmarkIcon aria-hidden />
               {t("savedSearches")}
               {newTotal > 0 && <span className="rounded-sm bg-primary-soft px-1.5 text-xs font-medium tabular-nums text-primary-text">{t("newCount", { count: newTotal })}</span>}
             </Button>
           )}
-          {filtered && (
+          {!pool && filtered && (
             <Button variant="ghost" onClick={() => setSheet("save")} aria-haspopup="dialog">
               <BookmarkPlusIcon aria-hidden />
               {t("saveSearch")}
             </Button>
           )}
-          {options.can_edit && options.pools.length > 0 && (
-            <Button variant="ghost" onClick={() => setSheet("pools")} aria-haspopup="dialog">
-              <FolderIcon aria-hidden />
-              {t("managePools")}
+          {!pool && (
+            <Button variant="ghost" asChild>
+              <Link href="/candidates/pools">
+                <FolderIcon aria-hidden />
+                {t("poolsLink", { count: options.pools.length })}
+              </Link>
             </Button>
           )}
           {options.ai && (
@@ -285,7 +299,7 @@ export function TalentBank({ options: initial, jobs, saved: initialSaved, userId
             {c("loading")}
           </p>
         ) : total === 0 && !filtered ? (
-          <EmptyState icon={UsersIcon} title={t("emptyTitle")} body={t("emptyBody")} />
+          <EmptyState icon={pool ? FolderIcon : UsersIcon} title={t(pool ? "poolEmptyTitle" : "emptyTitle")} body={t(pool ? "poolEmptyBody" : "emptyBody")} />
         ) : total === 0 ? (
           <NoMatch>
             {t("noMatch")}{" "}
@@ -362,9 +376,8 @@ export function TalentBank({ options: initial, jobs, saved: initialSaved, userId
       </div>
 
       {sheet === "filters" && <FiltersSheet filter={filter} labels={labels} options={options} userId={userId} onClose={() => setSheet(null)} onApply={(f, l) => { apply(f, l); setSheet(null); }} />}
-      {sheet === "job" && <AddToJobSheet jobs={jobs} selection={selection} count={count} onClose={() => setSheet(null)} onDone={() => { setSheet(null); clearPick(); }} />}
+      {sheet === "job" && <AddToJobSheet jobs={jobs} selection={jobAll ? { filter, ids: [] } : selection} count={jobAll ? Math.min(total, 500) : count} onClose={() => { setSheet(null); setJobAll(false); }} onDone={() => { setSheet(null); setJobAll(false); clearPick(); }} />}
       {sheet === "pool" && <PoolSheet pools={options.pools} selection={selection} count={count} onClose={() => setSheet(null)} onDone={() => { setSheet(null); clearPick(); void refresh(); }} onUndone={() => void refresh()} />}
-      {sheet === "pools" && <PoolsSheet pools={options.pools} onClose={() => setSheet(null)} onChanged={() => void refresh()} onDeleted={(id) => filter.pool_ids.includes(id) && apply({ ...filter, pool_ids: filter.pool_ids.filter((x) => x !== id) })} />}
       {sheet === "save" && <SaveSearchSheet filter={filter} teams={options.teams} onClose={() => setSheet(null)} onDone={() => { setSheet(null); void reloadSaved(); }} />}
       {sheet === "saved" && <SavedSheet saved={saved} onOpen={openSaved} onClose={() => setSheet(null)} onChanged={() => void reloadSaved()} />}
       {sheet === "tags" && <TagsSheet tags={options.tags} selection={selection} count={count} onClose={() => setSheet(null)} onDone={() => { setSheet(null); clearPick(); void refresh(); }} onUndone={() => void refresh()} />}
@@ -397,7 +410,7 @@ function Tags({ tags, className }: { tags: Schemas["Tag"][]; className?: string 
 type T = ReturnType<typeof useTranslations>;
 
 // Each active filter as a chip that removes it.
-function activeChips(f: Filter, l: Labels, options: Options, userId: string, t: T, o: T, set: (f: Filter, l: Labels) => void) {
+function activeChips(f: Filter, l: Labels, options: Options, userId: string, t: T, o: T, set: (f: Filter, l: Labels) => void, fixedPool?: string) {
   const out: { key: string; label: string; remove: () => void }[] = [];
   for (const s of l.skills.filter((s) => f.skill_ids.includes(s.id)))
     out.push({ key: `s${s.id}`, label: s.label, remove: () => set({ ...f, skill_ids: f.skill_ids.filter((x) => x !== s.id) }, { ...l, skills: l.skills.filter((x) => x.id !== s.id) }) });
@@ -411,7 +424,7 @@ function activeChips(f: Filter, l: Labels, options: Options, userId: string, t: 
     const name = options.tags.find((tg) => tg.id === id)?.name ?? "";
     out.push({ key: `t${id}`, label: t("tagChip", { name }), remove: () => set({ ...f, tag_ids: f.tag_ids.filter((y) => y !== id) }, l) });
   }
-  for (const id of f.pool_ids) {
+  for (const id of f.pool_ids.filter((x) => x !== fixedPool)) {
     const name = options.pools.find((p) => p.id === id)?.name ?? "";
     out.push({ key: `l${id}`, label: t("poolChip", { name }), remove: () => set({ ...f, pool_ids: f.pool_ids.filter((y) => y !== id) }, l) });
   }
@@ -655,7 +668,7 @@ function AddToJobSheet({ jobs, selection, count, onClose, onDone }: { jobs: Job[
           <Select id="bank-job" value={jobId} onChange={(e) => setJobId(e.target.value)}>
             {open.map((j) => (
               <option key={j.id} value={j.id}>
-                {j.title}
+                {j.events.length ? `${j.title} · ${j.events.map((e) => e.name).join(", ")}` : j.title}
               </option>
             ))}
           </Select>
@@ -874,77 +887,6 @@ function SavedSheet({ saved, onOpen, onClose, onChanged }: { saved: Saved[]; onO
           </li>
         ))}
       </ul>
-    </FormSheet>
-  );
-}
-
-// Rename or delete pools; deleting keeps the candidates and can be undone.
-function PoolsSheet({ pools, onClose, onChanged, onDeleted }: { pools: Schemas["Pool"][]; onClose: () => void; onChanged: () => void; onDeleted: (id: string) => void }) {
-  const t = useTranslations("bank");
-  const c = useTranslations("common");
-
-  async function rename(pool: Schemas["Pool"], input: HTMLInputElement) {
-    const name = input.value.trim().replace(/\s+/g, " ");
-    if (!name || name === pool.name) {
-      input.value = pool.name;
-      return;
-    }
-    const { error } = await api.PATCH("/bank/pools/{pool_id}", { params: { path: { pool_id: pool.id } }, body: { name } });
-    if (error) {
-      input.value = pool.name;
-      return toast.error(t((error as { detail?: unknown }).detail === "name_taken" ? "errors.nameTaken" : "errors.generic"));
-    }
-    onChanged();
-    toast.success(t("poolRenamed", { name }));
-  }
-
-  async function remove(pool: Schemas["Pool"]) {
-    const { data } = await api.DELETE("/bank/pools/{pool_id}", { params: { path: { pool_id: pool.id } } });
-    if (!data) return toast.error(t("errors.generic"));
-    onClose(); // the open sheet would block the toast's Undo
-    onDeleted(pool.id);
-    onChanged();
-    toast.success(t("poolDeleted", { name: pool.name }), {
-      duration: 10_000,
-      action: {
-        label: c("undo"),
-        onClick: async () => {
-          const made = (await api.POST("/bank/pools", { body: { name: pool.name } })).data;
-          if (made && data.candidate_ids.length) await api.POST("/bank/pools/{pool_id}/members", { params: { path: { pool_id: made.id } }, body: { ids: data.candidate_ids, filter: null } });
-          onChanged();
-        },
-      },
-    });
-  }
-
-  return (
-    <FormSheet open onOpenChange={(v) => !v && onClose()} title={t("poolsTitle")} description={t("poolsBody")} submitLabel={t("done")} pending={false} hideCancel onSubmit={(e) => { e.preventDefault(); onClose(); }}>
-      {pools.length === 0 ? null : (
-        <ul className="grid divide-y rounded-lg border">
-          {pools.map((pool) => (
-            <li key={pool.id} className="flex items-center gap-2 p-2">
-              <Input
-                key={pool.name}
-                aria-label={t("renamePool", { name: pool.name })}
-                defaultValue={pool.name}
-                maxLength={80}
-                className="min-w-0 flex-1"
-                onBlur={(e) => void rename(pool, e.currentTarget)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    e.currentTarget.blur();
-                  }
-                }}
-              />
-              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("poolMembers", { count: pool.count })}</span>
-              <Button type="button" variant="ghost" size="icon" onClick={() => void remove(pool)} aria-label={t("deletePool", { name: pool.name })}>
-                <Trash2Icon aria-hidden />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
     </FormSheet>
   );
 }
