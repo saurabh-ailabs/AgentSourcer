@@ -45,6 +45,20 @@ class ResumeStructure(BaseModel):
     skills: list[Skill]
 
 
+class NlFilter(BaseModel):
+    """`filter.nl_to_query` v1: a recruiter's sentence as talent bank filters. Labels are
+    resolved to taxonomy ids by the caller; anything not filterable lands in ignored."""
+    model_config = _STRICT
+    keywords: str | None
+    skills: list[str]
+    skills_mode: Literal["all", "any"]
+    locations: list[str]
+    experience_min: float | None
+    experience_max: float | None
+    company: str | None
+    ignored: list[str]
+
+
 Provider = Literal["anthropic", "openai", "deepseek", "openai_compatible"]
 
 

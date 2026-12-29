@@ -5,13 +5,15 @@ from uuid import UUID
 from pydantic import BaseModel, Field, model_validator
 
 from app.modules.bank.schemas import (
+    BankFilter,
     Candidate,
     CandidateCard,
     CandidateIn,
     Duplicate,
     History,
+    TagCount,
 )
-from app.modules.taxonomy.schemas import Place
+from app.modules.taxonomy.schemas import Place, Skill
 from app.modules.workspace.schemas import CandidateEntry, Note, PipelineEntry
 
 
@@ -201,3 +203,55 @@ class DecisionIn(BaseModel):
     """Rows to decide; empty with all=true means every pending row of the import."""
     ids: list[UUID] = Field(default=[], max_length=500)
     all: bool = False
+
+
+# --- Talent bank (PRD §8.5) -----------------------------------------------------------------
+
+class BankQuery(BaseModel):
+    filter: BankFilter = BankFilter()
+    offset: int = Field(0, ge=0, le=10_000)
+
+
+class BankOptions(BaseModel):
+    tags: list[TagCount]
+    ai: bool  # an AI provider is set, so the sentence filter can run
+    can_export: bool
+    can_edit: bool  # tag and add to jobs
+
+
+class BankSelection(BaseModel):
+    """Candidates picked in the list, or every one matching a filter (up to a cap)."""
+    ids: list[UUID] = Field([], max_length=500)
+    filter: BankFilter | None = None
+
+
+class TagsIn(BankSelection):
+    add: list[str] = Field([], max_length=10)
+    remove: list[UUID] = Field([], max_length=10)
+
+
+class AddToJobIn(BankSelection):
+    job_id: UUID
+
+
+class AddToJobOut(BaseModel):
+    entry_ids: list[UUID]
+    added: int
+    already: int  # already in that job
+
+
+class UndoAddIn(BaseModel):
+    entry_ids: list[UUID] = Field(max_length=500)
+
+
+class ParseIn(BaseModel):
+    text: str = Field(min_length=3, max_length=500)
+
+
+class ParsedFilter(BaseModel):
+    """The sentence as filters, with labels for the chips; the user checks before applying."""
+    filter: BankFilter
+    skills: list[Skill]
+    locations: list[Place]
+    ignored: list[str]  # parts that aren't filters (personal traits are always among them)
+    unmatched: list[str]  # skills or places the taxonomy doesn't know

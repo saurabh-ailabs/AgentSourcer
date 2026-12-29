@@ -793,6 +793,35 @@ def candidate_entries(s: Session, current: CurrentSession,
     return [CandidateEntry(**r._mapping) for r in rows]
 
 
+def visible_candidate_ids(s: Session, current: CurrentSession) -> list[UUID]:
+    """Candidates in any job the member can see (talent bank visibility below tenant scope)."""
+    # shortcut: the whole id list in memory; turn into a join when a member's jobs hold ~50k.
+    return list(s.execute(text(
+        "SELECT DISTINCT e.candidate_id FROM workspace.pipeline_entries e"
+        " JOIN workspace.jobs j ON j.id = e.job_id WHERE " + _JOB_SEES),
+        _scope_params(identity.access(current))).scalars())
+
+
+def in_pipelines(s: Session, candidate_ids: list[UUID]) -> set[UUID]:
+    """Which of these candidates are in at least one pipeline (contacts rule, DATA_MODEL §7)."""
+    return set(s.execute(text("SELECT DISTINCT candidate_id FROM workspace.pipeline_entries"
+                              " WHERE candidate_id = ANY(:ids)"), {"ids": candidate_ids})
+               .scalars())
+
+
+def remove_new_entries(s: Session, current: CurrentSession, entry_ids: list[UUID]) -> int:
+    """Undo of a bulk add: remove these entries, only in jobs the member can see and only
+    while nobody has moved them on (a single move: the one that created them)."""
+    gone = list(s.execute(text(
+        "SELECT e.id FROM workspace.pipeline_entries e JOIN workspace.jobs j ON j.id = e.job_id"
+        " WHERE e.id = ANY(:ids) AND " + _JOB_SEES + " AND (SELECT count(*) FROM"
+        " workspace.stage_moves m WHERE m.pipeline_entry_id = e.id) <= 1"),
+        {**_scope_params(identity.access(current)), "ids": entry_ids}).scalars())
+    for e in gone:
+        remove_entry(s, e)
+    return len(gone)
+
+
 def in_any_pipeline(s: Session, candidate_id: UUID) -> bool:
     return bool(s.execute(text("SELECT EXISTS (SELECT 1 FROM workspace.pipeline_entries"
                                " WHERE candidate_id = :c)"), {"c": candidate_id}).scalar())

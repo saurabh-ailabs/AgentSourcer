@@ -1,24 +1,35 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { UsersIcon } from "lucide-react";
+import { LockIcon } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
-import { getMe } from "@/lib/session";
+import { getMe, serverApi } from "@/lib/session";
 import { BankImport } from "./bank-import";
+import { TalentBank } from "./talent-bank";
 
-// shortcut: a placeholder until talent bank search (PRD §8.5) is built; candidates are reached
-// from a job's Candidates tab for now. Importing straight into the bank works already.
 export default async function CandidatesPage() {
   const t = await getTranslations("candidates");
   const me = await getMe();
   if (!me) redirect("/sign-in");
+  const api = await serverApi();
+  const [options, jobs] = await Promise.all([api.GET("/bank/options", { cache: "no-store" }), api.GET("/jobs", { cache: "no-store" })]);
   return (
     <>
       <PageHeader title={t("title")} />
-      <div className="grid gap-4 p-4 md:p-5 xl:p-6">
-        {me.permissions.includes("pipeline.move") && <BankImport />}
-        <EmptyState icon={UsersIcon} title={t("bankTitle")} body={t("bankBody")} />
-      </div>
+      {options.data ? (
+        <>
+          {options.data.can_edit && (
+            <div className="px-4 pt-4 md:px-5 md:pt-5 xl:px-6 xl:pt-6">
+              <BankImport />
+            </div>
+          )}
+          <TalentBank options={options.data} jobs={jobs.data ?? []} userId={me.user.id} />
+        </>
+      ) : (
+        <div className="p-4 md:p-5 xl:p-6">
+          <EmptyState icon={LockIcon} title={t("noAccessTitle")} body={t("noAccessBody")} />
+        </div>
+      )}
     </>
   );
 }
