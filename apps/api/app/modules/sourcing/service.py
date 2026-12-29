@@ -330,8 +330,10 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
                  and w not in _STOPWORDS]
         terms = [b.title, *b.alternatives, *words] + [
             x for k in b.must_have + b.nice_to_have for x in (k.label, *k.synonyms)]
+        shares = identity.shares_bank(s)  # the platform admin's switch for this workspace
         pool = bank.sourcing_pool(s, skill_ids=skill_ids + related, terms=terms,
-                                  exclude=workspace.job_candidate_ids(s, r.job_id) + seen)
+                                  exclude=workspace.job_candidate_ids(s, r.job_id) + seen,
+                                  shared=shares)
         skip = set(workspace.job_candidate_ids(s, r.job_id)) | set(seen)
     counts = {"bank_found": len(pool)}
     _step(tenant_id, run_id, "bank_searched", counts)
@@ -345,7 +347,8 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
     places = {p.place_id for p in pool if p.place_id} | {x.place_id for x in b.locations}
     coords = taxonomy.place_coords(list(places))
     scored = prescore(pool)
-    origin: dict[UUID, list[str]] = {p.candidate_id: ["bank"] for p in pool}
+    origin: dict[UUID, list[str]] = {
+        p.profile_id: ["bank" if p.candidate_id else "common"] for p in pool}
 
     # Stage B: public sources only when the bank lacks strong matches (§2).
     strong = sum(1 for f, _ in scored if f >= 0.70)
@@ -359,13 +362,13 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
         counts["external_found"] = len(found)
         counts |= {f"from_{k}": v for k, v in per.items()}
         with tenant_session(tenant_id) as s:
-            stored = bank.store_external(s, tenant_id, r.started_by, found,
-                                         identity.shares_bank(s))
-            for x in stored:
-                origin.setdefault(x.candidate_id, []).append(x.connector_key)
+            stored = bank.store_external(s, tenant_id, r.started_by, found, shares)
             extra = bank.pool_of(s, list({x.candidate_id for x in stored if x.candidate_id
                                           not in skip and x.candidate_id not in
                                           {p.candidate_id for p in pool}}))
+            via = {x.candidate_id: x.connector_key for x in stored}
+            for p in extra:
+                origin[p.profile_id] = [via[p.candidate_id]] if p.candidate_id else []
         counts["external_new"] = sum(1 for x in stored if x.new)
         coords |= taxonomy.place_coords(list({p.place_id for p in extra if p.place_id}))
         scored += prescore(extra)
@@ -399,6 +402,10 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
                      reasons, concerns, p))
     rows.sort(key=lambda x: -x[0])
     with tenant_session(tenant_id) as s:
+        # Common-bank people join the workspace only when shown (§7.1): a candidate each.
+        adopted = bank.adopt(s, tenant_id, r.started_by, [
+            p.profile_id for *_, p in rows[:n] if p.candidate_id is None]) \
+            if r.started_by else {}
         for rank, (final, feature, llm_score, f, coverage, reasons, concerns, p) in enumerate(
                 rows[:n], start=1):
             s.execute(text(
@@ -408,10 +415,11 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
                 " :ls, CAST(:f AS jsonb), CAST(:cov AS jsonb), CAST(:rea AS jsonb),"
                 " CAST(:con AS jsonb), :src) ON CONFLICT (run_id, profile_id) DO NOTHING"),
                 {"id": uuid7(), "t": tenant_id, "r": run_id, "p": p.profile_id,
-                 "c": p.candidate_id, "rank": rank, "fs": final, "feat": round(100 * feature),
+                 "c": p.candidate_id or adopted.get(p.profile_id), "rank": rank, "fs": final,
+                 "feat": round(100 * feature),
                  "ls": llm_score, "f": f.model_dump_json(),
                  "cov": _json([c.model_dump() for c in coverage]), "rea": _json(reasons),
-                 "con": _json(concerns), "src": origin.get(p.candidate_id, ["bank"])})
+                 "con": _json(concerns), "src": origin.get(p.profile_id, ["bank"])})
         s.execute(text("UPDATE sourcing.runs SET ai_used = :ai WHERE id = :id"),
                   {"ai": bool(ranked), "id": run_id})
     counts["results"] = min(n, len(rows))
