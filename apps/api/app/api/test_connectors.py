@@ -24,6 +24,7 @@ from app.modules.taxonomy.store import Concept, upsert
 
 ADMIN = (*PERMS, "integrations.manage")
 TOKEN = "ghp_" + "x" * 36
+BRAVE = "BSA" + "k" * 28
 
 
 @pytest.fixture
@@ -70,6 +71,15 @@ def web(monkeypatch: pytest.MonkeyPatch) -> list[httpx.Request]:
             return httpx.Response(200, json={"items": [{
                 "user_id": 7, "display_name": "Neha Test", "location": "Mumbai",
                 "link": "https://stackoverflow.com/users/7/neha-test"}], "quota_remaining": 99})
+        if host == "api.search.brave.com":
+            if req.headers.get("X-Subscription-Token") != BRAVE:
+                return httpx.Response(401)
+            return httpx.Response(200, json={"web": {"results": [
+                {"url": "https://in.linkedin.com/in/farah-test", "title":
+                 "Farah Test - Data Engineer - Initech | LinkedIn",
+                 "description": "Mumbai, Maharashtra · <strong>SQL</strong>, Spark and Airflow."},
+                {"url": "https://www.linkedin.com/company/initech", "title": "Initech | LinkedIn",
+                 "description": "Company page"}]}})
         return httpx.Response(404)
 
     monkeypatch.setattr(sources, "transport", httpx.MockTransport(answer))
@@ -206,6 +216,38 @@ def test_workspaces_with_access_source_from_the_common_bank(
     m = got["Kiran Test"]
     r = client.post(f"/sourcing/matches/{m['id']}/decision", json={"decision": "accepted"})
     assert r.status_code == 200 and r.json()["in_pipeline"]
+
+
+def test_xray_runs_only_with_a_key_and_keeps_snippets_private(
+        client: TestClient, web: list[httpx.Request]) -> None:
+    ws = setup(client, ADMIN)
+    with create_engine(settings.migration_database_url).begin() as c:
+        c.execute(text("UPDATE identity.tenants SET shared_bank_access = true WHERE id = :t"),
+                  {"t": ws["tenant"]})
+    b = sourcing_job(client, ws)
+    standard_run(client, b)
+    assert not any(q.url.host == "api.search.brave.com" for q in web)  # no key: no X-ray
+
+    assert client.put("/settings/sources/xray", json={"token": "BSA" + "z" * 28}
+                      ).status_code == 409
+    r = client.put("/settings/sources/xray", json={"token": BRAVE})
+    assert r.status_code == 200 and r.json()["xray"]["has_token"]
+    assert r.json()["github"]["has_token"] is False
+    web.clear()
+    got = by_name(standard_run(client, sourcing_job(client, ws)))
+    farah = got["Farah Test"]
+    assert farah["sources"] == ["xray"] and farah["current_title"] == "Data Engineer"
+    assert farah["coverage"][0]["status"] == "present"
+    queries = [q.url.params["q"] for q in web if q.url.host == "api.search.brave.com"]
+    assert queries and queries[0] == 'site:linkedin.com/in "Data Engineer" "SQL" "Mumbai"'
+    with tenant_session(ws["tenant"]) as s:  # a snippet never goes to the common bank
+        row = s.execute(text(
+            "SELECT p.tenant_id, r.raw FROM bank.candidates c JOIN bank.profiles p ON"
+            " p.id = c.profile_id JOIN bank.source_records r ON r.profile_id = p.id"
+            " WHERE r.connector_key = 'xray'")).one()
+    assert row.tenant_id == ws["tenant"] and set(row.raw) == {"title", "snippet"}
+
+    assert client.delete("/settings/sources/xray").json()["xray"]["has_token"] is False
 
 
 def test_a_source_that_says_stop_does_not_fail_the_run(

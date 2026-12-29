@@ -1,4 +1,5 @@
-"""The free public sources (PRD §9.1, SOURCING_AI_SPEC §4.1): GitHub, Stack Exchange, ORCID.
+"""The public sources (PRD §9.1, SOURCING_AI_SPEC §4.1): GitHub, Stack Exchange, ORCID, and
+X-ray through the Brave Search API when the workspace added a key.
 
 Official APIs only, each within its published limits: when a source says stop (rate limit,
 backoff, quota), that source stops for the run. Nothing logs in, scrapes or works around a
@@ -213,9 +214,76 @@ def orcid(q: SearchQuery, want: int) -> list[ExternalProfile]:
     return out
 
 
-# Cheapest first (§4.1). Each takes (query, how many wanted, the GitHub token).
-SOURCES: dict[str, Callable[[SearchQuery, int, str | None], list[ExternalProfile]]] = {
-    "github": github,
-    "stackexchange": lambda q, want, _token: stackexchange(q, want),
-    "orcid": lambda q, want, _token: orcid(q, want),
+# --- X-ray (search API: Brave) ------------------------------------------------------------
+
+BRAVE_URL = "https://api.search.brave.com/res/v1/web/search"
+XRAY_QUERIES = 3  # per run: each query uses one of the workspace's paid search credits
+
+
+def xray_queries(q: SearchQuery) -> list[str]:
+    """Public LinkedIn profiles for the title, must-haves and city (§4.1), then variants that
+    drop one must-have each."""
+    musts = [k.label for k in q.skills if k.must][:3]
+    city = f' "{q.cities[0][1]}"' if q.cities else ""
+    base = f'site:linkedin.com/in "{q.title}"'
+    out = [base + "".join(f' "{m}"' for m in musts) + city]
+    for drop in musts[:XRAY_QUERIES - 1]:
+        out.append(base + "".join(f' "{m}"' for m in musts if m != drop) + city)
+    return list(dict.fromkeys(out))[:XRAY_QUERIES]
+
+
+def xray(q: SearchQuery, want: int, key: str) -> list[ExternalProfile]:
+    """Profile pages found through the search API, kept to what the result shows: the
+    page's title and snippet (PRD §9.6). Never opens the page itself."""
+    out: dict[str, ExternalProfile] = {}
+    with client() as c:
+        for query in xray_queries(q):
+            if len(out) >= want:
+                break
+            r = c.get(BRAVE_URL, params={"q": query, "count": 20},
+                      headers={"X-Subscription-Token": key, "Accept": "application/json"})
+            if r.status_code in (402, 429):
+                break  # out of credits or calls for now: stop for this run
+            r.raise_for_status()
+            for item in (r.json().get("web") or {}).get("results", []):
+                x = _xray_profile(q, item)
+                if x and x.external_id not in out:
+                    out[x.external_id] = x
+    return list(out.values())[:want]
+
+
+_LINKEDIN = re.compile(r"^https://(?:[a-z]{2,3}\.)?linkedin\.com/in/([^/?#]+)/?$")
+_TAGS = re.compile(r"<[^>]+>")
+
+
+def _xray_profile(q: SearchQuery, item: dict[str, Any]) -> ExternalProfile | None:
+    m = _LINKEDIN.match(item.get("url") or "")
+    title = _unescape(_TAGS.sub("", item.get("title") or ""))
+    snippet = _unescape(_TAGS.sub("", item.get("description") or ""))
+    parts = [p.strip() for p in re.split(r" [-–|] ", title) if p.strip()]
+    if not m or not parts or parts[0].lower() == "linkedin":
+        return None
+    rest = [p for p in parts[1:] if p.lower() != "linkedin"]
+    text = f"{title} {snippet}".lower()
+    return ExternalProfile(
+        connector_key="xray", external_id=m.group(1).lower(), url=item["url"],
+        full_name=parts[0][:200], headline=" · ".join(rest) or None,
+        current_title=rest[0] if rest else None,
+        current_company=rest[1] if len(rest) > 1 else None,
+        place_id=_city_of(text, q),
+        skills=[ExternalSkill(skill_id=k.skill_id, label=k.label,
+                              evidence=f"Search result for the profile mentions {k.label}")
+                for k in q.skills if k.label.lower() in text],
+        raw={"title": title, "snippet": snippet},
+        can_share=False,  # a search snippet of a LinkedIn page: never to the common bank
+        retention_days=90)
+
+
+# Cheapest first (§4.1); X-ray last, as it spends the workspace's search credits. Each
+# takes (query, how many wanted, the workspace's keys).
+SOURCES: dict[str, Callable[[SearchQuery, int, dict[str, str]], list[ExternalProfile]]] = {
+    "github": lambda q, want, keys: github(q, want, keys.get("github")),
+    "stackexchange": lambda q, want, _keys: stackexchange(q, want),
+    "orcid": lambda q, want, _keys: orcid(q, want),
+    "xray": lambda q, want, keys: xray(q, want, keys["xray"]) if "xray" in keys else [],
 }

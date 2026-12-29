@@ -1486,38 +1486,56 @@
     "depth": "Where to search",
     "depthBank": "Your talent bank only",
     "depthStandard": "Talent bank, then free public sources",
-    "depthStandardHint": "If your bank has too few strong matches, GitHub, Stack Overflow and ORCID are searched too. These cover technical and research roles. People found are added to your talent bank with their public profile link; contact details aren't collected.",
+    "depthStandardHint": "If your bank has too few strong matches, public sources are searched too: GitHub, Stack Overflow and ORCID (technical and research roles), and LinkedIn through X-ray search when your admin added its key (any role). People found are added to your talent bank with their public profile link; contact details aren't collected.",
     "foundOn": "Found via {sources}",
     "source": {
       "github": "GitHub",
       "stackexchange": "Stack Overflow",
       "orcid": "ORCID",
       "bank": "Talent bank",
-      "common": "Common talent bank"
+      "common": "Common talent bank",
+      "xray": "LinkedIn search result"
     }
   },
   "sources": {
     "title": "Public sources",
-    "body": "When a sourcing run includes public sources, it searches GitHub, Stack Overflow and ORCID through their official free APIs. Only public profile details are kept, never contact details.",
+    "body": "Sourcing runs that include public sources search GitHub, Stack Overflow and ORCID through their official free APIs, and LinkedIn profiles through a search API when you add its key. Only public profile details are kept, never contact details.",
     "noAccessTitle": "Only admins can change sources",
     "noAccessBody": "Ask someone who manages integrations in your workspace.",
-    "free": "GitHub: using the free search",
-    "freeBody": "Without a token GitHub allows only a few searches an hour, so each run looks at fewer people (up to 8). Add a token to look at up to 25.",
-    "tokenEnding": "GitHub: token ending ••{last4}",
+    "keyEnding": "Key ending ••{last4}",
     "addedBy": "Added by {name} on {date}.",
-    "add": "Add a GitHub token",
-    "change": "Replace the token",
-    "token": "GitHub token",
-    "tokenHint": "Create one on GitHub under Settings → Developer settings → Personal access tokens. It needs no permissions: it only raises the limits on public data. It is checked with GitHub and stored encrypted.",
-    "save": "Save token",
     "remove": "Remove",
-    "saved": "Token saved",
-    "removed": "Token removed. GitHub uses the free search again.",
+    "github": {
+      "title": "GitHub",
+      "none": "Using GitHub's free search",
+      "noneBody": "Without a token GitHub allows only a few searches an hour, so each run looks at fewer people (up to 8). Add a token to look at up to 25.",
+      "label": "GitHub token (optional)",
+      "replaceLabel": "Replace the token",
+      "placeholder": "github_pat_…",
+      "hint": "Create one on GitHub under Settings → Developer settings → Personal access tokens. It needs no permissions: it only raises the limits on public data.",
+      "save": "Save token",
+      "saved": "GitHub token saved",
+      "removed": "Token removed. GitHub uses the free search again.",
+      "errorFormat": "That doesn't look like a GitHub token.",
+      "errorInvalid": "GitHub didn't accept this token. Check it and try again."
+    },
+    "xray": {
+      "title": "LinkedIn and the web (X-ray search)",
+      "none": "Off: add a Brave Search API key to turn it on",
+      "noneBody": "X-ray search finds public LinkedIn profiles for any role, technical or not. It keeps only what the search result shows (name, headline, location) and never opens the profile. Each run uses up to 3 searches from your Brave plan.",
+      "label": "Brave Search API key",
+      "replaceLabel": "Replace the key",
+      "placeholder": "BSA…",
+      "hint": "Get one at api-dashboard.search.brave.com (Search plan). Brave gives a small monthly free credit and needs a card on file. The key is checked with Brave (one search) and stored encrypted.",
+      "save": "Save key",
+      "saved": "Brave key saved. X-ray search is on.",
+      "removed": "Key removed. X-ray search is off.",
+      "errorFormat": "That doesn't look like a Brave Search API key.",
+      "errorInvalid": "Brave didn't accept this key. Check it and try again."
+    },
     "otherTitle": "Stack Overflow and ORCID",
     "otherBody": "These need no key. ORCID is searched only for research roles.",
     "errors": {
-      "format": "That doesn't look like a GitHub token.",
-      "invalid_token": "GitHub didn't accept this token. Check it and try again.",
       "generic": "Something went wrong. Try again in a moment."
     }
   }

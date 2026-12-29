@@ -4720,7 +4720,7 @@
           "connectors"
         ],
         "summary": "Status",
-        "description": "External sources for sourcing: whether the workspace added its own GitHub token.",
+        "description": "External sources for sourcing: which keys the workspace added (GitHub, X-ray).",
         "operationId": "status_settings_sources_get",
         "responses": {
           "200": {
@@ -4736,23 +4736,38 @@
         }
       }
     },
-    "/settings/sources/github": {
+    "/settings/sources/{key}": {
       "put": {
         "tags": [
           "connectors"
         ],
-        "summary": "Set Github Token",
-        "description": "Checked with GitHub before it's saved (encrypted). 409 invalid_token if GitHub refuses.",
-        "operationId": "set_github_token_settings_sources_github_put",
+        "summary": "Set Token",
+        "description": "Checked with the provider before it's saved (encrypted). 409 invalid_token if refused.",
+        "operationId": "set_token_settings_sources__key__put",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "github",
+                "xray"
+              ],
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TokenIn"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -4781,9 +4796,24 @@
         "tags": [
           "connectors"
         ],
-        "summary": "Remove Github Token",
-        "description": "Back to GitHub's free limits.",
-        "operationId": "remove_github_token_settings_sources_github_delete",
+        "summary": "Remove Token",
+        "description": "GitHub goes back to its free limits; X-ray stops running.",
+        "operationId": "remove_token_settings_sources__key__delete",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "github",
+                "xray"
+              ],
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -4791,6 +4821,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SourcesStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -7012,56 +7052,6 @@
         ],
         "title": "Features",
         "description": "Pre-score feature values 0\u20131 (\u00a77.1.2); None means not enough data (counted as 0.5)."
-      },
-      "GithubStatus": {
-        "properties": {
-          "has_token": {
-            "type": "boolean",
-            "title": "Has Token"
-          },
-          "last4": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last4"
-          },
-          "updated_by_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated By Name"
-          },
-          "updated_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "has_token",
-          "last4",
-          "updated_by_name",
-          "updated_at"
-        ],
-        "title": "GithubStatus"
       },
       "HTTPValidationError": {
         "properties": {
@@ -10519,12 +10509,16 @@
       "SourcesStatus": {
         "properties": {
           "github": {
-            "$ref": "#/components/schemas/GithubStatus"
+            "$ref": "#/components/schemas/TokenStatus"
+          },
+          "xray": {
+            "$ref": "#/components/schemas/TokenStatus"
           }
         },
         "type": "object",
         "required": [
-          "github"
+          "github",
+          "xray"
         ],
         "title": "SourcesStatus"
       },
@@ -11158,6 +11152,56 @@
           "token"
         ],
         "title": "TokenOnly"
+      },
+      "TokenStatus": {
+        "properties": {
+          "has_token": {
+            "type": "boolean",
+            "title": "Has Token"
+          },
+          "last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last4"
+          },
+          "updated_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By Name"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "has_token",
+          "last4",
+          "updated_by_name",
+          "updated_at"
+        ],
+        "title": "TokenStatus"
       },
       "UndoAddIn": {
         "properties": {
