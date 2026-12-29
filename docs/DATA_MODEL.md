@@ -120,6 +120,7 @@ identity.tenants
   clash_rule CHECK(warn, block) default 'warn' · clash_block_days int default 14     -- §6.8
   theme_key? CHECK(indigo, ocean, violet, graphite, plum)   -- NULL = default theme (DESIGN_SYSTEM §2.7)
   plan_code?                                   -- business model not decided (PRD §16)
+  shared_bank_access bool default false        -- may search the shared public index (PRD §8.2); set by the platform admin only
   created_at · updated_at
 
 identity.users                                  -- global: one person, possibly many tenants (agency mode)

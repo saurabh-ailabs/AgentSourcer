@@ -162,7 +162,7 @@ When the large team arrives, each module (or group of modules) can become its ow
 ### 5.3 Shared vs tenant data (§8.2)
 | Data | Table group | `tenant_id` | Who can read |
 |---|---|---|---|
-| Shared public profiles | `bank.profiles`, `bank.profile_*` | none | All tenants, through bank search only (read-only) |
+| Shared public profiles | `bank.profiles`, `bank.profile_*` | none | Tenants with `shared_bank_access` on (set by the platform admin), through bank search only (read-only) |
 | Tenant candidates | `bank.tenant_candidates` (links to a shared profile when there is one) | yes | That tenant |
 | Contact details | `bank.contact_points` | null if the source licence allows sharing, otherwise the fetching tenant | Per licence flag (§9.4) |
 | Notes, pipelines, stages, files | `workspace.*`, `intake.*` | yes | That tenant |

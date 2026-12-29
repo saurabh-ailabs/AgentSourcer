@@ -108,7 +108,7 @@ Built-in roles (tenants can clone them and create custom roles):
 - **Upgrade path:** the design allows moving large or enterprise tenants to a dedicated schema or database later, without changing application code.
 
 ### 5.2 Tenant lifecycle
-- The platform super admin creates a tenant, sets its plan, quotas (sourcing runs, external profile credits, seats) and region.
+- The platform super admin creates a tenant, sets its plan, quotas (sourcing runs, external profile credits, seats) and region, and turns access to the shared public index (§8.2) on or off.
 - First tenant admin invite → onboarding wizard: company profile, BUs, invite users, pick or create a default recruitment process, choose default sourcing platforms per region.
 - Tenant settings: branding (logo, and one of **5 brand colour themes**; the default theme loads when none is chosen; the tenant admin can change it at any time and it applies to every user in the tenant and to the careers page; see DESIGN_SYSTEM §2.7), default currency and timezone, data retention policy, enabled data sources, SSO.
 
@@ -349,7 +349,7 @@ A store of candidates that grows with every sourcing run, upload, and import, so
 | Layer | Contents | Visibility |
 |---|---|---|
 | **Tenant Private Bank** | Candidates added by the tenant (manual, resume, Excel, applied, accepted from sourcing), plus their notes, stages, and contact details obtained by the tenant | That tenant only |
-| **Shared Public Index** | Profiles found from *public or licensed* external sources (public professional data only: name, headline, experience, skills, public links) | Searchable by all tenants as sourcing input; any tenant notes and pipeline data stay private |
+| **Shared Public Index** (the common talent bank) | Profiles found from *public or licensed* external sources (public professional data only: name, headline, experience, skills, public links), only where the source licence allows sharing. A tenant's own candidates never go in. | Searchable only by tenants the platform super admin has given access (a per-tenant switch, off by default); any tenant notes and pipeline data stay private. Tenants without access see only their private bank. |
 
 **Why:** the shared index is the main way to save cost. A profile fetched once serves every tenant, so total spend on external APIs drops sharply as usage grows. Whether this is allowed depends on the data provider's licence terms. The design supports per-provider flags such as "can't be shared across tenants" or "must be refreshed after N days".
 
