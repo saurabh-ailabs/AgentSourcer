@@ -55,6 +55,7 @@ def current_session(request: Request) -> identity.CurrentSession:
     current = identity.resolve_session(token) if token else None
     if current is None:
         raise HTTPException(401, "Not signed in")
+    identity.audit_platform_request(current, request.method, request.url.path)
     return current
 
 

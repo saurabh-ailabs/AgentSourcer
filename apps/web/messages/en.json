@@ -87,7 +87,8 @@
     "expand": "Expand sidebar",
     "collapse": "Collapse sidebar",
     "breadcrumb": "Breadcrumb",
-    "backTo": "Back to {module}"
+    "backTo": "Back to {module}",
+    "platform": "Platform"
   },
   "userMenu": {
     "open": "Account menu",
@@ -184,7 +185,8 @@
     "bu": "Business unit",
     "buNone": "None",
     "buHint": "Used when their role can only see their business unit.",
-    "search": "Search name, email or ID"
+    "search": "Search name, email or ID",
+    "platformAdmin": "Platform admin"
   },
   "units": {
     "add": "Add business unit",
@@ -1267,5 +1269,35 @@
       "aiUnavailable": "AI isn't available for this workspace right now. Use the filters instead.",
       "aiFailed": "That didn't work. Try again, or use the filters."
     }
+  },
+  "platform": {
+    "title": "Platform",
+    "body": "Every workspace on the platform. Choose which ones may use the common talent bank in sourcing, and open a workspace to support it. Everything you do inside a workspace is recorded in its audit log, which its admins can read.",
+    "search": "Search workspaces",
+    "noMatch": "No workspace matches that.",
+    "here": "you're here",
+    "col": {
+      "workspace": "Workspace",
+      "status": "Status",
+      "members": "Members",
+      "bank": "Common talent bank",
+      "created": "Created",
+      "open": "Open"
+    },
+    "status": {
+      "active": "Active",
+      "suspended": "Suspended",
+      "closed": "Closed"
+    },
+    "bankAllowed": "Can use",
+    "bankNotAllowed": "Can't use",
+    "bankOn": "{name} can now use the common talent bank.",
+    "bankOff": "{name} can no longer use the common talent bank.",
+    "open": "Open",
+    "openNamed": "Open {name}",
+    "error": "Something went wrong. Try again.",
+    "banner": "You're in {name} as platform admin. Everything you do here is recorded in its audit log.",
+    "backToPlatform": "Back to Platform",
+    "leave": "Return to {name}"
   }
 }

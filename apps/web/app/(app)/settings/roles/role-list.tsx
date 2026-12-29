@@ -35,7 +35,8 @@ const key = (permission: string) => permission.replace(".", "_");
 // What the sheet edits: an existing role, or a new one (blank or copied).
 type Draft = { id?: string; name: string; scope: Scope; permissions: string[] };
 
-export function RoleList({ roles, canManage }: { roles: Role[]; canManage: boolean }) {
+// A platform admin may edit even the Tenant admin role (PRD §3.1); for everyone else it is locked.
+export function RoleList({ roles, canManage, platformAdmin = false }: { roles: Role[]; canManage: boolean; platformAdmin?: boolean }) {
   const t = useTranslations("roles");
   const c = useTranslations("common");
   const { run } = useRun();
@@ -86,7 +87,7 @@ export function RoleList({ roles, canManage }: { roles: Role[]; canManage: boole
       <ul className="divide-y rounded-lg border bg-surface empty:hidden">
         {shown
           .map((role) => {
-            const locked = role.system_key === "tenant_admin";
+            const locked = role.system_key === "tenant_admin" && !platformAdmin;
             const copy = () =>
               setDraft({ name: c("copyOf", { name: role.name }), scope: role.scope, permissions: role.permissions });
             return (
@@ -121,7 +122,7 @@ export function RoleList({ roles, canManage }: { roles: Role[]; canManage: boole
             );
           })}
       </ul>
-      {canManage && <p className="text-xs text-muted-foreground">{t("lockedHint")}</p>}
+      {canManage && !platformAdmin && <p className="text-xs text-muted-foreground">{t("lockedHint")}</p>}
 
       {canManage && draft && <RoleSheet key={draft.id ?? "new"} draft={draft} onClose={() => setDraft(null)} />}
     </section>

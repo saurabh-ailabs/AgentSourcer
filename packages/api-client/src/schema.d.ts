@@ -1352,6 +1352,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform/tenants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tenants */
+        get: operations["tenants_platform_tenants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/tenants/{tenant_id}/shared-bank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Shared Bank */
+        put: operations["shared_bank_platform_tenants__tenant_id__shared_bank_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/tenants/{tenant_id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Tenant */
+        post: operations["open_tenant_platform_tenants__tenant_id__open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -2512,6 +2563,16 @@ export interface components {
             permissions: string[];
             /** Workspaces */
             workspaces: components["schemas"]["Workspace"][];
+            /**
+             * Platform Admin
+             * @default false
+             */
+            platform_admin: boolean;
+            /**
+             * Platform Access
+             * @default false
+             */
+            platform_access: boolean;
         };
         /** Member */
         Member: {
@@ -2543,6 +2604,11 @@ export interface components {
             timezone: string | null;
             /** Bu Id */
             bu_id: string | null;
+            /**
+             * Via Platform
+             * @default false
+             */
+            via_platform: boolean;
         };
         /**
          * MemberUpdate
@@ -2671,6 +2737,29 @@ export interface components {
             country_code: string;
             /** Timezone */
             timezone: string;
+        };
+        /** PlatformTenant */
+        PlatformTenant: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Status */
+            status: string;
+            /** Shared Bank Access */
+            shared_bank_access: boolean;
+            /** Members */
+            members: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** Process */
         Process: {
@@ -2854,6 +2943,11 @@ export interface components {
             field: ("full_name" | "first_name" | "last_name" | "email" | "phone" | "current_title" | "current_company" | "location" | "experience_years" | "linkedin" | "website" | "other_link" | "note" | "job") | "row";
             /** Code */
             code: string;
+        };
+        /** SharedBankAccess */
+        SharedBankAccess: {
+            /** Shared Bank Access */
+            shared_bank_access: boolean;
         };
         /**
          * SheetValues
@@ -3194,6 +3288,11 @@ export interface components {
             slug: string;
             /** Theme Key */
             theme_key: string | null;
+            /**
+             * Via Platform
+             * @default false
+             */
+            via_platform: boolean;
         };
     };
     responses: never;
@@ -6026,6 +6125,88 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ParsedFilter"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tenants_platform_tenants_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenant"][];
+                };
+            };
+        };
+    };
+    shared_bank_platform_tenants__tenant_id__shared_bank_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedBankAccess"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_tenant_platform_tenants__tenant_id__open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

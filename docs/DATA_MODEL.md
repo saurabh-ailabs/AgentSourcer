@@ -159,6 +159,8 @@ identity.memberships
   number int                                   -- readable per-workspace ID, shown as U-0001
   place_id? FK taxonomy.places · timezone?     -- where they work; timezone defaults from the place
   bu_id? (FK tenant)                           -- their business unit, for scope 'bu' (§3.2 data scope)
+  via_platform bool default false              -- a platform admin who opened this tenant (PRD §5.1): Tenant admin role,
+                                               -- not listed in their workspace switcher, every request audited, tenant can't edit it
   U (tenant_id, user_id) · U (tenant_id, number) · IX (user_id)
   -- Name lives on users (one account, many workspaces): admins set it only until the person
   -- joins. Location and timezone are per workspace, editable by the admin and the person.
