@@ -766,6 +766,188 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{job_id}/resume-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Uploads */
+        post: operations["start_uploads_jobs__job_id__resume_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resume-parses/{parse_id}/uploaded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Uploaded
+         * @description Call after the browser's PUT; safe to call again (it re-queues a waiting parse).
+         */
+        post: operations["uploaded_resume_parses__parse_id__uploaded_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/resume-parses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job Parses */
+        get: operations["job_parses_jobs__job_id__resume_parses_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resume-parses/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Events
+         * @description Live progress (SSE): one `data:` line per change, each a ResumeParse as JSON. Ends when
+         *     every upload is done, or after 10 minutes.
+         */
+        get: operations["events_resume_parses_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resume-parses/{parse_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review */
+        get: operations["review_resume_parses__parse_id__get"];
+        put?: never;
+        post?: never;
+        /** Dismiss */
+        delete: operations["dismiss_resume_parses__parse_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resume-parses/{parse_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm */
+        post: operations["confirm_resume_parses__parse_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resume-parses/{parse_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore */
+        post: operations["restore_resume_parses__parse_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidates/{candidate_id}/resumes/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resume Link
+         * @description A signed download link, valid 15 minutes.
+         */
+        get: operations["resume_link_candidates__candidate_id__resumes__file_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_settings_ai_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Key */
+        put: operations["set_key_settings_ai_key_put"];
+        post?: never;
+        /** Remove Key */
+        delete: operations["remove_key_settings_ai_key_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -893,6 +1075,9 @@ export interface components {
             has_contact: boolean;
             /** Links */
             links: components["schemas"]["Link"][];
+            history: components["schemas"]["History"];
+            /** Resumes */
+            resumes: components["schemas"]["ResumeFile"][];
             /** Entries */
             entries: components["schemas"]["CandidateEntry"][];
             /** Notes */
@@ -970,6 +1155,27 @@ export interface components {
             /** Value */
             value: string;
         };
+        /**
+         * Draft
+         * @description What parsing found, for the review form. Contacts only for a role with contacts.view.
+         */
+        Draft: {
+            /** Full Name */
+            full_name: string | null;
+            /** Email */
+            email: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Current Title */
+            current_title: string | null;
+            /** Current Company */
+            current_company: string | null;
+            location: components["schemas"]["Place"] | null;
+            /** Experience Years */
+            experience_years: number | null;
+            /** Links */
+            links: string[];
+        };
         /** Duplicate */
         Duplicate: {
             /**
@@ -988,6 +1194,19 @@ export interface components {
              * @enum {string}
              */
             reason: "email" | "phone" | "link" | "name";
+        };
+        /** EducationRow */
+        EducationRow: {
+            /** Institution */
+            institution: string;
+            /** Degree */
+            degree: string | null;
+            /** Field */
+            field: string | null;
+            /** Start Year */
+            start_year: number | null;
+            /** End Year */
+            end_year: number | null;
         };
         /** EmailOnly */
         EmailOnly: {
@@ -1120,10 +1339,44 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** ExperienceRow */
+        ExperienceRow: {
+            /** Company Name */
+            company_name: string;
+            /** Title */
+            title: string;
+            /** Start Date */
+            start_date: string | null;
+            /** End Date */
+            end_date: string | null;
+            /** Is Current */
+            is_current: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * History
+         * @description Work history from a resume: shown on the profile, scored later by sourcing.
+         */
+        History: {
+            /**
+             * Experiences
+             * @default []
+             */
+            experiences: components["schemas"]["ExperienceRow"][];
+            /**
+             * Educations
+             * @default []
+             */
+            educations: components["schemas"]["EducationRow"][];
+            /**
+             * Skills
+             * @default []
+             */
+            skills: components["schemas"]["SkillRow"][];
         };
         /** HistoryEntry */
         HistoryEntry: {
@@ -1422,6 +1675,25 @@ export interface components {
             /** Stages */
             stages: components["schemas"]["Stage"][];
         };
+        /** KeyIn */
+        KeyIn: {
+            /** Api Key */
+            api_key: string;
+        };
+        /**
+         * KeyStatus
+         * @description Which key the workspace's AI calls use. The key itself is never returned.
+         */
+        KeyStatus: {
+            /** Own Key */
+            own_key: boolean;
+            /** Last4 */
+            last4: string | null;
+            /** Updated At */
+            updated_at: string | null;
+            /** Platform Key */
+            platform_key: boolean;
+        };
         /** Link */
         Link: {
             /**
@@ -1543,6 +1815,38 @@ export interface components {
             /** Body */
             body: string;
         };
+        /** ParseReview */
+        ParseReview: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Filename */
+            filename: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "uploading" | "queued" | "parsed" | "needs_review" | "failed";
+            /** Error */
+            error: string | null;
+            /** Candidate Id */
+            candidate_id: string | null;
+            /** Candidate Name */
+            candidate_name: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            draft: components["schemas"]["Draft"];
+            /** Low */
+            low: ("full_name" | "contact" | "current_title" | "current_company" | "location" | "history" | "ai")[];
+            /** Duplicates */
+            duplicates: components["schemas"]["Duplicate"][];
+            history: components["schemas"]["History"];
+        };
         /** PasswordLogin */
         PasswordLogin: {
             /**
@@ -1662,6 +1966,49 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** ResumeFile */
+        ResumeFile: {
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /** Filename */
+            filename: string;
+            /** Version */
+            version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ResumeParse */
+        ResumeParse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Filename */
+            filename: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "uploading" | "queued" | "parsed" | "needs_review" | "failed";
+            /** Error */
+            error: string | null;
+            /** Candidate Id */
+            candidate_id: string | null;
+            /** Candidate Name */
+            candidate_name: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** Role */
         Role: {
             /**
@@ -1711,6 +2058,20 @@ export interface components {
             kind: "skill" | "knowledge" | "tool" | "language";
             /** Matched */
             matched?: string | null;
+        };
+        /** SkillRow */
+        SkillRow: {
+            /**
+             * Skill Id
+             * Format: uuid
+             */
+            skill_id: string;
+            /** Label */
+            label: string;
+            /** Raw Label */
+            raw_label: string;
+            /** Evidence */
+            evidence: string | null;
         };
         /** Stage */
         Stage: {
@@ -1864,6 +2225,32 @@ export interface components {
         TokenOnly: {
             /** Token */
             token: string;
+        };
+        /** Upload */
+        Upload: {
+            /**
+             * Parse Id
+             * Format: uuid
+             */
+            parse_id: string;
+            /** Upload Url */
+            upload_url: string;
+        };
+        /** UploadIn */
+        UploadIn: {
+            /** Filename */
+            filename: string;
+            /** Mime Type */
+            mime_type: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Sha256 */
+            sha256: string;
+        };
+        /** UploadsIn */
+        UploadsIn: {
+            /** Files */
+            files: components["schemas"]["UploadIn"][];
         };
         /** User */
         User: {
@@ -3641,6 +4028,365 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_uploads_jobs__job_id__resume_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Upload"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    uploaded_resume_parses__parse_id__uploaded_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                parse_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeParse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_parses_jobs__job_id__resume_parses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeParse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    events_resume_parses_events_get: {
+        parameters: {
+            query: {
+                ids: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_resume_parses__parse_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                parse_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParseReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_resume_parses__parse_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                parse_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_resume_parses__parse_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                parse_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCandidate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobCandidate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_resume_parses__parse_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                parse_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_link_candidates__candidate_id__resumes__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_settings_ai_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyStatus"];
+                };
+            };
+        };
+    };
+    set_key_settings_ai_key_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_key_settings_ai_key_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyStatus"];
                 };
             };
         };

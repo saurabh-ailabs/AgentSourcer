@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -68,6 +68,43 @@ class Link(BaseModel):
     url: str
 
 
+class ExperienceRow(BaseModel):
+    company_name: str
+    title: str
+    start_date: date | None
+    end_date: date | None
+    is_current: bool
+
+
+class EducationRow(BaseModel):
+    institution: str
+    degree: str | None
+    field: str | None
+    start_year: int | None
+    end_year: int | None
+
+
+class SkillRow(BaseModel):
+    skill_id: UUID
+    label: str  # the taxonomy's name
+    raw_label: str  # as written in the resume
+    evidence: str | None  # an exact quote from the resume, checked before it is stored
+
+
+class History(BaseModel):
+    """Work history from a resume: shown on the profile, scored later by sourcing."""
+    experiences: list[ExperienceRow] = []
+    educations: list[EducationRow] = []
+    skills: list[SkillRow] = []
+
+
+class ResumeFile(BaseModel):
+    file_id: UUID
+    filename: str
+    version: int
+    created_at: datetime
+
+
 class Candidate(CandidateCard):
     owner_id: UUID
     origin: Origin
@@ -77,3 +114,5 @@ class Candidate(CandidateCard):
     contacts: list[Contact] | None
     has_contact: bool
     links: list[Link]
+    history: History
+    resumes: list[ResumeFile]  # newest first

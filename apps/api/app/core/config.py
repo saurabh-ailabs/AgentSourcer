@@ -29,6 +29,18 @@ class Settings(BaseSettings):
     # Keyed hash for finding a contact without decrypting (dedupe, suppression).
     contact_hmac_key: str = _DEV_KEY
 
+    # Object storage, S3 API (production: Cloudflare R2). Defaults: SeaweedFS in docker compose.
+    s3_endpoint: str = "http://localhost:8333"
+    s3_bucket: str = "files"
+    s3_access_key: str = "dev-access-key"
+    s3_secret_key: str = "dev-secret-key"
+    s3_region: str = "auto"
+
+    # Platform LLM key, used when a workspace hasn't added its own (Settings → AI).
+    anthropic_api_key: str | None = None
+    # Daily LLM token cap for a workspace on the platform key, unless identity.quotas sets one.
+    llm_daily_tokens: int = 1_000_000
+
     @model_validator(mode="after")
     def _secure_by_default(self) -> "Settings":
         if self.cookie_secure is None:
@@ -36,6 +48,8 @@ class Settings(BaseSettings):
         dev = _DEV_KEY in (*self.contact_keys.values(), self.contact_hmac_key)
         if dev and self.web_url.startswith("https://"):
             raise ValueError("set CONTACT_KEYS and CONTACT_HMAC_KEY: the dev keys are public")
+        if self.s3_secret_key == "dev-secret-key" and self.web_url.startswith("https://"):
+            raise ValueError("set S3_ACCESS_KEY and S3_SECRET_KEY: the dev keys are public")
         if self.contact_key_id not in self.contact_keys:
             raise ValueError("CONTACT_KEY_ID must be one of CONTACT_KEYS")
         return self

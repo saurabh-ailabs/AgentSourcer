@@ -1,4 +1,5 @@
-"""Contact encryption (DATA_MODEL §7, §15): AES-256-GCM with a key id, and an HMAC for lookups.
+"""Contact and secret encryption (DATA_MODEL §7, §15): AES-256-GCM with a key id, and an HMAC
+for lookups. Secrets (a workspace's LLM key) use the same keys with their own kind.
 
 Only the bank module stores contacts; it decrypts one only for a candidate in a pipeline and a
 user with contacts.view (CLAUDE.md).

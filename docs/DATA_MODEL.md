@@ -101,6 +101,7 @@ taxonomy    Skill ─< SkillLabel (per language), SkillRelation ;  Title ─< Ti
 core.files
   id PK · tenant_id · storage_key U · filename · mime_type · size_bytes bigint · sha256 bytea
   purpose CHECK(resume, jd, import, export, logo, attachment, report) · uploaded_by? · created_at
+  uploaded_at?                                 -- set once the browser's direct upload is confirmed (HEAD, size match)
   IX (tenant_id, sha256)                       -- resume parse cache, duplicate uploads
 
 core.outbox_events                              -- domain events (Arch §4.2)
@@ -336,7 +337,7 @@ bank.profiles                                   -- shared (tenant_id NULL) or te
 bank.profile_experiences
   id PK · tenant_id? · profile_id FK · position smallint · company_name · company_id? · title · title_id?
   start_date? · end_date? · is_current bool · description?
-  IX (profile_id) · IX (company_id) · IX (title_id)
+  IX (profile_id) · IX (company_id) · IX (title_id)  -- company_id, title_id and their indexes land with title matching
 
 bank.profile_educations                         -- stored for display; never scored (§7.8)
   id PK · tenant_id? · profile_id FK · institution · degree? · field? · start_year? · end_year?
@@ -402,10 +403,14 @@ intake.column_mappings                          -- remembered per tenant (§6.4)
   tenant_id · header_signature bytea (hash of the header row) · mapping jsonb · updated_at
   PK (tenant_id, header_signature)
 
-intake.resume_parses
-  id PK · tenant_id · file_id · import_job_id? · status CHECK(queued, parsed, needs_review, failed)
-  language? char(2) · extracted jsonb · confidence jsonb · method CHECK(rules, rules_llm)
-  profile_id? · reviewed_by? · reviewed_at? · created_at
+intake.resume_parses                            -- one uploaded resume on its way to a candidate
+  id PK · tenant_id · file_id · job_id? · import_job_id? (with bulk import)
+  status CHECK(queued, parsed, needs_review, failed) · error?   -- error code, e.g. no_text, no_key, budget
+  language? char(2) · extracted jsonb?          -- no email or phone in here
+  confidence jsonb?                             -- which fields a person must check
+  contacts_encrypted bytea? · key_id?           -- email/phone found, AES-256-GCM; cleared once the candidate exists
+  method CHECK(rules, rules_llm) · candidate_id? (ON DELETE SET NULL)
+  created_by · reviewed_by? · reviewed_at? · dismissed_at? · created_at · updated_at
   IX (tenant_id, status) · IX (tenant_id, file_id)
 ```
 
@@ -500,10 +505,12 @@ Connector code, capabilities, cost per call and licence flags are defined **in c
 ## 12. `llm` (§10)
 
 ```
-llm.llm_calls                                   -- every call; partitioned by month
-  id bigint identity · tenant_id? · task · prompt_version · provider · model · run_id?
+llm.llm_calls                                   -- every call; ids, counts and cost only (no prompts or outputs)
+  id bigint identity · tenant_id? · task · prompt_version · provider · model
+  key_source CHECK(tenant, platform)            -- whose key paid; only platform calls count against the daily cap
+  run_id?
   input_tokens int · output_tokens int · cached_tokens int · cost_usd numeric(10,6)
-  latency_ms int · cache_hit bool · valid bool · created_at · PK (id, created_at)
+  latency_ms int · cache_hit bool · valid bool · created_at · PK (id)   -- monthly partitions later (§17)
   IX (tenant_id, created_at) · IX (task, created_at)
 
 llm.llm_cache
@@ -511,6 +518,10 @@ llm.llm_cache
   tenant_id?                                    -- set when the task's cache scope is "tenant"; NULL when "global"
   task · model · response jsonb · created_at · expires_at?
   IX (expires_at)
+
+llm.provider_keys                               -- a workspace's own provider key; without one the platform key is used
+  tenant_id · provider CHECK(anthropic) · key_encrypted bytea · key_id smallint · last4
+  updated_by · updated_at · PK (tenant_id, provider)
 ```
 Task configuration lives in YAML in the repository (Arch §8), not in the database.
 
@@ -650,6 +661,7 @@ Event and tenant dashboards add these up over `workspace.event_jobs` and BU/team
 | Email, phone | `bank.contact_points` | Encrypted (AES-256-GCM) + HMAC | Delete; add the HMAC to the suppression list |
 | Raw source payloads | `bank.source_records.raw` | RLS; deleted at `retention_until` | Delete |
 | Resumes and files | `core.files` + object storage | Signed URLs, tenant path prefix | Delete the object and the row |
+| Resume parse results | `intake.resume_parses.extracted`, `contacts_encrypted` | RLS; contacts encrypted and cleared once the candidate exists | Delete the parse rows for the file or candidate |
 | Notes, scorecards, messages | `workspace.notes`, `workspace.scorecards`, `comms.messages` | RLS | Delete |
 | Applications and answers, referrer details | `careers.applications` | RLS | Delete |
 | Sourcing matches | `sourcing.matches` | RLS | Delete the rows (the run keeps counts only) |
@@ -657,7 +669,8 @@ Event and tenant dashboards add these up over `workspace.event_jobs` and BU/team
 | Member location and timezone | `identity.memberships.place_id`, `timezone` | RLS | Clear both |
 | Sign-in sessions | `identity.sessions` (ip, user agent) | Token stored as a hash; expire after 14 days | Delete the user's sessions |
 | Audit log | `identity.audit_log` | Insert-only; no personal data in `metadata` | Kept (legal basis: security record); actor ids only |
-| LLM cache and call log | `llm.*` | No personal data in the call log; cache entries expire | Delete cache entries keyed to the profile's inputs |
+| Workspace AI key | `llm.provider_keys` | Encrypted (AES-256-GCM); only the last 4 characters shown | Delete with the workspace |
+| LLM cache and call log | `llm.llm_calls`, `llm.llm_cache` | No personal data in the call log; cache entries expire | Delete cache entries keyed to the profile's inputs |
 
 The `compliance` module runs each delete through the owning module's service (Arch §9), then clears the search indexes and Redis keys.
 

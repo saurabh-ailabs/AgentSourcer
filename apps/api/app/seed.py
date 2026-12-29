@@ -6,12 +6,14 @@ Creates a demo workspace and emails its admin an invite. Open the invite in Mail
 
 from sqlalchemy.exc import IntegrityError
 
+from app.core import files
 from app.modules.identity import service as identity
 
 ADMIN_EMAIL = "admin@example.com"
 
 
 def main() -> None:
+    files.ensure_bucket()  # local file storage: bucket + browser CORS rule
     try:
         identity.create_workspace("Demo Recruiting", "demo", "in", "Asia/Kolkata", "INR",
                                   ADMIN_EMAIL)

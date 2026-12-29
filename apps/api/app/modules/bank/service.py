@@ -20,9 +20,14 @@ from app.modules.bank.schemas import (
     CandidateIn,
     Contact,
     Duplicate,
+    EducationRow,
+    ExperienceRow,
+    History,
     Link,
     LinkKind,
     Origin,
+    ResumeFile,
+    SkillRow,
 )
 from app.modules.identity.service import CurrentSession, NotFound
 from app.modules.taxonomy import service as taxonomy
@@ -185,6 +190,7 @@ def get_candidate(s: Session, candidate_id: UUID, reveal_contacts: bool) -> Cand
     place = taxonomy.get_places([r.location_place_id]).get(r.location_place_id) \
         if r.location_place_id else None
     return Candidate(
+        history=_history(s, r.profile_id), resumes=_resumes(s, candidate_id),
         id=r.id, full_name=r.full_name, current_title=r.current_title,
         current_company=r.current_company, location=place,
         total_experience_months=r.total_experience_months, owner_id=r.owner_id,
@@ -192,3 +198,68 @@ def get_candidate(s: Session, candidate_id: UUID, reveal_contacts: bool) -> Cand
         contacts=[Contact(kind=p.kind, value=crypto.decrypt(p.kind, p.value_encrypted, p.key_id))
                   for p in points] if reveal_contacts else None,
         links=[Link(kind=x.kind, url=x.url) for x in links])
+
+
+# --- Work history and resume files ---------------------------------------------------------
+
+
+def add_history(s: Session, tenant_id: UUID, candidate_id: UUID, h: History) -> None:
+    """Store a new profile's work history (from its resume)."""
+    profile_id = s.execute(text("SELECT profile_id FROM bank.candidates WHERE id = :id"),
+                           {"id": candidate_id}).scalar_one()
+    p = {"t": tenant_id, "p": profile_id}
+    for i, e in enumerate(h.experiences):
+        s.execute(text(
+            "INSERT INTO bank.profile_experiences (id, tenant_id, profile_id, position,"
+            " company_name, title, start_date, end_date, is_current)"
+            " VALUES (:id, :t, :p, :pos, :co, :ti, :sd, :ed, :cur)"),
+            {**p, "id": uuid7(), "pos": i, "co": e.company_name, "ti": e.title,
+             "sd": e.start_date, "ed": e.end_date, "cur": e.is_current})
+    for ed in h.educations:
+        s.execute(text(
+            "INSERT INTO bank.profile_educations (id, tenant_id, profile_id, institution, degree,"
+            " field, start_year, end_year) VALUES (:id, :t, :p, :i, :d, :f, :sy, :ey)"),
+            {**p, "id": uuid7(), "i": ed.institution, "d": ed.degree, "f": ed.field,
+             "sy": ed.start_year, "ey": ed.end_year})
+    for k in h.skills:
+        s.execute(text(
+            "INSERT INTO bank.profile_skills (tenant_id, profile_id, skill_id, raw_label,"
+            " evidence, source) VALUES (:t, :p, :sk, :raw, :ev, 'resume')"
+            " ON CONFLICT DO NOTHING"),
+            {**p, "sk": k.skill_id, "raw": k.raw_label, "ev": k.evidence})
+
+
+def _history(s: Session, profile_id: UUID) -> History:
+    p = {"p": profile_id}
+    return History(
+        experiences=[ExperienceRow(**r._mapping) for r in s.execute(text(
+            "SELECT company_name, title, start_date, end_date, is_current"
+            " FROM bank.profile_experiences WHERE profile_id = :p ORDER BY position"), p)],
+        educations=[EducationRow(**r._mapping) for r in s.execute(text(
+            "SELECT institution, degree, field, start_year, end_year FROM bank.profile_educations"
+            " WHERE profile_id = :p ORDER BY end_year DESC NULLS FIRST"), p)],
+        skills=[SkillRow(**r._mapping) for r in s.execute(text(
+            "SELECT ps.skill_id, sk.preferred_label AS label, ps.raw_label, ps.evidence"
+            " FROM bank.profile_skills ps JOIN taxonomy.skills sk ON sk.id = ps.skill_id"
+            " WHERE ps.profile_id = :p ORDER BY sk.preferred_label"), p)])
+
+
+def attach_file(s: Session, tenant_id: UUID, candidate_id: UUID, file_id: UUID) -> None:
+    """A new resume version for the candidate."""
+    s.execute(text(
+        "INSERT INTO bank.candidate_files (tenant_id, candidate_id, file_id, kind, version)"
+        " SELECT :t, :c, :f, 'resume', coalesce(max(version), 0) + 1 FROM bank.candidate_files"
+        " WHERE candidate_id = :c ON CONFLICT DO NOTHING"),
+        {"t": tenant_id, "c": candidate_id, "f": file_id})
+
+
+def _resumes(s: Session, candidate_id: UUID) -> list[ResumeFile]:
+    return [ResumeFile(**r._mapping) for r in s.execute(text(
+        "SELECT cf.file_id, f.filename, cf.version, f.created_at FROM bank.candidate_files cf"
+        " JOIN core.files f ON f.id = cf.file_id WHERE cf.candidate_id = :c AND cf.kind = 'resume'"
+        " ORDER BY cf.version DESC"), {"c": candidate_id})]
+
+
+def has_file(s: Session, candidate_id: UUID, file_id: UUID) -> bool:
+    return bool(s.execute(text("SELECT 1 FROM bank.candidate_files WHERE candidate_id = :c"
+                               " AND file_id = :f"), {"c": candidate_id, "f": file_id}).first())

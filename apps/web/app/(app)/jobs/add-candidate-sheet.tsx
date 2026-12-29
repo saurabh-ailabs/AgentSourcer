@@ -16,19 +16,29 @@ import { api } from "@/lib/api";
 
 type Entry = Schemas["JobCandidate"];
 type Duplicate = Schemas["Duplicate"];
+type Review = Schemas["ParseReview"];
 const EMPTY = { full_name: "", email: "", phone: "", current_title: "", current_company: "", experience: "", links: "", note: "" };
 
-// Add someone by hand (PRD §6.4). Before a new person is created the API checks for
-// duplicates; if it finds any, the recruiter picks the existing candidate or, for a similar
-// name only, adds them as a different person. Nothing is ever duplicated silently.
-export function AddCandidateSheet({ jobId, onClose, onAdded }: { jobId: string; onClose: () => void; onAdded: (e: Entry) => void }) {
+function fromReview(r: Review): typeof EMPTY {
+  const d = r.draft;
+  return { ...EMPTY, full_name: d.full_name ?? "", email: d.email ?? "", phone: d.phone ?? "", current_title: d.current_title ?? "", current_company: d.current_company ?? "", experience: d.experience_years == null ? "" : String(d.experience_years), links: d.links.join("\n") };
+}
+
+// Add someone by hand (PRD §6.4), or check what a resume upload found (`review`): the same
+// form, prefilled, with the fields parsing wasn't sure of marked. Before a new person is
+// created the API checks for duplicates; if it finds any, the recruiter picks the existing
+// candidate or, for a similar name only, adds them as a different person. Nothing is ever
+// duplicated silently.
+export function AddCandidateSheet({ jobId, review, onClose, onAdded }: { jobId: string; review?: Review; onClose: () => void; onAdded: (e: Entry) => void }) {
   const t = useTranslations("candidates");
   const f = useTranslations("form");
   const locale = useLocale();
-  const [draft, setDraft] = useState(EMPTY);
-  const [place, setPlace] = useState<Option[]>([]);
+  const [draft, setDraft] = useState(review ? fromReview(review) : EMPTY);
+  const [place, setPlace] = useState<Option[]>(review?.draft.location ? [{ id: String(review.draft.location.id), label: placeLabel(review.draft.location, locale) }] : []);
   const [error, setError] = useState<string>();
-  const [dupes, setDupes] = useState<Duplicate[]>([]);
+  const [dupes, setDupes] = useState<Duplicate[]>(review?.duplicates ?? []);
+  const low = new Set(review?.low ?? []);
+  const check = (field: Schemas["ParseReview"]["low"][number]) => (low.has(field) ? t("review.check") : undefined);
   const [pending, setPending] = useState(false);
   const set = (patch: Partial<typeof EMPTY>) => {
     setDraft((d) => ({ ...d, ...patch }));
@@ -50,7 +60,9 @@ export function AddCandidateSheet({ jobId, onClose, onAdded }: { jobId: string; 
   async function send(body: Schemas["AddCandidate"]) {
     setPending(true);
     try {
-      const { data, error: err, response } = await api.POST("/jobs/{job_id}/candidates", { params: { path: { job_id: jobId } }, body });
+      const { data, error: err, response } = review
+        ? await api.POST("/resume-parses/{parse_id}/confirm", { params: { path: { parse_id: review.id } }, body })
+        : await api.POST("/jobs/{job_id}/candidates", { params: { path: { job_id: jobId } }, body });
       if (data) {
         onAdded(data);
         toast.success(t("added", { name: data.candidate.full_name }));
@@ -81,12 +93,18 @@ export function AddCandidateSheet({ jobId, onClose, onAdded }: { jobId: string; 
     <FormSheet
       open
       onOpenChange={(o) => !o && onClose()}
-      title={t("addTitle")}
-      description={t("addBody")}
+      title={review ? t("review.title") : t("addTitle")}
+      description={review ? t("review.body", { file: review.filename }) : t("addBody")}
       submitLabel={dupes.length > 0 && !exact ? t("addAsNew") : t("add")}
       pending={pending}
       onSubmit={submit}
     >
+      {review && low.has("ai") && (
+        <p role="note" className="flex items-start gap-2 rounded-lg bg-surface-subtle p-3 text-sm text-muted-foreground">
+          <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {t(`review.noAi.${review.error === "budget" ? "budget" : review.error === "no_key" ? "no_key" : "other"}`)}
+        </p>
+      )}
       {dupes.length > 0 && (
         <div role="alert" className="grid gap-3 rounded-lg border border-warning bg-warning-soft p-4">
           <p className="flex items-start gap-2 text-sm font-medium">
@@ -113,12 +131,12 @@ export function AddCandidateSheet({ jobId, onClose, onAdded }: { jobId: string; 
           {!exact && <p className="text-xs text-muted-foreground">{t("dupe.orNew")}</p>}
         </div>
       )}
-      <Field id="cand-name" label={t("fields.name")} autoComplete="off" maxLength={200} value={draft.full_name} onChange={(e) => set({ full_name: e.target.value })} error={error} />
+      <Field id="cand-name" label={t("fields.name")} autoComplete="off" maxLength={200} value={draft.full_name} onChange={(e) => set({ full_name: e.target.value })} error={error} hint={check("full_name")} />
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field id="cand-email" label={t("fields.email")} type="email" autoComplete="off" value={draft.email} onChange={(e) => set({ email: e.target.value })} />
+        <Field id="cand-email" label={t("fields.email")} type="email" autoComplete="off" hint={check("contact")} value={draft.email} onChange={(e) => set({ email: e.target.value })} />
         <Field id="cand-phone" label={t("fields.phone")} type="tel" autoComplete="off" placeholder="+91 98765 43210" value={draft.phone} onChange={(e) => set({ phone: e.target.value })} />
-        <Field id="cand-title" label={t("fields.title")} maxLength={200} value={draft.current_title} onChange={(e) => set({ current_title: e.target.value })} />
-        <Field id="cand-company" label={t("fields.company")} maxLength={200} value={draft.current_company} onChange={(e) => set({ current_company: e.target.value })} />
+        <Field id="cand-title" label={t("fields.title")} maxLength={200} hint={check("current_title")} value={draft.current_title} onChange={(e) => set({ current_title: e.target.value })} />
+        <Field id="cand-company" label={t("fields.company")} maxLength={200} hint={check("current_company")} value={draft.current_company} onChange={(e) => set({ current_company: e.target.value })} />
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <MultiPicker id="cand-place" label={t("fields.location")} placeholder={t("fields.locationPlaceholder")} values={place} onChange={(v) => { setPlace(v); setDupes([]); }} search={searchPlaces} max={1} />
@@ -129,10 +147,35 @@ export function AddCandidateSheet({ jobId, onClose, onAdded }: { jobId: string; 
         <Textarea id="cand-links" rows={2} aria-describedby="cand-links-hint" value={draft.links} onChange={(e) => set({ links: e.target.value })} placeholder="linkedin.com/in/…" />
         <p id="cand-links-hint" className="text-xs text-muted-foreground">{t("fields.linksHint")}</p>
       </div>
+      {review && <HistoryPreview history={review.history} unsure={low.has("history")} />}
       <div className="grid gap-1.5">
         <Label htmlFor="cand-note">{t("fields.note")}</Label>
         <Textarea id="cand-note" rows={3} maxLength={5000} value={draft.note} onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))} />
       </div>
     </FormSheet>
+  );
+}
+
+// What the resume's work history will add to the profile; read-only here.
+function HistoryPreview({ history, unsure }: { history: Schemas["History"]; unsure: boolean }) {
+  const t = useTranslations("candidates");
+  if (!history.experiences.length && !history.skills.length) return null;
+  return (
+    <section aria-labelledby="review-history" className="grid gap-2 rounded-lg border p-3">
+      <h3 id="review-history" className="text-sm font-medium">
+        {t("review.history")}
+      </h3>
+      {unsure && <p className="text-xs text-muted-foreground">{t("review.historyUnsure")}</p>}
+      <ul className="grid gap-1 text-sm">
+        {history.experiences.map((e, i) => (
+          <li key={i} className="break-words">
+            {e.title}
+            <span className="text-muted-foreground">{t("at")}</span>
+            {e.company_name}
+          </li>
+        ))}
+      </ul>
+      {history.skills.length > 0 && <p className="text-xs break-words text-muted-foreground">{history.skills.map((k) => k.label).join(", ")}</p>}
+    </section>
   );
 }

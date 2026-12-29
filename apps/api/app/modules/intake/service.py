@@ -1,7 +1,8 @@
 """Intake: getting candidates into the workspace (PRD §6.4). The module's only entry point.
 
-Manual add with duplicate checks now; resume upload, Excel import and applications later. It
-joins the bank (who the person is) and workspace (their jobs) in one transaction.
+Manual add with duplicate checks, and resume upload (resumes.py); Excel import and
+applications later. It joins the bank (who the person is) and workspace (their jobs) in one
+transaction.
 """
 
 from uuid import UUID
@@ -13,6 +14,7 @@ from app.modules.bank import service as bank
 from app.modules.bank.schemas import CandidateIn, Duplicate
 from app.modules.identity import service as identity
 from app.modules.identity.service import Conflict, CurrentSession, Forbidden, NotFound
+from app.modules.intake import resumes
 from app.modules.intake.schemas import AddCandidate, CandidateDetail, JobCandidate
 from app.modules.workspace import service as workspace
 from app.modules.workspace.schemas import (
@@ -22,6 +24,16 @@ from app.modules.workspace.schemas import (
     PipelineEntry,
     Source,
 )
+
+# Resume upload, kept in resumes.py; reached through these names only.
+start_uploads = resumes.start_uploads
+uploaded = resumes.uploaded
+statuses = resumes.statuses
+job_parses = resumes.job_parses
+process_resume = resumes.process
+review_resume = resumes.review
+confirm_resume = resumes.confirm
+dismiss_resume = resumes.set_dismissed
 
 
 def _tenant(current: CurrentSession, permission: str) -> UUID:
@@ -101,3 +113,9 @@ def add_note(current: CurrentSession, candidate_id: UUID, body: str) -> Note:
     with tenant_session(_tenant(current, "feedback.give")) as s:
         _visible(s, current, candidate_id)
         return workspace.add_note(s, current, candidate_id, body)
+
+
+def resume_url(current: CurrentSession, candidate_id: UUID, file_id: UUID) -> str:
+    with tenant_session(_tenant(current, "candidates.view")) as s:
+        _visible(s, current, candidate_id)
+        return resumes.resume_url(s, candidate_id, file_id)
