@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Field } from "@/components/form";
 import { FormSheet } from "@/components/form-sheet";
 import { Button } from "@/components/ui/button";
+import { NoMatch, SearchField, matchesSearch } from "@/components/list-view";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
@@ -28,6 +29,7 @@ export function UnitList({ units, canManage, wholeWorkspace }: { units: Unit[]; 
   const { run } = useRun();
   const [editing, setEditing] = useState<Editing>(null);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [search, setSearch] = useState("");
 
   const visible = units.filter((u) => !hidden.includes(u.id));
   const tops = visible.filter((u) => !u.parent_id);
@@ -35,6 +37,9 @@ export function UnitList({ units, canManage, wholeWorkspace }: { units: Unit[]; 
   // Where a new unit may go: top level (whole workspace only) or under a unit in reach.
   const parents = tops.filter((u) => u.can_manage);
   const canAdd = canManage && (wholeWorkspace || parents.length > 0);
+  // Search: a matching unit keeps all its sub-units; otherwise only matching sub-units show.
+  const shownSubs = (u: Unit) => (matchesSearch(u.name, search) ? subs(u.id) : subs(u.id).filter((s) => matchesSearch(s.name, search)));
+  const shownTops = tops.filter((u) => matchesSearch(u.name, search) || shownSubs(u).length > 0);
 
   function remove(u: Unit) {
     setHidden((h) => [...h, u.id]);
@@ -74,16 +79,23 @@ export function UnitList({ units, canManage, wholeWorkspace }: { units: Unit[]; 
 
   return (
     <section className="grid gap-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-prose text-sm text-muted-foreground">{t("body")}</p>
-        {tops.length > 0 && addButton}
+        {tops.length > 0 && (
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <SearchField label={t("search")} value={search} onChange={setSearch} className="min-w-0 flex-1 sm:w-64 sm:flex-none" />
+          {addButton}
+        </div>
+        )}
       </div>
 
       {tops.length === 0 ? (
         <EmptyState icon={Building2Icon} title={t("emptyTitle")} body={t("emptyBody")} action={addButton} />
+      ) : shownTops.length === 0 ? (
+        <NoMatch>{c("noMatch")}</NoMatch>
       ) : (
         <ul className="grid gap-3">
-          {tops.map((u) => (
+          {shownTops.map((u) => (
             <li key={u.id} className="rounded-lg border bg-surface">
               <div className="flex items-center gap-3 p-4">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-surface-subtle text-muted-foreground">
@@ -95,9 +107,9 @@ export function UnitList({ units, canManage, wholeWorkspace }: { units: Unit[]; 
                 </div>
                 {menu(u)}
               </div>
-              {subs(u.id).length > 0 && (
+              {shownSubs(u).length > 0 && (
                 <ul className="divide-y border-t">
-                  {subs(u.id).map((s) => (
+                  {shownSubs(u).map((s) => (
                     <li key={s.id} className="flex items-center gap-3 py-2 ps-7 pe-4">
                       <CornerDownRightIcon className="size-4 shrink-0 text-subtle-foreground" aria-hidden />
                       <span className="min-w-0 flex-1 text-sm break-words">{s.name}</span>

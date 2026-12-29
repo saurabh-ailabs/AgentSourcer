@@ -12,6 +12,7 @@ import { LocationFields, localTime, placeLabel, type Location } from "@/componen
 import { StatusBadge } from "@/components/status-badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { NoMatch, SearchField, matchesSearch } from "@/components/list-view";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
@@ -43,6 +44,8 @@ export function PeopleList({
   const { run } = useRun();
   const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState<Member | null>(null);
+  const [search, setSearch] = useState("");
+  const shown = members.filter((m) => matchesSearch(`${m.full_name} ${m.email} ${memberId(m.number)}`, search));
 
   const setActive = (m: Member, active: boolean) =>
     run(() => api.PATCH("/members/{user_id}", { params: { path: { user_id: m.user_id } }, body: { active } }));
@@ -64,18 +67,22 @@ export function PeopleList({
 
   return (
     <section className="grid gap-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">{t("count", { count: members.length })}</p>
-        {canManage && (
-          <Button onClick={() => setInviting(true)}>
-            <UserPlusIcon aria-hidden />
-            {t("invite")}
-          </Button>
-        )}
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <SearchField label={t("search")} value={search} onChange={setSearch} className="min-w-0 flex-1 sm:w-64 sm:flex-none" />
+          {canManage && (
+            <Button onClick={() => setInviting(true)}>
+              <UserPlusIcon aria-hidden />
+              {t("invite")}
+            </Button>
+          )}
+        </div>
       </div>
 
-      <ul className="divide-y rounded-lg border bg-surface">
-        {members.map((m) => {
+      {shown.length === 0 && <NoMatch>{c("noMatch")}</NoMatch>}
+      <ul className="divide-y rounded-lg border bg-surface empty:hidden">
+        {shown.map((m) => {
           const self = m.user_id === meId;
           const off = m.status === "deactivated";
           const name = m.full_name || m.email;

@@ -10,6 +10,7 @@ import { Field } from "@/components/form";
 import { FormSheet } from "@/components/form-sheet";
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { NoMatch, SearchField, matchesSearch } from "@/components/list-view";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -48,9 +49,11 @@ export function TeamList({
   const { run } = useRun();
   const [editing, setEditing] = useState<Team | "new" | null>(null);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [search, setSearch] = useState("");
   const byId = new Map(members.map((m) => [m.user_id, m]));
   const unitName = (id?: string | null) => units.find((u) => u.id === id)?.name;
   const visible = teams.filter((team) => !hidden.includes(team.id));
+  const shown = visible.filter((team) => matchesSearch(`${team.name} ${unitName(team.bu_id) ?? ""}`, search));
   const placeable = scope === "tenant" ? units : scope === "bu" ? units.filter((u) => reachBuIds.includes(u.id)) : [];
   const canAdd = canManage && (scope === "tenant" || placeable.length > 0);
 
@@ -80,16 +83,23 @@ export function TeamList({
 
   return (
     <section className="grid gap-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-prose text-sm text-muted-foreground">{t("body")}</p>
-        {visible.length > 0 && addButton}
+        {visible.length > 0 && (
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <SearchField label={t("search")} value={search} onChange={setSearch} className="min-w-0 flex-1 sm:w-64 sm:flex-none" />
+          {addButton}
+        </div>
+        )}
       </div>
 
       {visible.length === 0 ? (
         <EmptyState icon={UsersIcon} title={t("emptyTitle")} body={t("emptyBody")} action={addButton} />
+      ) : shown.length === 0 ? (
+        <NoMatch>{c("noMatch")}</NoMatch>
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">
-          {visible.map((team) => {
+          {shown.map((team) => {
             const people = team.member_ids.flatMap((id) => byId.get(id) ?? []);
             const lead = team.lead_user_id ? byId.get(team.lead_user_id) : undefined;
             const unit = unitName(team.bu_id);

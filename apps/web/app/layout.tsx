@@ -11,7 +11,8 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("app");
-  return { title: t("name") };
+  // Each module sets its name, so a browser tab reads "Jobs · Smart Source".
+  return { title: { default: t("name"), template: `%s · ${t("name")}` } };
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

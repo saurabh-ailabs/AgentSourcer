@@ -78,7 +78,7 @@ function CityPicker({ label, value, onChange }: { label: string; value: Place | 
             type="button"
             onClick={() => onChange(null)}
             aria-label={t("clear")}
-            className="flex size-7 items-center justify-center rounded-sm text-muted-foreground hover:bg-surface-subtle hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none pointer-coarse:size-9"
+            className="flex size-7 items-center justify-center rounded-sm text-muted-foreground hover:bg-surface-subtle hover:text-foreground pointer-coarse:size-9"
           >
             <XIcon className="size-4" aria-hidden />
           </button>

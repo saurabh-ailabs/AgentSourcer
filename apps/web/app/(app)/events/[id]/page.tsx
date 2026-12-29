@@ -3,8 +3,9 @@ import { getMe, serverApi } from "@/lib/session";
 import { EventView } from "../event-view";
 import { eventLists } from "../lists";
 
-export default async function EventPage({ params }: PageProps<"/events/[id]">) {
+export default async function EventPage({ params, searchParams }: PageProps<"/events/[id]">) {
   const { id } = await params;
+  const { tab } = await searchParams;
   const me = await getMe();
   if (!me) redirect("/sign-in");
   const api = await serverApi();
@@ -28,6 +29,7 @@ export default async function EventPage({ params }: PageProps<"/events/[id]">) {
       allJobs={all.data ?? []}
       lists={lists}
       canCreateJobs={me.permissions.includes("jobs.edit")}
+      tab={tab}
     />
   );
 }

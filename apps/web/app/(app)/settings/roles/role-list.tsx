@@ -9,6 +9,7 @@ import { Field } from "@/components/form";
 import { FormSheet } from "@/components/form-sheet";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { NoMatch, SearchField, matchesSearch } from "@/components/list-view";
 import { api } from "@/lib/api";
 import { withUndo } from "@/lib/undo";
 import { RowMenu } from "@/components/row-menu";
@@ -40,6 +41,8 @@ export function RoleList({ roles, canManage }: { roles: Role[]; canManage: boole
   const { run } = useRun();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [search, setSearch] = useState("");
+  const shown = roles.filter((r) => !hidden.includes(r.id) && matchesSearch(r.name, search));
 
   function remove(role: Role) {
     setHidden((h) => [...h, role.id]);
@@ -66,19 +69,22 @@ export function RoleList({ roles, canManage }: { roles: Role[]; canManage: boole
 
   return (
     <section className="grid gap-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-prose text-sm text-muted-foreground">{t("body")}</p>
-        {canManage && (
-          <Button onClick={() => setDraft({ name: "", scope: "tenant", permissions: [] })}>
-            <PlusIcon aria-hidden />
-            {t("add")}
-          </Button>
-        )}
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <SearchField label={t("search")} value={search} onChange={setSearch} className="min-w-0 flex-1 sm:w-64 sm:flex-none" />
+          {canManage && (
+            <Button onClick={() => setDraft({ name: "", scope: "tenant", permissions: [] })}>
+              <PlusIcon aria-hidden />
+              {t("add")}
+            </Button>
+          )}
+        </div>
       </div>
 
-      <ul className="divide-y rounded-lg border bg-surface">
-        {roles
-          .filter((r) => !hidden.includes(r.id))
+      {shown.length === 0 && <NoMatch>{c("noMatch")}</NoMatch>}
+      <ul className="divide-y rounded-lg border bg-surface empty:hidden">
+        {shown
           .map((role) => {
             const locked = role.system_key === "tenant_admin";
             const copy = () =>

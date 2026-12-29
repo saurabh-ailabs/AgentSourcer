@@ -7,7 +7,6 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import {
   ArrowDownIcon,
-  ArrowLeftIcon,
   ArrowUpIcon,
   ChevronDownIcon,
   ChevronRightIcon,
@@ -32,6 +31,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { useRun } from "@/lib/use-run";
+import { useUrlTab } from "@/lib/use-url-tab";
 import { JobList } from "../../jobs/job-list";
 import { ProcessStatusBadge } from "../process-list";
 
@@ -83,6 +83,8 @@ const move = <T,>(list: T[], from: number, to: number) => {
   return next;
 };
 
+const PROCESS_TABS = ["setup", "jobs", "history"] as const;
+
 export function ProcessEditor({
   process,
   start,
@@ -90,6 +92,7 @@ export function ProcessEditor({
   jobs = [],
   units,
   teams,
+  tab: startTab,
 }: {
   process: Process | null; // null: a new draft, created on the first save
   start: Source;
@@ -97,6 +100,7 @@ export function ProcessEditor({
   jobs?: Schemas["Job"][];
   units: Schemas["BusinessUnit"][];
   teams: Schemas["Team"][];
+  tab?: string | string[];
 }) {
   const t = useTranslations("processes");
   const e = useTranslations("settings.errors");
@@ -107,7 +111,7 @@ export function ProcessEditor({
   const [version, setVersion] = useState(process?.version ?? 0);
   const [open, setOpen] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState<"setup" | "jobs" | "history">("setup");
+  const [tab, setTab] = useUrlTab(PROCESS_TABS, startTab);
   const { run, pending: restoring } = useRun();
   const archived = !isNew && process.status === "archived";
   const readOnly = !isNew && (!process.can_edit || archived);
@@ -166,12 +170,8 @@ export function ProcessEditor({
 
   return (
     <>
-      <PageHeader title={draft.name || t("newTitle")} />
+      <PageHeader title={draft.name || t("newTitle")} parent={{ href: "/processes", label: t("title") }} />
       <div className="mx-auto grid w-full max-w-3xl gap-6 p-4 md:p-5 xl:p-6">
-        <Link href="/processes" className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeftIcon className="size-4" aria-hidden />
-          {t("back")}
-        </Link>
         {!isNew && (
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <ProcessStatusBadge status={process.status} />
@@ -205,7 +205,7 @@ export function ProcessEditor({
 
         {!isNew && (
           <div role="tablist" aria-label={t("tabs.label")} className="-mb-2 flex gap-6 overflow-x-auto border-b">
-            {(["setup", "jobs", "history"] as const).map((key) => (
+            {PROCESS_TABS.map((key) => (
               <button
                 key={key}
                 type="button"
@@ -214,7 +214,7 @@ export function ProcessEditor({
                 aria-selected={tab === key}
                 aria-controls={`panel-${key}`}
                 onClick={() => setTab(key)}
-                className="flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none aria-selected:border-primary aria-selected:font-medium aria-selected:text-foreground"
+                className="flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground focus-visible:-outline-offset-2 aria-selected:border-primary aria-selected:font-medium aria-selected:text-foreground"
               >
                 {t(`tabs.${key}`)}
                 {key === "jobs" && <span className="rounded-sm bg-surface-subtle px-1.5 text-xs tabular-nums text-muted-foreground">{process.job_count}</span>}
@@ -226,7 +226,7 @@ export function ProcessEditor({
         {tab === "jobs" && (
           <div role="tabpanel" id="panel-jobs" aria-labelledby="tab-jobs">
             {/* Only jobs this person can see; the count above includes every job. */}
-            {jobs.length ? <JobList jobs={jobs} canCreate={false} filters={false} /> : <EmptyState icon={BriefcaseIcon} title={t("jobsEmptyTitle")} body={t("jobsEmptyBody")} />}
+            {jobs.length ? <JobList jobs={jobs} canCreate={false} /> : <EmptyState icon={BriefcaseIcon} title={t("jobsEmptyTitle")} body={t("jobsEmptyBody")} />}
           </div>
         )}
         {tab === "history" && (
@@ -418,7 +418,7 @@ function StageCard({
             {...attributes}
             {...listeners}
             aria-label={t("dragStage", { name: stage.name })}
-            className="flex size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-subtle-foreground hover:bg-surface-subtle focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none active:cursor-grabbing pointer-coarse:size-11"
+            className="flex size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-subtle-foreground hover:bg-surface-subtle active:cursor-grabbing pointer-coarse:size-11"
           >
             <GripVerticalIcon className="size-4" aria-hidden />
           </button>
@@ -429,7 +429,7 @@ function StageCard({
           aria-expanded={open}
           aria-controls={id}
           aria-label={open ? t("collapse", { name: stage.name }) : t("expand", { name: stage.name })}
-          className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-sm px-2 py-1 text-start focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none"
+          className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-sm px-2 py-1 text-start"
         >
           <ChevronDownIcon className={cn("size-4 shrink-0 text-subtle-foreground transition-transform duration-(--duration-fast)", !open && "-rotate-90")} aria-hidden />
           <StageChip name={stage.name || "…"} color={stage.color} />
@@ -579,7 +579,7 @@ function StatusRow({
             {...attributes}
             {...listeners}
           aria-label={t("dragStatus", { name: status.name })}
-          className="flex size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-subtle-foreground hover:bg-surface-subtle focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none pointer-coarse:size-11"
+          className="flex size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-subtle-foreground hover:bg-surface-subtle pointer-coarse:size-11"
         >
           <GripVerticalIcon className="size-4" aria-hidden />
         </button>

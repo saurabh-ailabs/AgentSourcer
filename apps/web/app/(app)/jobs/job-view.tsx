@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { ArrowLeftIcon, CalendarDaysIcon, ChartColumnIcon, ChevronDownIcon, KanbanIcon, PencilIcon, SparklesIcon, UsersIcon } from "lucide-react";
+import { CalendarDaysIcon, ChartColumnIcon, ChevronDownIcon, KanbanIcon, PencilIcon, SparklesIcon, UsersIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { cn } from "cn";
 import { EmptyState } from "@/components/empty-state";
@@ -14,6 +14,7 @@ import { SearchBox } from "@/components/search-picker";
 import { StageChip, type StageColor } from "@/components/stage-chip";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { useUrlTab } from "@/lib/use-url-tab";
 import { JobForm } from "./job-form";
 import { JobStatusBadge } from "./job-list";
 
@@ -36,13 +37,13 @@ const DOT: Record<StageColor, string> = {
 };
 
 // The job page: read by default, Edit swaps in the form (Figma "Job · view" / "Job · edit").
-export function JobView({ job: initial, history, updated, events, ...lists }: Lists & { job: Job; history: JobHistoryItem[]; updated: string; events: Schemas["Event"][] }) {
+export function JobView({ job: initial, history, updated, events, tab: startTab, ...lists }: Lists & { job: Job; history: JobHistoryItem[]; updated: string; events: Schemas["Event"][]; tab?: string | string[] }) {
   const t = useTranslations("jobs");
   const v = useTranslations("jobs.view");
   const locale = useLocale();
   const [job, setJob] = useState(initial);
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useUrlTab<Tab>(TABS, startTab);
 
   if (editing)
     return (
@@ -103,13 +104,9 @@ export function JobView({ job: initial, history, updated, events, ...lists }: Li
 
   return (
     <>
-      <PageHeader title={job.title} action={<div className="hidden items-center gap-2 sm:flex">{actions}</div>} />
+      <PageHeader title={job.title} parent={{ href: "/jobs", label: t("title") }} action={<div className="hidden items-center gap-2 sm:flex">{actions}</div>} />
       <div className="border-b bg-surface">
         <div className="mx-auto grid w-full max-w-6xl gap-3 px-4 pt-3 md:px-5 xl:px-6">
-          <Link href="/jobs" className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground md:min-h-0">
-            <ArrowLeftIcon className="size-4" aria-hidden />
-            {t("back")}
-          </Link>
           <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
             <JobStatusBadge status={job.status} />
             {[unit, team, cities, job.work_mode && t(`workMode.${job.work_mode}`), v("updated", { when: updated })].filter(Boolean).map((part, i) => (
@@ -142,7 +139,7 @@ export function JobView({ job: initial, history, updated, events, ...lists }: Li
                 aria-selected={tab === key}
                 aria-controls={`panel-${key}`}
                 onClick={() => setTab(key)}
-                className="flex h-11 shrink-0 items-center border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none aria-selected:border-primary aria-selected:font-medium aria-selected:text-foreground"
+                className="flex h-11 shrink-0 items-center border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground focus-visible:-outline-offset-2 aria-selected:border-primary aria-selected:font-medium aria-selected:text-foreground"
               >
                 {t(`tabs.${key}`)}
               </button>
@@ -214,7 +211,7 @@ export function JobView({ job: initial, history, updated, events, ...lists }: Li
                   <ul className="flex flex-wrap gap-1.5">
                     {job.events.map((x) => (
                       <li key={x.id}>
-                        <Link href={`/events/${x.id}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-md border bg-surface-subtle px-2 text-sm break-words hover:border-subtle-foreground focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none md:min-h-8">
+                        <Link href={`/events/${x.id}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-md border bg-surface-subtle px-2 text-sm break-words hover:border-subtle-foreground md:min-h-8">
                           <CalendarDaysIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                           {x.name}
                         </Link>
@@ -259,7 +256,7 @@ function Fold({ title, summary, open: startOpen = false, block, children }: { ti
     <section className={cn("grid gap-3 rounded-lg border bg-surface p-4", block && "md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-4")}>
       <h2 className="text-sm font-medium md:text-xs md:tracking-wide md:text-subtle-foreground md:uppercase">
         <span className="hidden md:inline">{title}</span>
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="-m-1 flex min-h-11 w-[calc(100%+0.5rem)] items-center justify-between gap-3 rounded-md p-1 text-start focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none md:hidden">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="-m-1 flex min-h-11 w-[calc(100%+0.5rem)] items-center justify-between gap-3 rounded-md p-1 text-start md:hidden">
           <span className="grid min-w-0 gap-0.5">
             {title}
             {!open && summary && <span className="text-sm font-normal break-words text-muted-foreground">{summary}</span>}
