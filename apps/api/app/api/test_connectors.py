@@ -3,6 +3,7 @@ token. The sources are fakes behind httpx's mock transport; every person is synt
 
 from collections.abc import Iterator
 from typing import Any
+from uuid import UUID
 
 import httpx
 import pytest
@@ -166,6 +167,45 @@ def test_sharing_workspace_adds_to_common_bank(
         assert c.execute(text("SELECT count(*) FROM bank.profiles p JOIN bank.source_records r"
                               " ON r.profile_id = p.id WHERE p.tenant_id IS NULL AND"
                               " r.external_id IN ('101', '7')")).scalar_one() == 2
+
+
+def test_workspaces_with_access_source_from_the_common_bank(
+        client: TestClient, web: list[httpx.Request], python_skill: str) -> None:
+    sharing = setup(client, ADMIN)
+    owner = create_engine(settings.migration_database_url)
+    with owner.begin() as c:
+        c.execute(text("UPDATE identity.tenants SET shared_bank_access = true WHERE id = :t"),
+                  {"t": sharing["tenant"]})
+    standard_run(client, sourcing_job(client, sharing, nice_skill_ids=[python_skill]))
+
+    # Without access: a bank-only run finds nobody, and nothing is added to the workspace.
+    closed = setup(client, ADMIN)
+    r = client.post(f"/jobs/{sourcing_job(client, closed)}/sourcing/runs", json={})
+    assert client.get(f"/sourcing/runs/{r.json()['id']}").json()["matches"] == []
+    with tenant_session(closed["tenant"]) as s:
+        assert s.execute(text("SELECT count(*) FROM bank.candidates")).scalar_one() == 0
+
+    # With access: the same bank-only run finds them in the common bank (no calls out), and
+    # only the people shown become candidates of the workspace.
+    member = setup(client, ADMIN)
+    with owner.begin() as c:
+        c.execute(text("UPDATE identity.tenants SET shared_bank_access = true WHERE id = :t"),
+                  {"t": member["tenant"]})
+    web.clear()
+    r = client.post(f"/jobs/{sourcing_job(client, member, nice_skill_ids=[python_skill])}"
+                    "/sourcing/runs", json={})
+    results = client.get(f"/sourcing/runs/{r.json()['id']}").json()
+    assert web == []
+    got = by_name(results)
+    assert set(got) == {"Kiran Test", "Neha Test"}
+    assert all(m["sources"] == ["common"] for m in got.values())
+    with tenant_session(member["tenant"]) as s:
+        rows = s.execute(text("SELECT id, origin FROM bank.candidates")).all()
+    assert {(r.id, r.origin) for r in rows} == {
+        (UUID(m["candidate_id"]), "bank") for m in got.values()}
+    m = got["Kiran Test"]
+    r = client.post(f"/sourcing/matches/{m['id']}/decision", json={"decision": "accepted"})
+    assert r.status_code == 200 and r.json()["in_pipeline"]
 
 
 def test_a_source_that_says_stop_does_not_fail_the_run(

@@ -841,6 +841,25 @@ def store_external(s: Session, tenant_id: UUID, owner_id: UUID, found: list[Exte
     return out
 
 
+def adopt(s: Session, tenant_id: UUID, owner_id: UUID, profile_ids: list[UUID]
+          ) -> dict[UUID, UUID]:
+    """Give common-bank profiles a candidate in this workspace (origin 'bank'), for the ones a
+    sourcing run shows; {profile_id: candidate_id}."""
+    out: dict[UUID, UUID] = {}
+    for pid in profile_ids:
+        cid = s.execute(text("SELECT id FROM bank.candidates WHERE profile_id = :p"),
+                        {"p": pid}).scalar()
+        if cid is None:
+            cid = uuid7()
+            s.execute(text(
+                "INSERT INTO bank.candidates (id, tenant_id, profile_id, owner_id, origin,"
+                " created_by) SELECT :id, :t, p.id, :u, 'bank', :u FROM bank.profiles p"
+                " WHERE p.id = :p AND p.tenant_id IS NULL"),
+                {"id": cid, "t": tenant_id, "p": pid, "u": owner_id})
+        out[pid] = cid
+    return out
+
+
 def pool_of(s: Session, candidate_ids: list[UUID]) -> list[PoolProfile]:
     """Scoring profiles for these candidates (the ones a run just stored)."""
     rows = s.execute(text("SELECT id, profile_id, notice_period_days FROM bank.candidates"

@@ -16,9 +16,11 @@ K_BANK = 200  # profiles passed on to the pre-score (§5)
 
 
 def sourcing_pool(s: Session, *, skill_ids: list[UUID], terms: list[str],
-                  exclude: list[UUID], limit: int = K_BANK) -> list[PoolProfile]:
+                  exclude: list[UUID], shared: bool = False,
+                  limit: int = K_BANK) -> list[PoolProfile]:
     """Workspace candidates with any sign of a fit: a brief skill (or a related one), or a
     title or skill term in their title, headline or work history. Best signals first.
+    shared: also common-bank profiles the workspace doesn't hold yet (candidate_id None).
     shortcut: SQL only (skills, ILIKE, trigram); the keyword index and embeddings join the
     rank here once a workspace has ~50k candidates or the embedding model is chosen (§5)."""
     words = [w for w in {t.strip().lower() for t in terms} if len(w) >= 2][:40]
@@ -35,18 +37,27 @@ def sourcing_pool(s: Session, *, skill_ids: list[UUID], terms: list[str],
                         WHERE e.profile_id = p.id AND e.title ILIKE w.pat)
           GROUP BY p.id
         )
-        SELECT c.id AS candidate_id, c.profile_id, c.notice_period_days
+        SELECT c.id AS candidate_id, c.profile_id, c.notice_period_days,
+               coalesce(sh.n, 0) AS sn, coalesce(th.n, 0) AS tn, c.created_at
         FROM bank.candidates c
         LEFT JOIN skill_hits sh ON sh.profile_id = c.profile_id
         LEFT JOIN text_hits th ON th.profile_id = c.profile_id
         WHERE (sh.n IS NOT NULL OR th.n IS NOT NULL) AND NOT (c.id = ANY(:exclude))
-        ORDER BY coalesce(sh.n, 0) DESC, coalesce(th.n, 0) DESC, c.created_at DESC
+        UNION ALL
+        SELECT NULL, p.id, NULL, coalesce(sh.n, 0), coalesce(th.n, 0), p.created_at
+        FROM bank.profiles p
+        LEFT JOIN skill_hits sh ON sh.profile_id = p.id
+        LEFT JOIN text_hits th ON th.profile_id = p.id
+        WHERE :shared AND p.tenant_id IS NULL AND (sh.n IS NOT NULL OR th.n IS NOT NULL)
+          AND NOT EXISTS (SELECT 1 FROM bank.candidates c WHERE c.profile_id = p.id)
+        ORDER BY sn DESC, tn DESC, created_at DESC
         LIMIT :lim"""), {"skills": skill_ids, "likes": likes, "exclude": exclude,
-                         "lim": limit}).all()
+                         "shared": shared, "lim": limit}).all()
     return profiles(s, {r.profile_id: (r.candidate_id, r.notice_period_days) for r in rows})
 
 
-def profiles(s: Session, ids: dict[UUID, tuple[UUID, int | None]]) -> list[PoolProfile]:
+def profiles(s: Session, ids: dict[UUID, tuple[UUID | None, int | None]]
+             ) -> list[PoolProfile]:
     """Full profiles for scoring: {profile_id: (candidate_id, notice days)}, kept in order."""
     if not ids:
         return []

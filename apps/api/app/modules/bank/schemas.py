@@ -247,7 +247,7 @@ class PoolProfile(BaseModel):
     """A bank profile as sourcing scores it. full_name is only for taking the name out of
     free text (bank.pool.scrub); it never leaves the scorer."""
     profile_id: UUID
-    candidate_id: UUID
+    candidate_id: UUID | None  # None: in the common bank, not yet in this workspace
     notice_days: int | None
     full_name: str
     headline: str | None

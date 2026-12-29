@@ -1487,12 +1487,13 @@
     "depthBank": "Your talent bank only",
     "depthStandard": "Talent bank, then free public sources",
     "depthStandardHint": "If your bank has too few strong matches, GitHub, Stack Overflow and ORCID are searched too. These cover technical and research roles. People found are added to your talent bank with their public profile link; contact details aren't collected.",
-    "foundOn": "Found on {sources}",
+    "foundOn": "Found via {sources}",
     "source": {
       "github": "GitHub",
       "stackexchange": "Stack Overflow",
       "orcid": "ORCID",
-      "bank": "Talent bank"
+      "bank": "Talent bank",
+      "common": "Common talent bank"
     }
   },
   "sources": {
