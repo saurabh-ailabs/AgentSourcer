@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
@@ -323,4 +323,17 @@ class Note(BaseModel):
     author_id: UUID
     author_name: str
     body: str
+    created_at: datetime
+
+
+class SavedView(BaseModel):
+    """A saved filter set (PRD §6.6): the owner's, or shared with a team they're in."""
+    id: UUID
+    owner_id: UUID
+    scope: Literal["job", "event", "bank"]
+    name: str
+    filters: dict[str, Any]
+    shared_team_id: UUID | None
+    alert_enabled: bool
+    seen_at: datetime
     created_at: datetime

@@ -62,6 +62,17 @@ bank_add_to_job = talent.add_to_job
 bank_undo_add = talent.undo_add
 bank_export = talent.export
 bank_parse_filter = talent.parse_filter
+bank_saved_searches = talent.saved_searches
+bank_alerts = talent.alerts
+bank_save_search = talent.save_search
+bank_update_search = talent.update_search
+bank_delete_search = talent.delete_search
+bank_search_seen = talent.search_seen
+bank_create_pool = talent.create_pool
+bank_rename_pool = talent.rename_pool
+bank_delete_pool = talent.delete_pool
+bank_add_to_pool = talent.add_to_pool
+bank_remove_from_pool = talent.remove_from_pool
 
 
 def duplicate_rules(current: CurrentSession) -> DuplicateRules:

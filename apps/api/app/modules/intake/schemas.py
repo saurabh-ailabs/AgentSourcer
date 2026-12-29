@@ -11,6 +11,7 @@ from app.modules.bank.schemas import (
     CandidateIn,
     Duplicate,
     History,
+    Pool,
     TagCount,
 )
 from app.modules.taxonomy.schemas import Place, Skill
@@ -212,8 +213,15 @@ class BankQuery(BaseModel):
     offset: int = Field(0, ge=0, le=10_000)
 
 
+class TeamRef(BaseModel):
+    id: UUID
+    name: str
+
+
 class BankOptions(BaseModel):
     tags: list[TagCount]
+    pools: list[Pool]
+    teams: list[TeamRef]  # teams the member is in, to share a saved search with
     ai: bool  # an AI provider is set, so the sentence filter can run
     can_export: bool
     can_edit: bool  # tag and add to jobs
@@ -255,3 +263,50 @@ class ParsedFilter(BaseModel):
     locations: list[Place]
     ignored: list[str]  # parts that aren't filters (personal traits are always among them)
     unmatched: list[str]  # skills or places the taxonomy doesn't know
+
+
+class SavedSearch(BaseModel):
+    """A saved talent bank search, with labels for its chips and, when its alert is on, how
+    many matching candidates were added since its owner last opened it."""
+    id: UUID
+    name: str
+    filter: BankFilter
+    skills: list[Skill]
+    locations: list[Place]
+    alert_enabled: bool
+    shared_team_id: UUID | None
+    mine: bool
+    owner_name: str
+    new_count: int | None  # None: alert off, or someone else's search
+
+
+class SavedSearchIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    filter: BankFilter
+    alert_enabled: bool = False
+    shared_team_id: UUID | None = None
+
+
+class SavedSearchUpdate(BaseModel):
+    """Only the fields sent change."""
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    filter: BankFilter | None = None
+    alert_enabled: bool | None = None
+    shared_team_id: UUID | None = None
+
+
+class Alerts(BaseModel):
+    new: int  # across the member's saved searches with alerts on
+
+
+class PoolIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class PoolChange(BaseModel):
+    candidate_ids: list[UUID]  # newly added or removed, for undo
+    already: int = 0  # already in the pool
+
+
+class PoolRemoveIn(BaseModel):
+    ids: list[UUID] = Field(max_length=500)

@@ -12,7 +12,11 @@ export default async function CandidatesPage() {
   const me = await getMe();
   if (!me) redirect("/sign-in");
   const api = await serverApi();
-  const [options, jobs] = await Promise.all([api.GET("/bank/options", { cache: "no-store" }), api.GET("/jobs", { cache: "no-store" })]);
+  const [options, jobs, saved] = await Promise.all([
+    api.GET("/bank/options", { cache: "no-store" }),
+    api.GET("/jobs", { cache: "no-store" }),
+    api.GET("/bank/saved-searches", { cache: "no-store" }),
+  ]);
   return (
     <>
       <PageHeader title={t("title")} />
@@ -23,7 +27,7 @@ export default async function CandidatesPage() {
               <BankImport />
             </div>
           )}
-          <TalentBank options={options.data} jobs={jobs.data ?? []} userId={me.user.id} />
+          <TalentBank options={options.data} jobs={jobs.data ?? []} saved={saved.data ?? []} userId={me.user.id} />
         </>
       ) : (
         <div className="p-4 md:p-5 xl:p-6">
