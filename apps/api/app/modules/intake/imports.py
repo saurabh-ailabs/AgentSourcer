@@ -15,7 +15,7 @@ import re
 import zipfile
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import Any, get_args
 from uuid import UUID
 
 import openpyxl
@@ -54,6 +54,7 @@ _ROW_KIND = "import_row"  # encryption kind for a row waiting on a duplicate dec
 
 # Header words (lower case, letters and digits only) for each field; anything else is
 # matched by closeness, then left for the recruiter to map.
+_FIELDS = set(get_args(ImportField))
 _SYNONYMS: dict[str, ImportField] = {}
 for _field, _words in {
     "full_name": "name fullname candidatename candidate",
@@ -69,8 +70,8 @@ for _field, _words in {
     "experience_years": "experience totalexperience exp totalexp yearsofexperience"
                         " experienceyears experienceinyears yoe",
     "linkedin": "linkedin linkedinurl linkedinprofile",
-    "github": "github githuburl githubprofile",
-    "portfolio": "portfolio website url portfoliourl",
+    "website": "website portfolio url portfoliourl personalwebsite site",
+    "other_link": "link links otherlink profile profilelink profileurl github behance dribbble",
     "note": "note notes comment comments remarks",
     "job": "job jobname appliedfor positionappliedfor requisition opening",
 }.items():
@@ -78,7 +79,7 @@ for _field, _words in {
         _SYNONYMS[_w] = _field  # type: ignore[assignment]
 
 TEMPLATE_HEADERS = ["Full name", "Email", "Phone", "Current title", "Current company",
-                    "Location", "Experience (years)", "LinkedIn", "GitHub", "Portfolio", "Note"]
+                    "Location", "Experience (years)", "LinkedIn", "Website", "Other link", "Note"]
 
 
 class SheetError(Exception):
@@ -214,7 +215,7 @@ def to_candidate(v: dict[ImportField, str]) -> tuple[CandidateIn | None, list[tu
             "current_title": v.get("current_title"), "current_company": v.get("current_company"),
             "location_id": _place_id(v.get("location")) if v.get("location") else None,
             "experience_years": exp,
-            "links": [v[k] for k in ("linkedin", "github", "portfolio") if v.get(k)]}
+            "links": [v[k] for k in ("linkedin", "website", "other_link") if v.get(k)]}
     try:
         return CandidateIn.model_validate(data), []
     except ValidationError as e:
@@ -362,7 +363,9 @@ def read(tenant_id: UUID, import_id: UUID) -> None:
                                " WHERE header_signature = :h"),
                           {"h": _signature(headers)}).scalar()
         per_row_job = row.target == "event" and row.target_job_id is None
-        mapping = [None if f == "job" and not per_row_job else f for f in saved] \
+        # A remembered field that no longer exists (renamed since) is dropped.
+        mapping = [None if (f == "job" and not per_row_job) or f not in _FIELDS else f
+                   for f in saved] \
             if saved and len(saved) == len(headers) else suggest(headers, per_row_job)
         _set(s, import_id, status="mapping", headers=json.dumps(headers),
              column_mapping=json.dumps(mapping))

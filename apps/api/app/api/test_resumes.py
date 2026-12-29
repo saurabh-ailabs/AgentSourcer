@@ -224,16 +224,22 @@ def test_a_workspace_can_use_its_own_key(client: TestClient, fake_llm: list[dict
                                          monkeypatch: pytest.MonkeyPatch) -> None:
     ws = setup(client, ADMIN_AI)
     status = client.get("/settings/ai").json()
-    assert status == {"own_key": False, "last4": None, "updated_at": None, "platform_key": True}
+    assert status == {"own_key": False, "last4": None, "updated_at": None,
+                      "updated_by_name": None, "platform_key": True}
+    assert client.post("/settings/ai/key/reveal").status_code == 404
     monkeypatch.setattr(llm, "_check_key", lambda k: k.endswith("good"))
     bad = client.put("/settings/ai/key", json={"api_key": "sk-ant-api03-wrongwrongwrong"})
     assert bad.json()["detail"] == "invalid_key"
     key = "sk-ant-api03-test-key-good"
     saved = client.put("/settings/ai/key", json={"api_key": key}).json()
-    assert saved["own_key"] and saved["last4"] == "good"
+    assert saved["own_key"] and saved["last4"] == "good" and saved["updated_by_name"]
+    shown = client.post("/settings/ai/key/reveal")
+    assert shown.json() == {"api_key": key} and shown.headers["cache-control"] == "no-store"
     with tenant_session(ws["tenant"]) as s:
         blob = s.execute(text("SELECT key_encrypted FROM llm.provider_keys")).scalar_one()
         assert key.encode() not in bytes(blob)
+        assert s.execute(text("SELECT count(*) FROM identity.audit_log"
+                              " WHERE action = 'llm_key.revealed'")).scalar() == 1
 
     j = job(client, ws)
     upload(client, j, docx_bytes(LINES), DOCX)
@@ -248,6 +254,7 @@ def test_a_workspace_can_use_its_own_key(client: TestClient, fake_llm: list[dict
     sign_in(client, member)
     assert client.get("/settings/ai").status_code == 403
     assert client.put("/settings/ai/key", json={"api_key": key}).status_code == 403
+    assert client.post("/settings/ai/key/reveal").status_code == 403
 
 
 def test_the_daily_cap_stops_platform_calls(client: TestClient, fake_llm: list[dict[str, str]],

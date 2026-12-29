@@ -18,7 +18,7 @@ type Field = NonNullable<Schemas["MappingIn"]["mapping"][number]>;
 type Job = Schemas["Job"];
 export type ImportTarget = { kind: "job"; jobId: string } | { kind: "event"; eventId: string; jobs: Job[] } | { kind: "bank" };
 
-const FIELDS: Field[] = ["full_name", "first_name", "last_name", "email", "phone", "current_title", "current_company", "location", "experience_years", "linkedin", "github", "portfolio", "note", "job"];
+const FIELDS: Field[] = ["full_name", "first_name", "last_name", "email", "phone", "current_title", "current_company", "location", "experience_years", "linkedin", "website", "other_link", "note", "job"];
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_BYTES = 25 * 1024 * 1024;
 const RESTING = new Set(["mapping", "ready", "done", "failed"]);

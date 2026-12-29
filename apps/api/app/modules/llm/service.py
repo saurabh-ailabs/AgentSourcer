@@ -26,7 +26,7 @@ from app.core import crypto
 from app.core.config import settings
 from app.core.tenant import tenant_session
 from app.modules.identity import service as identity
-from app.modules.identity.service import CurrentSession, Forbidden
+from app.modules.identity.service import CurrentSession, Forbidden, NotFound
 from app.modules.llm import schemas
 from app.modules.llm.schemas import KeyStatus
 
@@ -88,11 +88,24 @@ def _own_key(s: Session) -> str | None:
 
 def key_status(current: CurrentSession) -> KeyStatus:
     with tenant_session(_admin(current)) as s:
-        row = s.execute(text("SELECT last4, updated_at FROM llm.provider_keys"
+        row = s.execute(text("SELECT last4, updated_at, updated_by FROM llm.provider_keys"
                              " WHERE provider = 'anthropic'")).first()
+        who = identity.names(s, [row[2]]).get(row[2]) if row else None
     return KeyStatus(own_key=row is not None, last4=row[0] if row else None,
-                     updated_at=row[1] if row else None,
+                     updated_at=row[1] if row else None, updated_by_name=who,
                      platform_key=bool(settings.anthropic_api_key))
+
+
+def reveal_key(current: CurrentSession) -> str:
+    """The workspace's own key in full, for an admin checking it. Every reveal is audited."""
+    tenant_id = _admin(current)
+    with tenant_session(tenant_id) as s:
+        key = _own_key(s)
+        if key is None:
+            raise NotFound
+        identity.audit(s, current, "llm_key.revealed", "tenant", tenant_id,
+                       {"provider": "anthropic"})
+    return key
 
 
 def _check_key(api_key: str) -> bool:

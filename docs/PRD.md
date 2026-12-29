@@ -194,7 +194,7 @@ Built-in roles (tenants can clone them and create custom roles):
 ### 6.4 Adding candidates to a job
 | Method | Details |
 |---|---|
-| **Manual** | Form: name, email, phone, current title or company, location, experience, links (LinkedIn, GitHub, portfolio), tags, notes, resume attachment. |
+| **Manual** | Form: name, email, phone, current title or company, location, experience, profile links (LinkedIn, a website or any public profile; the type is detected from the address), tags, notes, resume attachment. |
 | **Resume upload** | Single or drag-and-drop bulk (PDF, DOCX, images through OCR). Parsing runs in the background (§8.4) and shows a review screen for low-confidence fields. |
 | **Excel / CSV bulk** | Download a template, or upload any sheet and **map columns** (auto-suggested and remembered per tenant). Validation preview with per-row errors; import the valid rows and download a file of the failed rows. Import into a job, an event (one job for every row, or a Job column that names one of the event's jobs) or the talent bank. |
 | **From the Talent Bank** | Search the bank and add to a job in one click. |

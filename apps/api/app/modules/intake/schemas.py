@@ -105,8 +105,8 @@ class ParseReview(ResumeParse):
 # Columns a sheet can map to. first/last name are joined when there is no full name column;
 # "job" picks one of an event's jobs per row.
 ImportField = Literal["full_name", "first_name", "last_name", "email", "phone", "current_title",
-                      "current_company", "location", "experience_years", "linkedin", "github",
-                      "portfolio", "note", "job"]
+                      "current_company", "location", "experience_years", "linkedin", "website",
+                      "other_link", "note", "job"]
 ImportTarget = Literal["job", "event", "bank"]
 ImportStatus = Literal["uploading", "reading", "mapping", "validating", "ready", "importing",
                        "done", "failed"]

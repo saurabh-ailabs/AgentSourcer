@@ -45,12 +45,17 @@ class ResumeStructure(BaseModel):
 
 
 class KeyStatus(BaseModel):
-    """Which key the workspace's AI calls use. The key itself is never returned."""
+    """Which key the workspace's AI calls use. The key itself only comes back from reveal."""
     own_key: bool
     last4: str | None
     updated_at: datetime | None
+    updated_by_name: str | None = None
     platform_key: bool  # the platform fallback exists
 
 
 class KeyIn(BaseModel):
     api_key: str = Field(min_length=20, max_length=300, pattern=r"^sk-ant-[A-Za-z0-9_\-]+$")
+
+
+class KeyOut(BaseModel):
+    api_key: str

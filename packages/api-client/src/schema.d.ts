@@ -1199,6 +1199,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/ai/key/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reveal Key */
+        post: operations["reveal_key_settings_ai_key_reveal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1792,7 +1809,7 @@ export interface components {
             /** Headers */
             headers: string[] | null;
             /** Mapping */
-            mapping: (("full_name" | "first_name" | "last_name" | "email" | "phone" | "current_title" | "current_company" | "location" | "experience_years" | "linkedin" | "github" | "portfolio" | "note" | "job") | null)[] | null;
+            mapping: (("full_name" | "first_name" | "last_name" | "email" | "phone" | "current_title" | "current_company" | "location" | "experience_years" | "linkedin" | "website" | "other_link" | "note" | "job") | null)[] | null;
             /** Samples */
             samples: string[][] | null;
             /** Total */
@@ -2110,9 +2127,14 @@ export interface components {
             /** Api Key */
             api_key: string;
         };
+        /** KeyOut */
+        KeyOut: {
+            /** Api Key */
+            api_key: string;
+        };
         /**
          * KeyStatus
-         * @description Which key the workspace's AI calls use. The key itself is never returned.
+         * @description Which key the workspace's AI calls use. The key itself only comes back from reveal.
          */
         KeyStatus: {
             /** Own Key */
@@ -2121,6 +2143,8 @@ export interface components {
             last4: string | null;
             /** Updated At */
             updated_at: string | null;
+            /** Updated By Name */
+            updated_by_name?: string | null;
             /** Platform Key */
             platform_key: boolean;
         };
@@ -2155,7 +2179,7 @@ export interface components {
          */
         MappingIn: {
             /** Mapping */
-            mapping: (("full_name" | "first_name" | "last_name" | "email" | "phone" | "current_title" | "current_company" | "location" | "experience_years" | "linkedin" | "github" | "portfolio" | "note" | "job") | null)[];
+            mapping: (("full_name" | "first_name" | "last_name" | "email" | "phone" | "current_title" | "current_company" | "location" | "experience_years" | "linkedin" | "website" | "other_link" | "note" | "job") | null)[];
         };
         /** Me */
         Me: {
@@ -2485,7 +2509,7 @@ export interface components {
             /** Row */
             row: number;
             /** Field */
-            field: ("full_name" | "first_name" | "last_name" | "email" | "phone" | "current_title" | "current_company" | "location" | "experience_years" | "linkedin" | "github" | "portfolio" | "note" | "job") | "row";
+            field: ("full_name" | "first_name" | "last_name" | "email" | "phone" | "current_title" | "current_company" | "location" | "experience_years" | "linkedin" | "website" | "other_link" | "note" | "job") | "row";
             /** Code */
             code: string;
         };
@@ -5328,6 +5352,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KeyStatus"];
+                };
+            };
+        };
+    };
+    reveal_key_settings_ai_key_reveal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyOut"];
                 };
             };
         };

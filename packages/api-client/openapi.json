@@ -3465,6 +3465,27 @@
         }
       }
     },
+    "/settings/ai/key/reveal": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Reveal Key",
+        "operationId": "reveal_key_settings_ai_key_reveal_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -5168,8 +5189,8 @@
                         "location",
                         "experience_years",
                         "linkedin",
-                        "github",
-                        "portfolio",
+                        "website",
+                        "other_link",
                         "note",
                         "job"
                       ]
@@ -6139,6 +6160,19 @@
         ],
         "title": "KeyIn"
       },
+      "KeyOut": {
+        "properties": {
+          "api_key": {
+            "type": "string",
+            "title": "Api Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "api_key"
+        ],
+        "title": "KeyOut"
+      },
       "KeyStatus": {
         "properties": {
           "own_key": {
@@ -6168,6 +6202,17 @@
             ],
             "title": "Updated At"
           },
+          "updated_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By Name"
+          },
           "platform_key": {
             "type": "boolean",
             "title": "Platform Key"
@@ -6181,7 +6226,7 @@
           "platform_key"
         ],
         "title": "KeyStatus",
-        "description": "Which key the workspace's AI calls use. The key itself is never returned."
+        "description": "Which key the workspace's AI calls use. The key itself only comes back from reveal."
       },
       "Link": {
         "properties": {
@@ -6264,8 +6309,8 @@
                     "location",
                     "experience_years",
                     "linkedin",
-                    "github",
-                    "portfolio",
+                    "website",
+                    "other_link",
                     "note",
                     "job"
                   ]
@@ -7252,8 +7297,8 @@
                   "location",
                   "experience_years",
                   "linkedin",
-                  "github",
-                  "portfolio",
+                  "website",
+                  "other_link",
                   "note",
                   "job"
                 ]
