@@ -124,7 +124,8 @@
     "duplicate": "Duplicate",
     "copyOf": "{name} (copy)",
     "saved": "Changes saved",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "actionsColumn": "Actions"
   },
   "settings": {
     "title": "Settings",
@@ -409,8 +410,6 @@
     "cancelled": "Reordering cancelled. {name} is back where it was.",
     "dragStatus": "Drag {name} to reorder",
     "continue": "Continue",
-    "edit": "Edit",
-    "view": "View",
     "cancel": "Cancel",
     "created": "{name} created",
     "notSavedYet": "This process isn't saved yet. Change anything you need, then press Create process.",
@@ -428,7 +427,8 @@
         "in_use": "Jobs are running on these processes.",
         "unused": "Ready to use. No job uses them yet.",
         "archived": "Kept for the record. New jobs can't use them, and jobs already on one carry on."
-      }
+      },
+      "search": "Search processes"
     },
     "jobCount": "{count, plural, =0 {No jobs} one {# job} other {# jobs}}",
     "restore": "Restore",
@@ -463,6 +463,12 @@
         "changed": "Changed stage “{stage}”",
         "reordered": "Changed the order of stages"
       }
+    },
+    "col": {
+      "process": "Process",
+      "status": "Status",
+      "stages": "Stages",
+      "jobs": "Jobs"
     }
   },
   "picker": {
@@ -490,7 +496,8 @@
       "label": "Show jobs",
       "all": "All",
       "closed": "Closed",
-      "empty": "No jobs here."
+      "empty": "No jobs here.",
+      "search": "Search job titles"
     },
     "openings": "{count, plural, one {# opening} other {# openings}}",
     "workMode": {
@@ -636,7 +643,15 @@
       "eventAdded": "Added to {name}",
       "eventFailed": "Couldn't add the job to that event. Try again."
     },
-    "eventAddFailed": "The job was created, but couldn't be added to the event. Add it from the event page."
+    "eventAddFailed": "The job was created, but couldn't be added to the event. Add it from the event page.",
+    "col": {
+      "job": "Job",
+      "status": "Status",
+      "location": "Location",
+      "openings": "Openings",
+      "owner": "Owner",
+      "updated": "Updated"
+    }
   },
   "events": {
     "title": "Events",
@@ -646,7 +661,8 @@
     "filter": {
       "label": "Show events",
       "all": "All",
-      "empty": "No events match this filter."
+      "empty": "No events match this filter.",
+      "search": "Search events"
     },
     "jobCount": "{count, plural, =0 {No jobs} one {# job} other {# jobs}}",
     "type": {
@@ -737,6 +753,15 @@
         "process": "Default process",
         "status": "Status"
       }
-    }
+    },
+    "col": {
+      "event": "Event",
+      "status": "Status",
+      "dates": "Dates",
+      "location": "Location",
+      "jobs": "Jobs"
+    },
+    "noDates": "No dates yet",
+    "noLocation": "No location yet"
   }
 }

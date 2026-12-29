@@ -226,7 +226,7 @@ export function ProcessEditor({
         {tab === "jobs" && (
           <div role="tabpanel" id="panel-jobs" aria-labelledby="tab-jobs">
             {/* Only jobs this person can see; the count above includes every job. */}
-            {jobs.length ? <JobList jobs={jobs} canCreate={false} filters={false} /> : <EmptyState icon={BriefcaseIcon} title={t("jobsEmptyTitle")} body={t("jobsEmptyBody")} />}
+            {jobs.length ? <JobList jobs={jobs} canCreate={false} /> : <EmptyState icon={BriefcaseIcon} title={t("jobsEmptyTitle")} body={t("jobsEmptyBody")} />}
           </div>
         )}
         {tab === "history" && (

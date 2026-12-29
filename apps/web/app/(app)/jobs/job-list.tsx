@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { BriefcaseIcon, CircleCheckIcon, CircleDashedIcon, CirclePauseIcon, CircleXIcon, FilePenIcon, MapPinIcon, PlusIcon } from "lucide-react";
+import { BriefcaseIcon, CircleCheckIcon, CircleDashedIcon, CirclePauseIcon, CircleXIcon, FilePenIcon, PlusIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { EmptyState } from "@/components/empty-state";
+import { Cell, DataTable, FilterBar, matchesSearch, NoMatch, Row, RowLink } from "@/components/list-view";
 import { placeLabel } from "@/components/location-fields";
+import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 
@@ -22,13 +24,32 @@ export function JobStatusBadge({ status }: { status: Status }) {
   return <StatusBadge icon={icon} label={t(status)} tone={status === "open" ? "info" : "muted"} />;
 }
 
-// Jobs as cards: title, status, where, openings and process. Also the process and event pages' Jobs tab.
-// `action` adds a control to each card (the event page's Remove), drawn above the card's link.
-export function JobList({ jobs, canCreate, filters = true, action }: { jobs: Job[]; canCreate: boolean; filters?: boolean; action?: (job: Job) => React.ReactNode }) {
+// Jobs as a table: title and process, status, where, openings, owner, last change. Also the
+// process and event pages' Jobs tab (`page` off: no top bar, filters or owner column).
+// `action` adds a control to each row (the event page's Remove), drawn above the row's link.
+export function JobList({
+  jobs,
+  canCreate,
+  page = false,
+  members,
+  action,
+}: {
+  jobs: Job[];
+  canCreate: boolean;
+  page?: boolean;
+  members?: Schemas["Member"][];
+  action?: (job: Job) => React.ReactNode;
+}) {
   const t = useTranslations("jobs");
+  const c = useTranslations("common");
   const locale = useLocale();
   const [filter, setFilter] = useState<Filter>("all");
-  const visible = jobs.filter((j) => matches(filter, j.status));
+  const [search, setSearch] = useState("");
+  const visible = jobs.filter((j) => matches(filter, j.status) && matchesSearch(j.title, search));
+  const owner = (id: string) => members?.find((m) => m.user_id === id)?.full_name;
+  const day = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
+  const where = (j: Job) =>
+    [j.locations.length ? j.locations.map((p) => placeLabel(p, locale)).join(" · ") : t("noLocation"), j.work_mode && t(`workMode.${j.work_mode}`)].filter(Boolean).join(" · ");
   const newButton = canCreate && (
     <Button asChild>
       <Link href="/jobs/new">
@@ -37,56 +58,59 @@ export function JobList({ jobs, canCreate, filters = true, action }: { jobs: Job
       </Link>
     </Button>
   );
-  if (jobs.length === 0) return <EmptyState icon={BriefcaseIcon} title={t("emptyTitle")} body={t("emptyBody")} action={newButton} />;
-  return (
-    <section className="grid gap-4">
-      {filters && (
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          {/* Filters, not page tabs: buttons that say which one is on. */}
-          <div role="group" aria-label={t("filter.label")} className="-mb-px flex max-w-full gap-5 overflow-x-auto border-b">
-            {FILTERS.map((f) => (
-              <button
-                key={f}
-                type="button"
-                aria-pressed={filter === f}
-                onClick={() => setFilter(f)}
-                className="flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground focus-visible:-outline-offset-2 aria-pressed:border-primary aria-pressed:font-medium aria-pressed:text-foreground"
-              >
-                {f === "all" || f === "closed" ? t(`filter.${f}`) : t(`status.${f}`)}
-                <span className="rounded-sm bg-surface-subtle px-1.5 text-xs tabular-nums text-muted-foreground">{jobs.filter((j) => matches(f, j.status)).length}</span>
-              </button>
-            ))}
-          </div>
-          {newButton}
-        </div>
-      )}
-      {visible.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{t("filter.empty")}</p>}
-      <ul className="grid gap-3 md:grid-cols-2">
+  const columns = [
+    { label: t("col.job") },
+    { label: t("col.status"), className: "w-px whitespace-nowrap" },
+    { label: t("col.location"), className: "hidden md:table-cell" },
+    { label: t("col.openings"), className: "hidden lg:table-cell w-24" },
+    ...(members ? [{ label: t("col.owner"), className: "hidden lg:table-cell" }] : []),
+    { label: t("col.updated"), className: "hidden xl:table-cell w-32" },
+    ...(action ? [{ label: c("actionsColumn"), className: "w-px sr-only" }] : []),
+  ];
+  const body =
+    jobs.length === 0 ? (
+      <EmptyState icon={BriefcaseIcon} title={t("emptyTitle")} body={t("emptyBody")} action={newButton} />
+    ) : visible.length === 0 ? (
+      <NoMatch>{t("filter.empty")}</NoMatch>
+    ) : (
+      <DataTable columns={columns}>
         {visible.map((j) => (
-          <li key={j.id} className="relative flex flex-col gap-2 rounded-lg border bg-surface p-4 transition-colors duration-(--duration-fast) ease-standard hover:border-subtle-foreground">
-            <div className="flex items-start justify-between gap-3">
-              {/* The whole card opens the job. */}
-              <Link href={`/jobs/${j.id}`} className="min-w-0 text-sm font-medium break-words after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring">
-                {j.title}
-              </Link>
+          <Row key={j.id}>
+            <Cell>
+              <RowLink href={`/jobs/${j.id}`}>{j.title}</RowLink>
+              <p className="text-xs text-muted-foreground break-words">
+                {j.process.name}
+                <span className="md:hidden"> · {where(j)}</span>
+              </p>
+            </Cell>
+            <Cell>
               <JobStatusBadge status={j.status} />
-            </div>
-            <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-              <MapPinIcon className="mt-px size-3.5 shrink-0" aria-hidden />
-              <span className="break-words">
-                {j.locations.length ? j.locations.map((p) => placeLabel(p, locale)).join(" · ") : t("noLocation")}
-                {j.work_mode && ` · ${t(`workMode.${j.work_mode}`)}`}
-              </span>
-            </p>
-            <p className="mt-auto flex flex-wrap gap-x-1.5 text-xs text-muted-foreground">
-              <span>{t("openings", { count: j.openings })}</span>
-              <span aria-hidden>·</span>
-              <span className="break-words">{j.process.name}</span>
-            </p>
-            {action && <div className="relative z-1 -mb-1 flex justify-end">{action(j)}</div>}
-          </li>
+            </Cell>
+            <Cell className="hidden md:table-cell">{where(j)}</Cell>
+            <Cell className="hidden tabular-nums lg:table-cell">{j.openings}</Cell>
+            {members && <Cell className="hidden lg:table-cell">{owner(j.owner_id)}</Cell>}
+            <Cell className="hidden text-muted-foreground xl:table-cell">{day.format(new Date(j.updated_at))}</Cell>
+            {action && <Cell className="relative z-1">{action(j)}</Cell>}
+          </Row>
         ))}
-      </ul>
-    </section>
+      </DataTable>
+    );
+  if (!page) return body;
+  return (
+    <>
+      <PageHeader title={t("title")} action={jobs.length > 0 && newButton} />
+      {jobs.length > 0 && (
+        <FilterBar
+          label={t("filter.label")}
+          options={FILTERS.map((f) => ({ key: f, label: f === "all" || f === "closed" ? t(`filter.${f}`) : t(`status.${f}`), count: jobs.filter((j) => matches(f, j.status)).length }))}
+          value={filter}
+          onChange={setFilter}
+          search={search}
+          onSearch={setSearch}
+          searchLabel={t("filter.search")}
+        />
+      )}
+      <div className="p-4 md:p-5 xl:p-6">{body}</div>
+    </>
   );
 }

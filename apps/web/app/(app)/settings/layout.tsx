@@ -13,7 +13,7 @@ export default async function SettingsLayout({ children }: LayoutProps<"/setting
     <>
       <PageHeader title={t("title")} />
       <SettingsTabs />
-      <div className="mx-auto w-full max-w-4xl p-4 md:p-5 xl:p-6">{children}</div>
+      <div className="p-4 md:p-5 xl:p-6">{children}</div>
     </>
   );
 }

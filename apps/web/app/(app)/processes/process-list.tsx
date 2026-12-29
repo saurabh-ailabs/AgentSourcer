@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -10,16 +9,16 @@ import {
   Building2Icon,
   CircleCheckIcon,
   CircleDashedIcon,
-  EyeIcon,
   GlobeIcon,
   LockIcon,
-  PencilIcon,
   PlusIcon,
   UsersIcon,
   WorkflowIcon,
 } from "lucide-react";
 import type { Schemas } from "api-client";
 import { EmptyState } from "@/components/empty-state";
+import { Cell, DataTable, FilterBar, matchesSearch, NoMatch, Row, RowLink } from "@/components/list-view";
+import { PageHeader } from "@/components/page-header";
 import { Field } from "@/components/form";
 import { FormSheet } from "@/components/form-sheet";
 import { SharingFields, type Sharing } from "@/components/sharing-fields";
@@ -63,13 +62,14 @@ export function ProcessList({
   const { run } = useRun();
   const [creating, setCreating] = useState(false);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
+  const [search, setSearch] = useState("");
   // Archive and restore show at once; the server list catches up on the next load.
   const [changed, setChanged] = useState<Record<string, Status>>({});
   const all = processes.map((p) => ({ ...p, status: changed[p.id] ?? p.status }));
   const count = (f: (typeof FILTERS)[number]) => all.filter((p) => f === "all" || p.status === f).length;
   // Archived ones sit last under All.
   const visible = all
-    .filter((p) => filter === "all" || p.status === filter)
+    .filter((p) => (filter === "all" || p.status === filter) && matchesSearch(p.name, search))
     .sort((a, b) => Number(a.status === "archived") - Number(b.status === "archived"));
   const mark = (id: string, status?: Status) =>
     setChanged((c) => {
@@ -110,100 +110,93 @@ export function ProcessList({
     </Button>
   );
 
+  const columns = [
+    { label: t("col.process") },
+    { label: t("col.status"), className: "w-px whitespace-nowrap" },
+    { label: t("col.stages"), className: "hidden lg:table-cell" },
+    { label: t("col.jobs"), className: "hidden md:table-cell w-28" },
+    { label: c("actionsColumn"), className: "w-px sr-only" },
+  ];
   return (
-    <section className="grid gap-4">
-      {processes.length === 0 ? (
-        <EmptyState icon={WorkflowIcon} title={t("emptyTitle")} body={t("emptyBody")} action={newButton} />
-      ) : (
-        <>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            {/* Filters, not page tabs: buttons that say which one is on. */}
-            <div role="group" aria-label={t("filter.label")} className="-mb-px flex max-w-full gap-5 overflow-x-auto border-b">
-              {FILTERS.map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  aria-pressed={filter === f}
-                  onClick={() => setFilter(f)}
-                  className="flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground focus-visible:-outline-offset-2 aria-pressed:border-primary aria-pressed:font-medium aria-pressed:text-foreground"
-                >
-                  {f === "all" ? t("filter.all") : t(`status.${f}`)}
-                  <span className="rounded-sm bg-surface-subtle px-1.5 text-xs tabular-nums text-muted-foreground">{count(f)}</span>
-                </button>
-              ))}
-            </div>
-            {newButton}
-          </div>
-          {filter !== "all" && <p className="text-sm text-muted-foreground">{t(`filter.hint.${filter}`)}</p>}
-          {visible.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{t("filter.empty")}</p>}
-          <ul className="grid gap-3 md:grid-cols-2">
-            {visible.map((p) => {
-              const Icon = SHARING_ICON[p.visibility];
-              return (
-                <li key={p.id} className="relative flex flex-col gap-3 rounded-lg border bg-surface p-4 transition-colors duration-(--duration-fast) ease-standard hover:border-subtle-foreground">
-                  <div className="flex items-start gap-3">
-                    <div className="min-w-0 flex-1">
-                      {/* The whole card opens the editor; the menu sits above the link. */}
-                      <Link href={`/processes/${p.id}`} className="text-sm font-medium break-words after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring">
-                        {p.name}
-                      </Link>
-                      {/* Wraps instead of cutting off: each part stays whole. */}
-                      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-                        <span className="inline-flex items-center gap-1">
-                          <Icon className="size-3.5 shrink-0" aria-hidden />
-                          {t(`visibility.${p.visibility}`)}
-                        </span>
-                        <span aria-hidden>·</span>
-                        <span>{t("stagesCount", { count: p.stages.length })}</span>
-                        <span aria-hidden>·</span>
-                        <span>{t("version", { version: p.version })}</span>
-                      </p>
-                    </div>
-                    {p.can_edit && (
-                      <div className="relative -my-1">
-                        <RowMenu
-                          name={p.name}
-                          items={[
-                            p.status === "archived"
-                              ? { label: t("restore"), onSelect: () => void restore(p) }
-                              : { label: t("archive"), onSelect: () => archive(p), destructive: true },
-                          ]}
-                        />
-                      </div>
-                    )}
-                  </div>
-                  <ol className="flex flex-wrap gap-1" aria-label={t("stages")}>
-                    {p.stages.map((s) => (
-                      <li key={s.id}>
-                        <StageChip name={s.name} color={s.color} />
-                      </li>
-                    ))}
-                  </ol>
-                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
-                    {/* A visible way in; the whole card is also a link. */}
-                    <Button variant="secondary" size="sm" className="relative w-fit" asChild>
-                      <Link href={`/processes/${p.id}`} aria-label={`${editable(p) ? t("edit") : t("view")}: ${p.name}`} tabIndex={-1}>
-                        {editable(p) ? <PencilIcon aria-hidden /> : <EyeIcon aria-hidden />}
-                        {editable(p) ? t("edit") : t("view")}
-                      </Link>
-                    </Button>
-                    <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <ProcessStatusBadge status={p.status} />
-                      {t("jobCount", { count: p.job_count })}
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </>
+    <>
+      <PageHeader title={t("title")} action={processes.length > 0 && newButton} />
+      {processes.length > 0 && (
+        <FilterBar
+          label={t("filter.label")}
+          options={FILTERS.map((f) => ({ key: f, label: f === "all" ? t("filter.all") : t(`status.${f}`), count: count(f) }))}
+          value={filter}
+          onChange={setFilter}
+          search={search}
+          onSearch={setSearch}
+          searchLabel={t("filter.search")}
+        />
       )}
+      <div className="grid gap-3 p-4 md:p-5 xl:p-6">
+        {processes.length === 0 ? (
+          <EmptyState icon={WorkflowIcon} title={t("emptyTitle")} body={t("emptyBody")} action={newButton} />
+        ) : (
+          <>
+            {filter !== "all" && <p className="text-sm text-muted-foreground">{t(`filter.hint.${filter}`)}</p>}
+            {visible.length === 0 ? (
+              <NoMatch>{t("filter.empty")}</NoMatch>
+            ) : (
+              <DataTable columns={columns}>
+                {visible.map((p) => {
+                  const Icon = SHARING_ICON[p.visibility];
+                  return (
+                    <Row key={p.id}>
+                      <Cell>
+                        <RowLink href={`/processes/${p.id}`}>{p.name}</RowLink>
+                        {/* Wraps instead of cutting off: each part stays whole. */}
+                        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1">
+                            <Icon className="size-3.5 shrink-0" aria-hidden />
+                            {t(`visibility.${p.visibility}`)}
+                          </span>
+                          <span aria-hidden>·</span>
+                          <span>{t("stagesCount", { count: p.stages.length })}</span>
+                          <span aria-hidden>·</span>
+                          <span>{t("version", { version: p.version })}</span>
+                          <span className="md:hidden">· {t("jobCount", { count: p.job_count })}</span>
+                        </p>
+                      </Cell>
+                      <Cell>
+                        <ProcessStatusBadge status={p.status} />
+                      </Cell>
+                      <Cell className="hidden lg:table-cell">
+                        <ol className="flex flex-wrap gap-1" aria-label={t("stages")}>
+                          {p.stages.map((s) => (
+                            <li key={s.id}>
+                              <StageChip name={s.name} color={s.color} />
+                            </li>
+                          ))}
+                        </ol>
+                      </Cell>
+                      <Cell className="hidden text-muted-foreground md:table-cell">{t("jobCount", { count: p.job_count })}</Cell>
+                      <Cell className="relative z-1 py-0">
+                        {p.can_edit && (
+                          <RowMenu
+                            name={p.name}
+                            items={[
+                              p.status === "archived"
+                                ? { label: t("restore"), onSelect: () => void restore(p) }
+                                : { label: t("archive"), onSelect: () => archive(p), destructive: true },
+                            ]}
+                          />
+                        )}
+                      </Cell>
+                    </Row>
+                  );
+                })}
+              </DataTable>
+            )}
+          </>
+        )}
+      </div>
       {creating && <CreateSheet templates={templates} units={units} teams={teams} onClose={() => setCreating(false)} />}
-    </section>
+    </>
   );
 }
-
-const editable = (p: Process) => p.can_edit && p.status !== "archived";
 
 function CreateSheet({
   templates,
