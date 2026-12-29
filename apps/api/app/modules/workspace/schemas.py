@@ -268,3 +268,59 @@ class EventHistoryEntry(BaseModel):
     action: Literal["created", "updated", "job_added", "job_removed"]
     fields: list[EventField]
     job_title: str | None  # for job_added/removed, when the member can still see the job
+
+
+# --- Pipelines (PRD §6.3–§6.4; DATA_MODEL §6.4) --------------------------------------------
+
+Outcome = Literal["active", "hired", "rejected", "withdrawn"]
+Source = Literal["manual", "resume", "excel", "bank", "sourcing", "careers", "job_board",
+                 "referral", "api", "ats_import"]
+
+
+class PipelineEntry(BaseModel):
+    id: UUID
+    job_id: UUID
+    candidate_id: UUID
+    stage_id: UUID
+    status_id: UUID
+    outcome: Outcome
+    source: Source
+    added_at: datetime
+    stage_entered_at: datetime
+
+
+class MoveIn(BaseModel):
+    stage_id: UUID
+    status_id: UUID | None = None  # None: the stage's default status
+
+
+class CandidateEntry(BaseModel):
+    """One of a candidate's jobs, for their profile page."""
+
+    id: UUID
+    job_id: UUID
+    job_title: str
+    stage_name: str
+    stage_color: StageColor
+    status_name: str
+    outcome: Outcome
+    added_at: datetime
+
+
+class NoteIn(BaseModel):
+    body: Annotated[str, Field(min_length=1, max_length=5000)]
+
+    @model_validator(mode="after")
+    def _trim(self) -> "NoteIn":
+        self.body = self.body.strip()
+        if not self.body:
+            raise ValueError("empty")
+        return self
+
+
+class Note(BaseModel):
+    id: UUID
+    author_id: UUID
+    author_name: str
+    body: str
+    created_at: datetime

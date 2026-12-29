@@ -680,6 +680,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/candidates/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicates */
+        post: operations["duplicates_candidates_duplicates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job Candidates */
+        get: operations["job_candidates_jobs__job_id__candidates_get"];
+        put?: never;
+        /** Add Candidate */
+        post: operations["add_candidate_jobs__job_id__candidates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pipeline-entries/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Move */
+        patch: operations["move_pipeline_entries__entry_id__patch"];
+        trace?: never;
+    };
+    "/candidates/{candidate_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Candidate */
+        get: operations["candidate_candidates__candidate_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidates/{candidate_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Note */
+        post: operations["add_note_candidates__candidate_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -710,6 +796,25 @@ export interface components {
             /** Password */
             password?: string | null;
         };
+        /**
+         * AddCandidate
+         * @description Add a new person (candidate) or one already in the bank (existing_id) to a job.
+         *
+         *     A new person who may already be in the bank is refused with 409 "duplicate" unless
+         *     keep_separate says the recruiter checked and they are someone else (PRD §6.4).
+         */
+        AddCandidate: {
+            candidate?: components["schemas"]["CandidateIn"] | null;
+            /** Existing Id */
+            existing_id?: string | null;
+            /**
+             * Keep Separate
+             * @default false
+             */
+            keep_separate: boolean;
+            /** Note */
+            note?: string | null;
+        };
         /** BusinessUnit */
         BusinessUnit: {
             /**
@@ -730,6 +835,159 @@ export interface components {
             name: string;
             /** Parent Id */
             parent_id?: string | null;
+        };
+        /**
+         * CandidateCard
+         * @description A candidate in a list: no contacts.
+         */
+        CandidateCard: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Current Title */
+            current_title: string | null;
+            /** Current Company */
+            current_company: string | null;
+            location: components["schemas"]["Place"] | null;
+            /** Total Experience Months */
+            total_experience_months: number | null;
+        };
+        /** CandidateDetail */
+        CandidateDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Current Title */
+            current_title: string | null;
+            /** Current Company */
+            current_company: string | null;
+            location: components["schemas"]["Place"] | null;
+            /** Total Experience Months */
+            total_experience_months: number | null;
+            /**
+             * Owner Id
+             * Format: uuid
+             */
+            owner_id: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "manual" | "resume" | "excel" | "sourcing" | "bank" | "careers" | "job_board" | "referral" | "api" | "ats_import";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Contacts */
+            contacts: components["schemas"]["Contact"][] | null;
+            /** Has Contact */
+            has_contact: boolean;
+            /** Links */
+            links: components["schemas"]["Link"][];
+            /** Entries */
+            entries: components["schemas"]["CandidateEntry"][];
+            /** Notes */
+            notes: components["schemas"]["Note"][];
+        };
+        /**
+         * CandidateEntry
+         * @description One of a candidate's jobs, for their profile page.
+         */
+        CandidateEntry: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /** Stage Name */
+            stage_name: string;
+            /**
+             * Stage Color
+             * @enum {string}
+             */
+            stage_color: "slate" | "indigo" | "teal" | "sky" | "violet" | "pink" | "orange" | "lime";
+            /** Status Name */
+            status_name: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "active" | "hired" | "rejected" | "withdrawn";
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+        };
+        /**
+         * CandidateIn
+         * @description What a recruiter types to add someone by hand (PRD §6.4).
+         */
+        CandidateIn: {
+            /** Full Name */
+            full_name: string;
+            /** Email */
+            email?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Current Title */
+            current_title?: string | null;
+            /** Current Company */
+            current_company?: string | null;
+            /** Location Id */
+            location_id?: number | null;
+            /** Experience Years */
+            experience_years?: number | null;
+            /**
+             * Links
+             * @default []
+             */
+            links: string[];
+        };
+        /** Contact */
+        Contact: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "email" | "phone";
+            /** Value */
+            value: string;
+        };
+        /** Duplicate */
+        Duplicate: {
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+            /** Full Name */
+            full_name: string;
+            /** Current Title */
+            current_title: string | null;
+            /** Current Company */
+            current_company: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "email" | "phone" | "link" | "name";
         };
         /** EmailOnly */
         EmailOnly: {
@@ -1000,6 +1258,55 @@ export interface components {
             /** Closed At */
             closed_at: string | null;
         };
+        /** JobCandidate */
+        JobCandidate: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+            /**
+             * Stage Id
+             * Format: uuid
+             */
+            stage_id: string;
+            /**
+             * Status Id
+             * Format: uuid
+             */
+            status_id: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "active" | "hired" | "rejected" | "withdrawn";
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "resume" | "excel" | "bank" | "sourcing" | "careers" | "job_board" | "referral" | "api" | "ats_import";
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /**
+             * Stage Entered At
+             * Format: date-time
+             */
+            stage_entered_at: string;
+            candidate: components["schemas"]["CandidateCard"];
+        };
         /** JobHistoryEntry */
         JobHistoryEntry: {
             /**
@@ -1115,6 +1422,16 @@ export interface components {
             /** Stages */
             stages: components["schemas"]["Stage"][];
         };
+        /** Link */
+        Link: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "linkedin" | "github" | "stackoverflow" | "orcid" | "website" | "portfolio" | "other";
+            /** Url */
+            url: string;
+        };
         /** LinkEmail */
         LinkEmail: {
             /** Email */
@@ -1188,6 +1505,43 @@ export interface components {
             timezone?: string | null;
             /** Bu Id */
             bu_id?: string | null;
+        };
+        /** MoveIn */
+        MoveIn: {
+            /**
+             * Stage Id
+             * Format: uuid
+             */
+            stage_id: string;
+            /** Status Id */
+            status_id?: string | null;
+        };
+        /** Note */
+        Note: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Author Id
+             * Format: uuid
+             */
+            author_id: string;
+            /** Author Name */
+            author_name: string;
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** NoteIn */
+        NoteIn: {
+            /** Body */
+            body: string;
         };
         /** PasswordLogin */
         PasswordLogin: {
@@ -3078,6 +3432,206 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Title"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    duplicates_candidates_duplicates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Duplicate"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_candidates_jobs__job_id__candidates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobCandidate"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_candidate_jobs__job_id__candidates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCandidate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobCandidate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_pipeline_entries__entry_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobCandidate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    candidate_candidates__candidate_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_note_candidates__candidate_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
                 };
             };
             /** @description Validation Error */

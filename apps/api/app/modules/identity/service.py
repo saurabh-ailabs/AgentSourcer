@@ -630,6 +630,13 @@ def _tenant(current: CurrentSession, permission: str | None = None) -> UUID:
     return current.tenant_id
 
 
+def names(s: Session, user_ids: list[UUID]) -> dict[UUID, str]:
+    """Display names for user ids (name, else email), in the caller's session."""
+    rows = s.execute(text("SELECT id, coalesce(nullif(full_name, ''), email) AS name"
+                          " FROM identity.users WHERE id = ANY(:ids)"), {"ids": user_ids}).all()
+    return {r.id: r.name for r in rows}
+
+
 def object_history(s: Session, object_type: str, object_id: UUID) -> list[AuditEntry]:
     """Audit rows for one object, oldest first, in the caller's tenant session."""
     rows = s.execute(text(
