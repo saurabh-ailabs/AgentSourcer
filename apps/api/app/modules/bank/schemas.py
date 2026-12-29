@@ -174,6 +174,7 @@ class BankFilter(BaseModel):
     company: str = Field(default="", max_length=200)
     origins: list[Origin] = Field(default=[], max_length=10)
     tag_ids: list[UUID] = Field(default=[], max_length=20)
+    pool_ids: list[UUID] = Field(default=[], max_length=20)
     owner_id: UUID | None = None
     added_from: date | None = None
     added_to: date | None = None
@@ -210,3 +211,11 @@ class TagChange(BaseModel):
 
     added: list[TagPair]
     removed: list[TagPair]
+
+
+class Pool(BaseModel):
+    id: UUID
+    name: str
+    count: int  # candidates in it (all of them, also ones outside the member's reach)
+    owner_name: str
+    created_at: datetime

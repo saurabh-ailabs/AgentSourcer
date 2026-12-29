@@ -6,12 +6,14 @@ transaction, so intake can add a candidate and its pipeline entry atomically.
 
 import json
 import re
+from datetime import datetime
 from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID
 
 import phonenumbers
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from uuid_utils.compat import uuid7
 
@@ -33,6 +35,7 @@ from app.modules.bank.schemas import (
     Link,
     LinkKind,
     Origin,
+    Pool,
     Reason,
     ResumeFile,
     RuleField,
@@ -43,7 +46,7 @@ from app.modules.bank.schemas import (
     TagPair,
 )
 from app.modules.identity import service as identity
-from app.modules.identity.service import CurrentSession, NotFound
+from app.modules.identity.service import Conflict, CurrentSession, NotFound
 from app.modules.taxonomy import service as taxonomy
 
 # --- Normalising dedupe keys (PRD §6.4) ------------------------------------------------------
@@ -485,14 +488,15 @@ def _like(word: str) -> str:
     return "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 
-def search(s: Session, f: BankFilter, *, only_owner: UUID | None = None,
-           only_ids: list[UUID] | None = None, within: list[UUID] | None = None,
-           limit: int = 50, offset: int = 0) -> BankPage:
-    """The workspace's candidates matching every filter, best match first. only_owner/only_ids
-    narrow it to what a member without whole-workspace access may see (theirs, or in a job
-    they can see). within: only these candidates (a selection)."""
+def _where(f: BankFilter, only_owner: UUID | None, only_ids: list[UUID] | None,
+           within: list[UUID] | None, added_after: datetime | None
+           ) -> tuple[list[str], dict[str, Any]]:
+    """SQL conditions (on c = candidates, p = profiles) for the filter and the narrowing."""
     where = ["true"]
-    p: dict[str, Any] = {"lim": limit, "off": offset}
+    p: dict[str, Any] = {}
+    if added_after is not None:
+        where.append("c.created_at > :after")
+        p["after"] = added_after
     if within is not None:
         where.append("c.id = ANY(:within)")
         p["within"] = within
@@ -541,6 +545,30 @@ def search(s: Session, f: BankFilter, *, only_owner: UUID | None = None,
     if f.added_to:
         where.append("c.created_at < CAST(:to AS date) + 1")
         p["to"] = f.added_to
+    if f.pool_ids:
+        where.append("EXISTS (SELECT 1 FROM bank.talent_pool_members pm"
+                     " WHERE pm.candidate_id = c.id AND pm.pool_id = ANY(:pools))")
+        p["pools"] = f.pool_ids
+    return where, p
+
+
+def count(s: Session, f: BankFilter, *, added_after: datetime | None = None,
+          only_owner: UUID | None = None, only_ids: list[UUID] | None = None) -> int:
+    """How many candidates match (saved-search alerts: those added after a moment)."""
+    where, p = _where(f, only_owner, only_ids, None, added_after)
+    return int(s.execute(text(
+        "SELECT count(*) FROM bank.candidates c JOIN bank.profiles p ON p.id = c.profile_id"
+        f" WHERE {' AND '.join(where)}"), p).scalar_one())
+
+
+def search(s: Session, f: BankFilter, *, only_owner: UUID | None = None,
+           only_ids: list[UUID] | None = None, within: list[UUID] | None = None,
+           limit: int = 50, offset: int = 0) -> BankPage:
+    """The workspace's candidates matching every filter, best match first. only_owner/only_ids
+    narrow it to what a member without whole-workspace access may see (theirs, or in a job
+    they can see). within: only these candidates (a selection)."""
+    where, p = _where(f, only_owner, only_ids, within, None)
+    p |= {"lim": limit, "off": offset}
     # The one place results are ranked. A semantic score (embeddings, SOURCING_AI_SPEC §9.4)
     # joins this sum when it lands; until then: name and title closeness, newest first.
     rank = ""
@@ -646,3 +674,68 @@ def visible_ids(s: Session, ids: list[UUID], *, only_owner: UUID | None = None,
     return list(s.execute(text(
         "SELECT id FROM bank.candidates WHERE id = ANY(:ids)" + extra),
         {"ids": ids, "me": only_owner, "mine": only_ids or []}).scalars())
+
+
+# --- Talent pools (PRD §8.5): named, workspace-wide lists of candidates -------------------
+
+def pools(s: Session) -> list[Pool]:
+    rows = s.execute(text(
+        "SELECT tp.id, tp.name, tp.owner_id, tp.created_at, count(pm.candidate_id) AS n"
+        " FROM bank.talent_pools tp LEFT JOIN bank.talent_pool_members pm ON pm.pool_id = tp.id"
+        " GROUP BY tp.id ORDER BY lower(tp.name)")).all()
+    owners = identity.names(s, list({r.owner_id for r in rows}))
+    return [Pool(id=r.id, name=r.name, count=r.n, owner_name=owners.get(r.owner_id, ""),
+                 created_at=r.created_at) for r in rows]
+
+
+def _pool_name(name: str) -> str:
+    return " ".join(name.split())[:80]
+
+
+def create_pool(s: Session, current: CurrentSession, name: str) -> UUID:
+    pool_id = uuid7()
+    made = s.execute(text(
+        "INSERT INTO bank.talent_pools (id, tenant_id, name, owner_id) VALUES (:id, :t, :n, :u)"
+        " ON CONFLICT (tenant_id, name) DO NOTHING RETURNING id"),
+        {"id": pool_id, "t": current.tenant_id, "n": _pool_name(name),
+         "u": current.user_id}).first()
+    if made is None:
+        raise Conflict("name_taken")
+    return pool_id
+
+
+def rename_pool(s: Session, pool_id: UUID, name: str) -> None:
+    try:
+        with s.begin_nested():
+            done = s.execute(text("UPDATE bank.talent_pools SET name = :n WHERE id = :id"
+                                  " RETURNING id"), {"n": _pool_name(name), "id": pool_id}).first()
+    except IntegrityError as e:
+        raise Conflict("name_taken") from e
+    if done is None:
+        raise NotFound
+
+
+def delete_pool(s: Session, pool_id: UUID) -> None:
+    if s.execute(text("DELETE FROM bank.talent_pools WHERE id = :id RETURNING id"),
+                 {"id": pool_id}).first() is None:
+        raise NotFound
+
+
+def add_to_pool(s: Session, current: CurrentSession, pool_id: UUID,
+                candidate_ids: list[UUID]) -> list[UUID]:
+    """Returns the candidates newly added (for undo)."""
+    if s.execute(text("SELECT 1 FROM bank.talent_pools WHERE id = :id"),
+                 {"id": pool_id}).first() is None:
+        raise NotFound
+    return list(s.execute(text(
+        "INSERT INTO bank.talent_pool_members (tenant_id, pool_id, candidate_id, added_by)"
+        " SELECT :t, :p, c.id, :u FROM bank.candidates c WHERE c.id = ANY(:c)"
+        " ON CONFLICT DO NOTHING RETURNING candidate_id"),
+        {"t": current.tenant_id, "p": pool_id, "u": current.user_id,
+         "c": candidate_ids}).scalars())
+
+
+def remove_from_pool(s: Session, pool_id: UUID, candidate_ids: list[UUID]) -> list[UUID]:
+    return list(s.execute(text(
+        "DELETE FROM bank.talent_pool_members WHERE pool_id = :p AND candidate_id = ANY(:c)"
+        " RETURNING candidate_id"), {"p": pool_id, "c": candidate_ids}).scalars())

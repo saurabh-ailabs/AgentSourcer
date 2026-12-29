@@ -310,12 +310,12 @@ workspace.scorecards
   submitted_at?
   IX (tenant_id, pipeline_entry_id)
 
-workspace.tags            id PK · tenant_id · name · U (tenant_id, lower(name))
-workspace.candidate_tags  tenant_id · candidate_id · tag_id · PK (candidate_id, tag_id) · IX (tenant_id, tag_id)
-
 workspace.saved_views                           -- §6.6 saved views; bank saved searches with alerts (§8.5)
   id PK · tenant_id · owner_id · scope CHECK(job, event, bank) · scope_id? · name
-  filters jsonb · columns jsonb? · shared_team_id? · alert_enabled bool default false · created_at
+  filters jsonb · columns jsonb? · shared_team_id? (FK teams, set null) · alert_enabled bool default false
+  seen_at default now() · created_at · IX (tenant_id, scope, owner_id) · IX (shared_team_id) partial
+-- Shared with one team the owner is in: read-only to that team. Alerts (in-app for now) count bank
+-- candidates matching the filters and added after seen_at, within the owner's reach.
 ```
 
 ---
@@ -408,8 +408,9 @@ bank.candidate_tags
 -- the filters, ranked by trigram closeness then newest. search_tsv + GIN and the embedding join the
 -- one rank expression in bank.search() when a workspace passes ~50k candidates / embeddings land.
 
-bank.talent_pools          id PK · tenant_id · name · owner_id · created_at
-bank.talent_pool_members   tenant_id · pool_id · candidate_id · added_by · added_at · PK (pool_id, candidate_id)
+bank.talent_pools          id PK · tenant_id · name citext · owner_id · created_at · U (tenant_id, name)
+bank.talent_pool_members   tenant_id · pool_id (FK tenant, cascade) · candidate_id (FK tenant, cascade)
+  added_by · added_at · PK (pool_id, candidate_id) · IX (tenant_id, candidate_id)
 ```
 **Contact visibility (§9.4):** the API decrypts a contact only when (a) the tenant has a `bank.candidates` row for the profile with at least one `workspace.pipeline_entries` row, and (b) the user's role has `contacts.view`. Search results only get `has_contact` (true or false).
 

@@ -67,7 +67,21 @@ async function pickWorkspace(id: string, errorText: string) {
   if (!(await switchWorkspace(id))) toast.error(errorText);
 }
 
-export function AppShell({ me, children }: { me: Me; children: React.ReactNode }) {
+// New saved-search matches, on the Candidates item (PRD §8.5).
+function NewCount({ count, className }: { count: number; className?: string }) {
+  const t = useTranslations("nav");
+  if (count < 1) return null;
+  return (
+    <>
+      <span className={cn("rounded-full bg-primary px-1.5 text-xs leading-5 font-medium tabular-nums text-primary-foreground", className)} aria-hidden>
+        {count > 99 ? "99+" : count}
+      </span>
+      <span className="sr-only">{t("newCount", { count })}</span>
+    </>
+  );
+}
+
+export function AppShell({ me, alerts, children }: { me: Me; alerts: number; children: React.ReactNode }) {
   const pathname = usePathname();
   const t = useTranslations("nav");
   // Tablet only: the sidebar is an icon rail (64 px) that can expand to 240 px. Desktop is always 240.
@@ -94,10 +108,11 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
                     <Link
                       href={item.href}
                       aria-current={isActive(pathname, item.href) ? "page" : undefined}
-                      className="flex h-10 items-center gap-3 rounded-md px-2.5 text-sm text-muted-foreground transition-colors duration-(--duration-instant) ease-standard hover:bg-surface hover:text-foreground aria-[current=page]:bg-primary-soft aria-[current=page]:font-medium aria-[current=page]:text-primary-text pointer-coarse:h-11"
+                      className="relative flex h-10 items-center gap-3 rounded-md px-2.5 text-sm text-muted-foreground transition-colors duration-(--duration-instant) ease-standard hover:bg-surface hover:text-foreground aria-[current=page]:bg-primary-soft aria-[current=page]:font-medium aria-[current=page]:text-primary-text pointer-coarse:h-11"
                     >
                       <item.icon className="size-5 shrink-0" aria-hidden />
                       <span className={labelClass}>{t(item.key)}</span>
+                      {item.key === "candidates" && <NewCount count={alerts} className={expanded ? "ms-auto" : "absolute end-0 top-0 xl:static xl:ms-auto"} />}
                     </Link>
                   </TooltipTrigger>
                   <TooltipContent side="right" className={expanded ? "hidden" : "xl:hidden"}>
@@ -129,7 +144,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
         </main>
       </div>
 
-      <PhoneTabs me={me} pathname={pathname} />
+      <PhoneTabs me={me} pathname={pathname} alerts={alerts} />
     </div>
   );
 }
@@ -232,7 +247,7 @@ function UserMenu({ me, labelClass }: { me: Me; labelClass: string }) {
   );
 }
 
-function PhoneTabs({ me, pathname }: { me: Me; pathname: string }) {
+function PhoneTabs({ me, pathname, alerts }: { me: Me; pathname: string; alerts: number }) {
   const t = useTranslations("nav");
   const u = useTranslations("userMenu");
   const f = useTranslations("form");
@@ -240,7 +255,7 @@ function PhoneTabs({ me, pathname }: { me: Me; pathname: string }) {
   const tabs = NAV.filter((item) => PHONE_TABS.includes(item.key));
   const more = navFor(me).filter((item) => !PHONE_TABS.includes(item.key));
   const tabClass =
-    "flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground aria-[current=page]:text-primary-text";
+    "relative flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground aria-[current=page]:text-primary-text";
   const rowClass = "flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm hover:bg-surface-subtle";
 
   return (
@@ -257,6 +272,7 @@ function PhoneTabs({ me, pathname }: { me: Me; pathname: string }) {
         >
           <item.icon className="size-5" aria-hidden />
           {t(item.key)}
+          {item.key === "candidates" && <NewCount count={alerts} className="absolute top-1 start-1/2 ms-1.5" />}
         </Link>
       ))}
       <Sheet>

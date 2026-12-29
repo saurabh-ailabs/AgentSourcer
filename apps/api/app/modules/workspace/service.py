@@ -1,5 +1,6 @@
 """Workspace: recruitment processes and jobs; events later. The module's only entry point."""
 
+import json
 from typing import Any
 from uuid import UUID
 
@@ -32,6 +33,7 @@ from app.modules.workspace.schemas import (
     Process,
     ProcessIn,
     ProcessStatus,
+    SavedView,
     Source,
     Stage,
     StageChange,
@@ -844,3 +846,70 @@ def notes(s: Session, candidate_id: UUID) -> list[Note]:
     who = identity.names(s, list({r.author_id for r in rows}))
     return [Note(id=r.id, author_id=r.author_id, author_name=who.get(r.author_id, ""),
                  body=r.body, created_at=r.created_at) for r in rows]
+
+
+# --- Saved views (PRD §6.6; the talent bank's saved searches, §8.5) ----------------------
+
+_VIEW = ("SELECT id, owner_id, scope, name, filters, shared_team_id, alert_enabled, seen_at,"
+         " created_at FROM workspace.saved_views")
+
+
+def _team_ok(current: CurrentSession, team_id: UUID | None) -> None:
+    """A view is shared only with a team its owner is in."""
+    if team_id is not None and team_id not in identity.access(current).team_ids:
+        raise NotFound
+
+
+def list_views(s: Session, current: CurrentSession, scope: str) -> list[SavedView]:
+    teams = list(identity.access(current).team_ids)
+    rows = s.execute(text(_VIEW + " WHERE scope = :sc AND (owner_id = :u OR shared_team_id ="
+                          " ANY(:teams)) ORDER BY lower(name)"),
+                     {"sc": scope, "u": current.user_id, "teams": teams}).mappings()
+    return [SavedView(**r) for r in rows]
+
+
+def create_view(s: Session, current: CurrentSession, scope: str, name: str,
+                filters: dict[str, Any], alert_enabled: bool, team_id: UUID | None) -> UUID:
+    _team_ok(current, team_id)
+    view_id = uuid7()
+    s.execute(text("INSERT INTO workspace.saved_views (id, tenant_id, owner_id, scope, name,"
+                   " filters, shared_team_id, alert_enabled) VALUES (:id, :t, :u, :sc, :n,"
+                   " CAST(:f AS jsonb), :team, :a)"),
+              {"id": view_id, "t": current.tenant_id, "u": current.user_id, "sc": scope,
+               "n": " ".join(name.split())[:80], "f": json.dumps(filters), "team": team_id,
+               "a": alert_enabled})
+    return view_id
+
+
+def _own_view(s: Session, current: CurrentSession, view_id: UUID) -> None:
+    """Only the owner changes a view; a shared one is read-only to the team (404 otherwise)."""
+    if s.execute(text("SELECT 1 FROM workspace.saved_views WHERE id = :id AND owner_id = :u"),
+                 {"id": view_id, "u": current.user_id}).first() is None:
+        raise NotFound
+
+
+def update_view(s: Session, current: CurrentSession, view_id: UUID,
+                changes: dict[str, Any]) -> None:
+    """changes: any of name, filters, alert_enabled, shared_team_id."""
+    _own_view(s, current, view_id)
+    if "shared_team_id" in changes:
+        _team_ok(current, changes["shared_team_id"])
+    if "name" in changes:
+        changes["name"] = " ".join(changes["name"].split())[:80]
+    if "filters" in changes:
+        changes["filters"] = json.dumps(changes["filters"])
+    for column, value in changes.items():  # column names come from the caller, never input
+        cast = "CAST(:v AS jsonb)" if column == "filters" else ":v"
+        s.execute(text(f"UPDATE workspace.saved_views SET {column} = {cast} WHERE id = :id"),
+                  {"v": value, "id": view_id})
+
+
+def delete_view(s: Session, current: CurrentSession, view_id: UUID) -> None:
+    _own_view(s, current, view_id)
+    s.execute(text("DELETE FROM workspace.saved_views WHERE id = :id"), {"id": view_id})
+
+
+def mark_view_seen(s: Session, current: CurrentSession, view_id: UUID) -> None:
+    """Alerts count from here (only the owner's opening counts)."""
+    s.execute(text("UPDATE workspace.saved_views SET seen_at = now()"
+                   " WHERE id = :id AND owner_id = :u"), {"id": view_id, "u": current.user_id})

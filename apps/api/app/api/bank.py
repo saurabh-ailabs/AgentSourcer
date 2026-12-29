@@ -1,16 +1,25 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Response
 
 from app.api.deps import Current
-from app.modules.bank.schemas import BankPage, TagChange
+from app.modules.bank.schemas import BankPage, Pool, TagChange
 from app.modules.intake import service as intake
 from app.modules.intake.schemas import (
     AddToJobIn,
     AddToJobOut,
+    Alerts,
     BankOptions,
     BankQuery,
     BankSelection,
     ParsedFilter,
     ParseIn,
+    PoolChange,
+    PoolIn,
+    PoolRemoveIn,
+    SavedSearch,
+    SavedSearchIn,
+    SavedSearchUpdate,
     TagsIn,
     UndoAddIn,
 )
@@ -60,3 +69,58 @@ def export(body: BankSelection, current: Current) -> Response:
 @router.post("/bank/parse-filter")
 def parse_filter(body: ParseIn, current: Current) -> ParsedFilter:
     return intake.bank_parse_filter(current, body.text)
+
+
+@router.get("/bank/saved-searches")
+def saved_searches(current: Current) -> list[SavedSearch]:
+    return intake.bank_saved_searches(current)
+
+
+@router.post("/bank/saved-searches", status_code=201)
+def save_search(body: SavedSearchIn, current: Current) -> SavedSearch:
+    return intake.bank_save_search(current, body)
+
+
+@router.patch("/bank/saved-searches/{view_id}", status_code=204)
+def update_search(view_id: UUID, body: SavedSearchUpdate, current: Current) -> None:
+    intake.bank_update_search(current, view_id, body)
+
+
+@router.delete("/bank/saved-searches/{view_id}", status_code=204)
+def delete_search(view_id: UUID, current: Current) -> None:
+    intake.bank_delete_search(current, view_id)
+
+
+@router.post("/bank/saved-searches/{view_id}/seen", status_code=204)
+def search_seen(view_id: UUID, current: Current) -> None:
+    intake.bank_search_seen(current, view_id)
+
+
+@router.get("/bank/alerts")
+def alerts(current: Current) -> Alerts:
+    return intake.bank_alerts(current)
+
+
+@router.post("/bank/pools", status_code=201)
+def create_pool(body: PoolIn, current: Current) -> Pool:
+    return intake.bank_create_pool(current, body.name)
+
+
+@router.patch("/bank/pools/{pool_id}", status_code=204)
+def rename_pool(pool_id: UUID, body: PoolIn, current: Current) -> None:
+    intake.bank_rename_pool(current, pool_id, body.name)
+
+
+@router.delete("/bank/pools/{pool_id}", status_code=204)
+def delete_pool(pool_id: UUID, current: Current) -> None:
+    intake.bank_delete_pool(current, pool_id)
+
+
+@router.post("/bank/pools/{pool_id}/members")
+def add_to_pool(pool_id: UUID, body: BankSelection, current: Current) -> PoolChange:
+    return intake.bank_add_to_pool(current, pool_id, body)
+
+
+@router.post("/bank/pools/{pool_id}/members/remove")
+def remove_from_pool(pool_id: UUID, body: PoolRemoveIn, current: Current) -> PoolChange:
+    return intake.bank_remove_from_pool(current, pool_id, body.ids)

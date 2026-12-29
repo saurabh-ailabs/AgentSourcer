@@ -368,7 +368,7 @@ Identity (name, emails, phones, profile URLs, each tagged with its source) · he
 ### 8.5 Talent Bank search
 - Hybrid search (keyword + semantic + filters) with the same filter set as §6.6.
 - "Find similar candidates" from any profile (vector neighbours, no LLM).
-- Add to job or event, tag, and create saved searches and talent pools, with alerts when new matching profiles arrive.
+- Add to job or event, tag, and create saved searches and talent pools, with alerts when new matching profiles arrive. Alerts show in the app first (a "new" count on each saved search and on Candidates in the menu); the bell, email and digests come with notifications.
 
 ---
 

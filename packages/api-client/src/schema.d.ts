@@ -1352,6 +1352,145 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bank/saved-searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved Searches */
+        get: operations["saved_searches_bank_saved_searches_get"];
+        put?: never;
+        /** Save Search */
+        post: operations["save_search_bank_saved_searches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bank/saved-searches/{view_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Search */
+        delete: operations["delete_search_bank_saved_searches__view_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Search */
+        patch: operations["update_search_bank_saved_searches__view_id__patch"];
+        trace?: never;
+    };
+    "/bank/saved-searches/{view_id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Seen */
+        post: operations["search_seen_bank_saved_searches__view_id__seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bank/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alerts */
+        get: operations["alerts_bank_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bank/pools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Pool */
+        post: operations["create_pool_bank_pools_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bank/pools/{pool_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Pool */
+        delete: operations["delete_pool_bank_pools__pool_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename Pool */
+        patch: operations["rename_pool_bank_pools__pool_id__patch"];
+        trace?: never;
+    };
+    "/bank/pools/{pool_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add To Pool */
+        post: operations["add_to_pool_bank_pools__pool_id__members_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bank/pools/{pool_id}/members/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove From Pool */
+        post: operations["remove_from_pool_bank_pools__pool_id__members_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/tenants": {
         parameters: {
             query?: never;
@@ -1475,6 +1614,11 @@ export interface components {
             /** Already */
             already: number;
         };
+        /** Alerts */
+        Alerts: {
+            /** New */
+            new: number;
+        };
         /**
          * BankFilter
          * @description The talent bank's filters. Empty = no limit. Lists inside one filter are OR, except
@@ -1521,6 +1665,11 @@ export interface components {
              * @default []
              */
             tag_ids: string[];
+            /**
+             * Pool Ids
+             * @default []
+             */
+            pool_ids: string[];
             /** Owner Id */
             owner_id?: string | null;
             /** Added From */
@@ -1532,6 +1681,10 @@ export interface components {
         BankOptions: {
             /** Tags */
             tags: components["schemas"]["TagCount"][];
+            /** Pools */
+            pools: components["schemas"]["Pool"][];
+            /** Teams */
+            teams: components["schemas"]["TeamRef"][];
             /** Ai */
             ai: boolean;
             /** Can Export */
@@ -1556,7 +1709,8 @@ export interface components {
              *       "location_ids": [],
              *       "company": "",
              *       "origins": [],
-             *       "tag_ids": []
+             *       "tag_ids": [],
+             *       "pool_ids": []
              *     }
              */
             filter: components["schemas"]["BankFilter"];
@@ -2761,6 +2915,45 @@ export interface components {
              */
             created_at: string;
         };
+        /** Pool */
+        Pool: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
+            /** Owner Name */
+            owner_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** PoolChange */
+        PoolChange: {
+            /** Candidate Ids */
+            candidate_ids: string[];
+            /**
+             * Already
+             * @default 0
+             */
+            already: number;
+        };
+        /** PoolIn */
+        PoolIn: {
+            /** Name */
+            name: string;
+        };
+        /** PoolRemoveIn */
+        PoolRemoveIn: {
+            /** Ids */
+            ids: string[];
+        };
         /** Process */
         Process: {
             /**
@@ -2943,6 +3136,61 @@ export interface components {
             field: ("full_name" | "first_name" | "last_name" | "email" | "phone" | "current_title" | "current_company" | "location" | "experience_years" | "linkedin" | "website" | "other_link" | "note" | "job") | "row";
             /** Code */
             code: string;
+        };
+        /**
+         * SavedSearch
+         * @description A saved talent bank search, with labels for its chips and, when its alert is on, how
+         *     many matching candidates were added since its owner last opened it.
+         */
+        SavedSearch: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            filter: components["schemas"]["BankFilter"];
+            /** Skills */
+            skills: components["schemas"]["Skill"][];
+            /** Locations */
+            locations: components["schemas"]["Place"][];
+            /** Alert Enabled */
+            alert_enabled: boolean;
+            /** Shared Team Id */
+            shared_team_id: string | null;
+            /** Mine */
+            mine: boolean;
+            /** Owner Name */
+            owner_name: string;
+            /** New Count */
+            new_count: number | null;
+        };
+        /** SavedSearchIn */
+        SavedSearchIn: {
+            /** Name */
+            name: string;
+            filter: components["schemas"]["BankFilter"];
+            /**
+             * Alert Enabled
+             * @default false
+             */
+            alert_enabled: boolean;
+            /** Shared Team Id */
+            shared_team_id?: string | null;
+        };
+        /**
+         * SavedSearchUpdate
+         * @description Only the fields sent change.
+         */
+        SavedSearchUpdate: {
+            /** Name */
+            name?: string | null;
+            filter?: components["schemas"]["BankFilter"] | null;
+            /** Alert Enabled */
+            alert_enabled?: boolean | null;
+            /** Shared Team Id */
+            shared_team_id?: string | null;
         };
         /** SharedBankAccess */
         SharedBankAccess: {
@@ -3190,6 +3438,16 @@ export interface components {
             lead_user_id?: string | null;
             /** Member Ids */
             member_ids?: string[];
+        };
+        /** TeamRef */
+        TeamRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** Template */
         Template: {
@@ -6124,6 +6382,335 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParsedFilter"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saved_searches_bank_saved_searches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearch"][];
+                };
+            };
+        };
+    };
+    save_search_bank_saved_searches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedSearchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_search_bank_saved_searches__view_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_search_bank_saved_searches__view_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedSearchUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_seen_bank_saved_searches__view_id__seen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    alerts_bank_alerts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alerts"];
+                };
+            };
+        };
+    };
+    create_pool_bank_pools_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PoolIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pool"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_pool_bank_pools__pool_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pool_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_pool_bank_pools__pool_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pool_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PoolIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_to_pool_bank_pools__pool_id__members_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pool_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolChange"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_from_pool_bank_pools__pool_id__members_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pool_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PoolRemoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolChange"];
                 };
             };
             /** @description Validation Error */
