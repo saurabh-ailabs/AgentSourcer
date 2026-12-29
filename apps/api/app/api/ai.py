@@ -14,7 +14,7 @@ def status(current: Current) -> KeyStatus:
 
 @router.put("/settings/ai/key")
 def set_key(body: KeyIn, current: Current) -> KeyStatus:
-    return llm.set_key(current, body.api_key)
+    return llm.set_key(current, body)
 
 
 @router.delete("/settings/ai/key")

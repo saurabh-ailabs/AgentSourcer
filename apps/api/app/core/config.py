@@ -38,6 +38,9 @@ class Settings(BaseSettings):
 
     # Platform LLM key, used when a workspace hasn't added its own (Settings → AI).
     anthropic_api_key: str | None = None
+    # Let a workspace point AI calls at a private or local address (its own Ollama server).
+    # Unset: allowed only in local development (http), never once served over https.
+    llm_allow_private_urls: bool | None = None
     # Daily LLM token cap for a workspace on the platform key, unless identity.quotas sets one.
     llm_daily_tokens: int = 1_000_000
 
@@ -45,6 +48,8 @@ class Settings(BaseSettings):
     def _secure_by_default(self) -> "Settings":
         if self.cookie_secure is None:
             self.cookie_secure = self.web_url.startswith("https://")
+        if self.llm_allow_private_urls is None:
+            self.llm_allow_private_urls = not self.web_url.startswith("https://")
         dev = _DEV_KEY in (*self.contact_keys.values(), self.contact_hmac_key)
         if dev and self.web_url.startswith("https://"):
             raise ValueError("set CONTACT_KEYS and CONTACT_HMAC_KEY: the dev keys are public")

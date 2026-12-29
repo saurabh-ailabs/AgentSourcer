@@ -255,6 +255,7 @@ These come from the current Claude API documentation and affect the task config 
 - **Prompt caching** only applies above a minimum prefix length (512–4,096 tokens depending on the model). The rerank prefix (instructions + rubric + brief) is designed to be above that, and the gateway checks `cache_read_input_tokens` to confirm caching is working.
 - **Batch API** costs about 50% less and returns results asynchronously, in any order. Results are matched by `custom_id`.
 - **Data retention:** Claude Opus 5.6 requires 30-day data retention by the provider. Check this against our data processing agreement before using it for candidate data; Claude Opus 5.5 is the alternative where zero data retention is required.
+- **A workspace's own provider** (Settings → AI): Anthropic is the default. A workspace may instead use its own OpenAI, DeepSeek or OpenAI-compatible server (Ollama, LM Studio, vLLM) with one model it names for every task. Those calls use JSON mode with the schema in the prompt and no `effort`/`thinking`; the schema check and repair retry still apply. Only the Claude models pass §11, so the settings page says results on other models are untested. Candidate data then goes to that provider under the workspace's own agreement with it.
 - **LiteLLM lag:** a framework can reject a model id it doesn't know yet. Model upgrades are tested in staging first, and the LiteLLM version is pinned.
 
 ### 9.4 Embeddings

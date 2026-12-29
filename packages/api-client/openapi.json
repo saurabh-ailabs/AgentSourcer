@@ -6146,19 +6146,59 @@
       },
       "KeyIn": {
         "properties": {
-          "api_key": {
+          "provider": {
             "type": "string",
-            "maxLength": 300,
-            "minLength": 20,
-            "pattern": "^sk-ant-[A-Za-z0-9_\\-]+$",
+            "enum": [
+              "anthropic",
+              "openai",
+              "deepseek",
+              "openai_compatible"
+            ],
+            "title": "Provider",
+            "default": "anthropic"
+          },
+          "api_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^\\S{8,}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Api Key"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "pattern": "^[\\w.:/@-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
           }
         },
         "type": "object",
-        "required": [
-          "api_key"
-        ],
-        "title": "KeyIn"
+        "title": "KeyIn",
+        "description": "Save a provider. api_key may be left out to keep the saved key of the same provider."
       },
       "KeyOut": {
         "properties": {
@@ -6178,6 +6218,44 @@
           "own_key": {
             "type": "boolean",
             "title": "Own Key"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "anthropic",
+              "openai",
+              "deepseek",
+              "openai_compatible"
+            ],
+            "title": "Provider",
+            "default": "anthropic"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "has_key": {
+            "type": "boolean",
+            "title": "Has Key",
+            "default": false
           },
           "last4": {
             "anyOf": [
@@ -6226,7 +6304,7 @@
           "platform_key"
         ],
         "title": "KeyStatus",
-        "description": "Which key the workspace's AI calls use. The key itself only comes back from reveal."
+        "description": "Which provider and key the workspace's AI calls use. The key itself only comes back\nfrom reveal. own_key is false while the platform's Anthropic key is in use."
       },
       "Link": {
         "properties": {

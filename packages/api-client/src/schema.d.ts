@@ -2122,10 +2122,23 @@ export interface components {
             /** Stages */
             stages: components["schemas"]["Stage"][];
         };
-        /** KeyIn */
+        /**
+         * KeyIn
+         * @description Save a provider. api_key may be left out to keep the saved key of the same provider.
+         */
         KeyIn: {
+            /**
+             * Provider
+             * @default anthropic
+             * @enum {string}
+             */
+            provider: "anthropic" | "openai" | "deepseek" | "openai_compatible";
             /** Api Key */
-            api_key: string;
+            api_key?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Base Url */
+            base_url?: string | null;
         };
         /** KeyOut */
         KeyOut: {
@@ -2134,11 +2147,27 @@ export interface components {
         };
         /**
          * KeyStatus
-         * @description Which key the workspace's AI calls use. The key itself only comes back from reveal.
+         * @description Which provider and key the workspace's AI calls use. The key itself only comes back
+         *     from reveal. own_key is false while the platform's Anthropic key is in use.
          */
         KeyStatus: {
             /** Own Key */
             own_key: boolean;
+            /**
+             * Provider
+             * @default anthropic
+             * @enum {string}
+             */
+            provider: "anthropic" | "openai" | "deepseek" | "openai_compatible";
+            /** Model */
+            model?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /**
+             * Has Key
+             * @default false
+             */
+            has_key: boolean;
             /** Last4 */
             last4: string | null;
             /** Updated At */

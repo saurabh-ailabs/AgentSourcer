@@ -76,8 +76,9 @@ def fake_llm(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
     """Records every provider call (key and text sent) and answers with STRUCTURE."""
     calls: list[dict[str, str]] = []
 
-    def call(t: llm.Task, api_key: str, user_text: str) -> tuple[str, dict[str, int], float]:
-        calls.append({"key": api_key, "text": user_text})
+    def call(t: llm.Task, c: llm.Choice, user_text: str) -> tuple[str, dict[str, int], float]:
+        calls.append({"key": c.key or "", "text": user_text, "provider": c.provider,
+                      "model": c.model or t.model, "base_url": c.base_url or ""})
         return json.dumps(ANSWER[0]), {"input": 900, "output": 300, "cached": 0}, 0.0006
 
     monkeypatch.setattr(llm, "_call", call)
@@ -224,10 +225,10 @@ def test_a_workspace_can_use_its_own_key(client: TestClient, fake_llm: list[dict
                                          monkeypatch: pytest.MonkeyPatch) -> None:
     ws = setup(client, ADMIN_AI)
     status = client.get("/settings/ai").json()
-    assert status == {"own_key": False, "last4": None, "updated_at": None,
-                      "updated_by_name": None, "platform_key": True}
+    assert status["own_key"] is False and status["provider"] == "anthropic"
+    assert status["platform_key"] is True and status["last4"] is None
     assert client.post("/settings/ai/key/reveal").status_code == 404
-    monkeypatch.setattr(llm, "_check_key", lambda k: k.endswith("good"))
+    monkeypatch.setattr(llm, "_check_key", lambda p, k, b: bool(k and k.endswith("good")))
     bad = client.put("/settings/ai/key", json={"api_key": "sk-ant-api03-wrongwrongwrong"})
     assert bad.json()["detail"] == "invalid_key"
     key = "sk-ant-api03-test-key-good"
@@ -255,6 +256,50 @@ def test_a_workspace_can_use_its_own_key(client: TestClient, fake_llm: list[dict
     assert client.get("/settings/ai").status_code == 403
     assert client.put("/settings/ai/key", json={"api_key": key}).status_code == 403
     assert client.post("/settings/ai/key/reveal").status_code == 403
+
+
+def test_a_workspace_can_pick_another_provider(client: TestClient, fake_llm: list[dict[str, str]],
+                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    ws = setup(client, ADMIN_AI)
+    checked: list[tuple[str, str | None, str | None]] = []
+
+    def check(p: str, k: str | None, b: str | None) -> bool:
+        checked.append((p, k, b))
+        return True
+
+    monkeypatch.setattr(llm, "_check_key", check)
+    put = lambda body: client.put("/settings/ai/key", json=body)  # noqa: E731
+
+    assert put({"provider": "openai", "api_key": "sk-proj-test-key-1234"}).status_code == 422
+    saved = put({"provider": "openai", "api_key": "sk-proj-test-key-1234", "model": "gpt-test"})
+    assert saved.json()["provider"] == "openai" and saved.json()["model"] == "gpt-test"
+    upload(client, job(client, ws), docx_bytes(LINES), DOCX)
+    assert fake_llm[-1]["provider"] == "openai" and fake_llm[-1]["model"] == "gpt-test"
+    assert fake_llm[-1]["key"] == "sk-proj-test-key-1234"
+    with tenant_session(ws["tenant"]) as s:
+        row = s.execute(text("SELECT provider, model, key_source FROM llm.llm_calls")).one()
+        assert tuple(row) == ("openai", "gpt-test", "tenant")
+
+    # Change only the model: the saved key is kept.
+    assert put({"provider": "openai", "model": "gpt-test-2"}).json()["last4"] == "1234"
+    assert checked[-1] == ("openai", "sk-proj-test-key-1234", None)
+    # Another provider needs its own key; the old one isn't sent to it.
+    assert put({"provider": "deepseek", "model": "deepseek-chat"}).json()["detail"] == \
+        "key_required"
+
+    # A self-hosted server: address required, key optional, private addresses refused in
+    # production.
+    server = {"provider": "openai_compatible", "model": "llama3.1"}
+    assert put(server).status_code == 422
+    monkeypatch.setattr(settings, "llm_allow_private_urls", False)
+    local = put({**server, "base_url": "http://127.0.0.1:11434/v1"})
+    assert local.json()["detail"] == "private_url"
+    monkeypatch.setattr(settings, "llm_allow_private_urls", True)
+    ok = put({**server, "base_url": "http://127.0.0.1:11434/v1/"}).json()
+    assert ok["base_url"] == "http://127.0.0.1:11434/v1" and ok["has_key"] is False
+    assert client.post("/settings/ai/key/reveal").status_code == 404
+    with tenant_session(ws["tenant"]) as s:
+        assert s.execute(text("SELECT count(*) FROM llm.provider_keys")).scalar() == 1
 
 
 def test_the_daily_cap_stops_platform_calls(client: TestClient, fake_llm: list[dict[str, str]],

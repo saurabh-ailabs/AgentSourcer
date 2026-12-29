@@ -539,9 +539,12 @@ llm.llm_cache
   task · model · response jsonb · created_at · expires_at?
   IX (expires_at)
 
-llm.provider_keys                               -- a workspace's own provider key; without one the platform key is used
-  tenant_id · provider CHECK(anthropic) · key_encrypted bytea · key_id smallint · last4
-  updated_by · updated_at · PK (tenant_id, provider)
+llm.provider_keys                               -- the workspace's own AI provider; without one the platform's Anthropic key is used
+  tenant_id · provider CHECK(anthropic, openai, deepseek, openai_compatible)
+  key_encrypted? bytea · key_id? · last4?       -- required except for an OpenAI-compatible server
+  base_url? (OpenAI-compatible only; private addresses refused outside local development)
+  model? (all but Anthropic, whose models come from the task config)
+  updated_by · updated_at · PK (tenant_id, provider) · U (tenant_id): one provider per workspace
 ```
 Task configuration lives in YAML in the repository (Arch §8), not in the database.
 
@@ -691,7 +694,7 @@ Event and tenant dashboards add these up over `workspace.event_jobs` and BU/team
 | Member location and timezone | `identity.memberships.place_id`, `timezone` | RLS | Clear both |
 | Sign-in sessions | `identity.sessions` (ip, user agent) | Token stored as a hash; expire after 14 days | Delete the user's sessions |
 | Audit log | `identity.audit_log` | Insert-only; no personal data in `metadata` | Kept (legal basis: security record); actor ids only |
-| Workspace AI key | `llm.provider_keys` | Encrypted (AES-256-GCM); only the last 4 characters shown | Delete with the workspace |
+| Workspace AI key | `llm.provider_keys` | Encrypted (AES-256-GCM); last 4 characters shown; admins can reveal it, each reveal audited | Delete with the workspace |
 | LLM cache and call log | `llm.llm_calls`, `llm.llm_cache` | No personal data in the call log; cache entries expire | Delete cache entries keyed to the profile's inputs |
 
 The `compliance` module runs each delete through the owning module's service (Arch §9), then clears the search indexes and Redis keys.
