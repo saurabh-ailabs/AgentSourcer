@@ -1,0 +1,415 @@
+"""Sourcing from the workspace's own talent bank (PRD §7, SOURCING_AI_SPEC §3, §5, §7).
+
+A run: the job's brief → bank search (Stage A) → hard filters + feature score (Stage E) →
+AI rerank of the best 2N when an AI provider is set (Stage F) → the top N stored as matches.
+The AI only ranks and explains; people accept (into the pipeline) or reject.
+External sources, Find more and feedback-learned weights come in later steps.
+"""
+
+import hashlib
+import json
+import math
+import re
+import time
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+from uuid_utils.compat import uuid7
+
+from app.core.tenant import tenant_session
+from app.modules.bank import service as bank
+from app.modules.bank.schemas import BankFilter, PoolProfile
+from app.modules.identity import service as identity
+from app.modules.identity.service import Conflict, CurrentSession, Forbidden, NotFound
+from app.modules.llm import service as llm
+from app.modules.llm.schemas import Rerank
+from app.modules.sourcing import scoring
+from app.modules.sourcing.schemas import (
+    Brief,
+    BriefLocation,
+    BriefSkill,
+    CoverageItem,
+    DecisionIn,
+    Estimate,
+    FairnessFlag,
+    Features,
+    Match,
+    Progress,
+    Run,
+    RunIn,
+    RunResults,
+    SourcingView,
+)
+from app.modules.taxonomy import service as taxonomy
+from app.modules.workspace import service as workspace
+from app.modules.workspace.schemas import Job
+
+BATCH = 15  # candidates per rerank call (§7.2)
+WALL_SECONDS = 180  # a bank run never takes longer than this (PRD §12: full run < 3 min)
+# shortcut: Haiku list prices; read the real price per provider when own keys get a cost cap.
+PRICE_IN, PRICE_OUT = 0.10 / 1e6, 0.50 / 1e6
+
+# Words in a job that ask for a protected attribute (§7.8). Shown as a warning, never a filter.
+_FAIRNESS = [
+    (r"\b(?:under|below|not (?:older|more) than|max(?:imum)? age)\s+\d{2}\b"
+     r"|\bage[sd]?\s*(?:of\s*)?\d{2}\s*(?:-|to)\s*\d{2}\b|\byoung\b|\byouthful\b", "age"),
+    (r"\b(?:male|female|men|women|man|woman|girls?|boys?|ladies|gents)\s+(?:only|candidates?"
+     r"|preferred|required)\b|\bonly\s+(?:male|female|men|women)\b", "gender"),
+    (r"\b(?:married|unmarried|marital|spouse|children|kids)\b|\bpregnan", "family status"),
+    (r"\b(?:hindu|muslim|christian|sikh|jain|buddhist|jewish|religion|religious)\b",
+     "religion"),
+    (r"\bcaste\b|\bcommunity\s+(?:only|preferred)\b", "caste"),
+    (r"\b(?:nationals?|citizens?)\s+only\b|\bnative\s+(?:english\s+)?speakers?\b|\bnationality\b",
+     "nationality"),
+    (r"\b(?:photo|photograph|picture)\b|\bgood[- ]looking\b|\bfair\s+complexion\b|\bheight\b",
+     "appearance"),
+    (r"\bable[- ]bodied\b|\bno\s+disabilit", "disability"),
+]
+
+
+_STOPWORDS = {"and", "the", "for", "with", "senior", "junior", "lead", "intern", "trainee",
+              "remote", "hybrid", "onsite", "test"}
+
+
+def _tenant(current: CurrentSession, permission: str) -> UUID:
+    if current.tenant_id is None or not identity.has_permission(current, permission):
+        raise Forbidden
+    return current.tenant_id
+
+
+def fairness_flags(*texts: str | None) -> list[FairnessFlag]:
+    out: list[FairnessFlag] = []
+    for t in texts:
+        for pattern, attribute in _FAIRNESS:
+            for m in re.finditer(pattern, t or "", re.IGNORECASE):
+                if not any(f.text.lower() == m.group(0).lower() for f in out):
+                    out.append(FairnessFlag(text=m.group(0), attribute=attribute))
+    return out
+
+
+def brief_of(job: Job) -> Brief:
+    """The brief from the job's own fields (§3.3)."""
+    terms = taxonomy.skill_terms([k.id for k in job.must_skills + job.nice_skills])
+
+    def skill(k: Any) -> BriefSkill:
+        t = terms.get(k.id)
+        return BriefSkill(skill_id=k.id, label=k.label,
+                          synonyms=[x for x in (t.labels if t else [])
+                                    if scoring.norm(x) != scoring.norm(k.label)][:8],
+                          related=t.related if t else [])
+
+    alternatives = [x for x in (taxonomy.title_labels(job.title_id) if job.title_id else [])
+                    if scoring.norm(x) != scoring.norm(job.title)][:8]
+    return Brief(
+        title=job.title, title_id=job.title_id, alternatives=alternatives,
+        experience_min=job.exp_min, experience_max=job.exp_max,
+        must_have=[skill(k) for k in job.must_skills],
+        nice_to_have=[skill(k) for k in job.nice_skills],
+        locations=[BriefLocation(place_id=p.id, label=p.name) for p in job.locations],
+        work_mode=job.work_mode, education=job.education, certifications=job.certifications,
+        fairness_flags=fairness_flags(job.title, job.description, job.additional_instructions))
+
+
+def estimate(tenant_id: UUID, n: int) -> Estimate:
+    """Upper bound: the AI reads at most 2N candidates, BATCH at a time."""
+    if not llm.available(tenant_id):
+        return Estimate(requested_count=n, ai=False, cost_usd=0, tokens=0)
+    k = 2 * n
+    tokens_in = math.ceil(k / BATCH) * (2000 + 250 * BATCH)
+    tokens_out = 120 * k
+    return Estimate(requested_count=n, ai=True, tokens=tokens_in + tokens_out,
+                    cost_usd=round(tokens_in * PRICE_IN + tokens_out * PRICE_OUT, 4))
+
+
+_RUN = ("SELECT r.id, r.job_id, r.status, r.current_step, r.stage_counts, r.requested_count,"
+        " r.ai_used, r.cost_estimate, r.started_by, r.created_at, r.finished_at"
+        " FROM sourcing.runs r")
+
+
+def _runs(s: Session, where: str, params: dict[str, Any]) -> list[Run]:
+    rows = s.execute(text(_RUN + where), params).all()
+    names = identity.names(s, list({r.started_by for r in rows if r.started_by}))
+    return [Run(id=r.id, job_id=r.job_id, status=r.status, current_step=r.current_step,
+                stage_counts=r.stage_counts, requested_count=r.requested_count,
+                ai_used=r.ai_used, cost_estimate=float(r.cost_estimate),
+                started_by_name=names.get(r.started_by, ""), created_at=r.created_at,
+                finished_at=r.finished_at) for r in rows]
+
+
+def _run(s: Session, current: CurrentSession, run_id: UUID) -> Run:
+    """The run if the member can see its job, else NotFound."""
+    found = _runs(s, " WHERE r.id = :id", {"id": run_id})
+    if not found:
+        raise NotFound
+    workspace.visible_job(s, current, found[0].job_id)
+    return found[0]
+
+
+def overview(current: CurrentSession, job_id: UUID) -> SourcingView:
+    tenant_id = _tenant(current, "candidates.view")
+    with tenant_session(tenant_id) as s:
+        job = workspace.visible_job(s, current, job_id)
+        runs = _runs(s, " WHERE r.job_id = :j ORDER BY r.created_at DESC LIMIT 10",
+                     {"j": job_id})
+    return SourcingView(brief=brief_of(job), estimate=estimate(tenant_id, 50), runs=runs,
+                        can_run=identity.has_permission(current, "sourcing.run")
+                        and not job.status.startswith("closed"))
+
+
+def start_run(current: CurrentSession, job_id: UUID, body: RunIn) -> Run:
+    """Queue a run (the caller enqueues the worker task). One run per job at a time."""
+    tenant_id = _tenant(current, "sourcing.run")
+    with tenant_session(tenant_id) as s:
+        job = workspace.visible_job(s, current, job_id)
+        if job.status.startswith("closed"):
+            raise Conflict("job_closed")
+        s.execute(text("SELECT id FROM workspace.jobs WHERE id = :j FOR UPDATE"), {"j": job_id})
+        if s.execute(text("SELECT 1 FROM sourcing.runs WHERE job_id = :j"
+                          " AND status IN ('queued', 'running')"), {"j": job_id}).first():
+            raise Conflict("run_active")
+        brief = brief_of(job)
+        content = brief.model_dump_json()
+        digest = hashlib.sha256(content.encode()).digest()
+        last = s.execute(text("SELECT id, version, content_hash FROM sourcing.briefs"
+                              " WHERE job_id = :j ORDER BY version DESC LIMIT 1"),
+                         {"j": job_id}).first()
+        brief_id = last.id if last is not None and bytes(last.content_hash) == digest else None
+        if brief_id is None:
+            brief_id = uuid7()
+            s.execute(text(
+                "INSERT INTO sourcing.briefs (id, tenant_id, job_id, version, content_hash,"
+                " content, fairness_flags, edited_by) VALUES (:id, :t, :j, :v, :h,"
+                " CAST(:c AS jsonb), CAST(:f AS jsonb), :u)"),
+                {"id": brief_id, "t": tenant_id, "j": job_id,
+                 "v": (last.version if last is not None else 0) + 1, "h": digest, "c": content,
+                 "f": _json([f.model_dump() for f in brief.fairness_flags]),
+                 "u": current.user_id})
+        run_id = uuid7()
+        s.execute(text(
+            "INSERT INTO sourcing.runs (id, tenant_id, job_id, brief_id, depth, requested_count,"
+            " connectors, cost_estimate, started_by) VALUES (:id, :t, :j, :b, 'bank', :n,"
+            " '{bank}', :cost, :u)"),
+            {"id": run_id, "t": tenant_id, "j": job_id, "b": brief_id, "n": body.requested_count,
+             "cost": estimate(tenant_id, body.requested_count).cost_usd, "u": current.user_id})
+        identity.audit(s, current, "sourcing.run_started", "job", job_id,
+                       {"run_id": str(run_id), "requested": str(body.requested_count)})
+        return _runs(s, " WHERE r.id = :id", {"id": run_id})[0]
+
+
+def _json(value: Any) -> str:
+    return json.dumps(value)
+
+
+# --- The worker ----------------------------------------------------------------------------
+
+def _step(tenant_id: UUID, run_id: UUID, step: str, counts: dict[str, int],
+          status: str = "running") -> None:
+    with tenant_session(tenant_id) as s:
+        s.execute(text(
+            "UPDATE sourcing.runs SET status = :st, current_step = :step,"
+            " stage_counts = CAST(:c AS jsonb), started_at = coalesce(started_at, now()),"
+            " finished_at = CASE WHEN :st IN ('completed', 'failed') THEN now() END"
+            " WHERE id = :id"), {"st": status, "step": step, "c": _json(counts), "id": run_id})
+        s.execute(text("INSERT INTO sourcing.run_events (tenant_id, run_id, step, data)"
+                       " VALUES (:t, :r, :step, CAST(:c AS jsonb))"),
+                  {"t": tenant_id, "r": run_id, "step": step, "c": _json(counts)})
+
+
+def _brief_text(b: Brief) -> str:
+    """The brief as the AI reads it: the role's needs only, no fairness words or exclusions."""
+    lines = [f"Title: {b.title}"]
+    if b.alternatives:
+        lines.append("Also called: " + ", ".join(b.alternatives))
+    if b.experience_min is not None or b.experience_max is not None:
+        lines.append(f"Experience years: {b.experience_min or 0}–{b.experience_max or 'any'}")
+    lines.append("Must-have skills: " + (", ".join(k.label for k in b.must_have) or "none"))
+    if b.nice_to_have:
+        lines.append("Nice-to-have skills: " + ", ".join(k.label for k in b.nice_to_have))
+    if b.locations:
+        lines.append("Locations: " + ", ".join(x.label for x in b.locations))
+    if b.work_mode:
+        lines.append(f"Work mode: {b.work_mode}")
+    if b.education:
+        lines.append("Education: " + ", ".join(b.education))
+    if b.certifications:
+        lines.append("Certifications: " + ", ".join(b.certifications))
+    return "\n".join(lines)
+
+
+def _rerank(tenant_id: UUID, b: Brief, batch: list[PoolProfile]) -> dict[UUID, Any]:
+    """One AI call for a batch; {profile_id: Ranked}. Candidates get short ids (c01...), and
+    their summaries carry no names, contacts or protected attributes (§8.1)."""
+    ids = {f"c{i + 1:02d}": p.profile_id for i, p in enumerate(batch)}
+    data = f"<brief>\n{_brief_text(b)}\n</brief>\n" + "\n".join(
+        f'<candidate id="{k}">\n{bank.summary_compact(p)}\n</candidate>'
+        for k, p in zip(ids, batch, strict=True))
+    out = llm.run(tenant_id, "match.rerank", data)
+    assert isinstance(out, Rerank)
+    return {ids[r.id]: r for r in out.results if r.id in ids}
+
+
+def execute(tenant_id: UUID, run_id: UUID) -> None:
+    """Run a queued run to the end. Any error marks it failed (shown in the tab)."""
+    try:
+        _execute(tenant_id, run_id)
+    except Exception:
+        _step(tenant_id, run_id, "failed", {}, "failed")
+        raise
+
+
+def _execute(tenant_id: UUID, run_id: UUID) -> None:
+    started = time.monotonic()
+    with tenant_session(tenant_id) as s:
+        r = s.execute(text(
+            "SELECT r.job_id, r.status, r.requested_count, b.content FROM sourcing.runs r"
+            " JOIN sourcing.briefs b ON b.id = r.brief_id WHERE r.id = :id"),
+            {"id": run_id}).first()
+        if r is None or r.status != "queued":
+            return  # gone, or already picked up (a retried task)
+        b = Brief.model_validate(r.content)
+        n = r.requested_count
+        skill_ids = [k.skill_id for k in b.must_have + b.nice_to_have if k.skill_id]
+        related = [x for k in b.must_have for x in k.related]
+        # Whole titles, and the title's own words, so "Data Engineer (night shift)" still
+        # finds data engineers; the pre-score ranks exact titles first.
+        words = [w for w in re.findall(r"\w+", b.title.lower()) if len(w) >= 3
+                 and w not in _STOPWORDS]
+        terms = [b.title, *b.alternatives, *words] + [
+            x for k in b.must_have + b.nice_to_have for x in (k.label, *k.synonyms)]
+        pool = bank.sourcing_pool(s, skill_ids=skill_ids + related, terms=terms,
+                                  exclude=workspace.job_candidate_ids(s, r.job_id))
+    counts = {"bank_found": len(pool)}
+    _step(tenant_id, run_id, "bank_searched", counts)
+
+    places = {p.place_id for p in pool if p.place_id} | {x.place_id for x in b.locations}
+    coords = taxonomy.place_coords(list(places))
+    kept = [p for p in pool if not scoring.hard_filtered(b, p, coords)]
+    counts["filtered"] = len(kept)
+    scored = sorted(((scoring.feature_score(scoring.features(b, p, coords)), p) for p in kept),
+                    key=lambda x: -x[0])
+    counts["scored"] = len(scored)
+    _step(tenant_id, run_id, "scored", counts)
+
+    top = scored[: 2 * n]
+    ranked: dict[UUID, Any] = {}
+    ai = llm.available(tenant_id)
+    for i in range(0, len(top), BATCH):
+        if not ai or time.monotonic() - started > WALL_SECONDS:
+            break
+        try:
+            ranked |= _rerank(tenant_id, b, [p for _, p in top[i:i + BATCH]])
+        except llm.LlmUnavailable:
+            break  # rules only from here on ("AI explanation unavailable")
+        counts["reranked"] = len(ranked)
+        _step(tenant_id, run_id, "reranked", counts)
+
+    rows = []
+    for feature, p in top:
+        f = scoring.features(b, p, coords)
+        coverage, llm_score = scoring.rule_coverage(b, p), None
+        reasons: list[str] = []
+        concerns: list[str] = []
+        if p.profile_id in ranked:
+            llm_score, coverage, reasons, concerns = scoring.checked(
+                ranked[p.profile_id], b, bank.profile_text(p))
+        rows.append((scoring.final(feature, llm_score), feature, llm_score, f, coverage,
+                     reasons, concerns, p))
+    rows.sort(key=lambda x: -x[0])
+    with tenant_session(tenant_id) as s:
+        for rank, (final, feature, llm_score, f, coverage, reasons, concerns, p) in enumerate(
+                rows[:n], start=1):
+            s.execute(text(
+                "INSERT INTO sourcing.matches (id, tenant_id, run_id, profile_id, candidate_id,"
+                " rank, final_score, feature_score, llm_score, features, coverage, reasons,"
+                " concerns) VALUES (:id, :t, :r, :p, :c, :rank, :fs, :feat, :ls,"
+                " CAST(:f AS jsonb), CAST(:cov AS jsonb), CAST(:rea AS jsonb),"
+                " CAST(:con AS jsonb)) ON CONFLICT (run_id, profile_id) DO NOTHING"),
+                {"id": uuid7(), "t": tenant_id, "r": run_id, "p": p.profile_id,
+                 "c": p.candidate_id, "rank": rank, "fs": final, "feat": round(100 * feature),
+                 "ls": llm_score, "f": f.model_dump_json(),
+                 "cov": _json([c.model_dump() for c in coverage]), "rea": _json(reasons),
+                 "con": _json(concerns)})
+        s.execute(text("UPDATE sourcing.runs SET ai_used = :ai WHERE id = :id"),
+                  {"ai": bool(ranked), "id": run_id})
+    counts["results"] = min(n, len(rows))
+    _step(tenant_id, run_id, "completed", counts, "completed")
+
+
+# --- Results and decisions -----------------------------------------------------------------
+
+def _reach(s: Session, current: CurrentSession) -> dict[str, Any]:
+    """Same visibility as the talent bank: below whole-workspace access, only candidates the
+    member owns or that sit in a job they can see."""
+    if identity.access(current).scope == "tenant":
+        return {}
+    return {"only_owner": current.user_id, "only_ids": workspace.visible_candidate_ids(s, current)}
+
+
+def progress(current: CurrentSession, run_id: UUID) -> Progress:
+    with tenant_session(_tenant(current, "candidates.view")) as s:
+        r = _run(s, current, run_id)
+    return Progress(status=r.status, current_step=r.current_step, stage_counts=r.stage_counts)
+
+
+def results(current: CurrentSession, run_id: UUID) -> RunResults:
+    with tenant_session(_tenant(current, "candidates.view")) as s:
+        run = _run(s, current, run_id)
+        rows = s.execute(text(
+            "SELECT id, candidate_id, rank, final_score, feature_score, llm_score, features,"
+            " coverage, reasons, concerns, decision, decision_reason FROM sourcing.matches"
+            " WHERE run_id = :r ORDER BY rank"), {"r": run_id}).all()
+        ids = [r.candidate_id for r in rows]
+        cards = {c.id: c for c in bank.search(s, BankFilter(), within=ids, limit=max(1, len(ids)),
+                                              **_reach(s, current)).rows}
+        piped = set(workspace.job_candidate_ids(s, run.job_id))
+    return RunResults(run=run, matches=[Match(
+        id=r.id, candidate_id=r.candidate_id, full_name=cards[r.candidate_id].full_name,
+        current_title=cards[r.candidate_id].current_title,
+        current_company=cards[r.candidate_id].current_company,
+        location=cards[r.candidate_id].location, rank=r.rank, final_score=r.final_score,
+        feature_score=r.feature_score, llm_score=r.llm_score,
+        features=Features.model_validate(r.features),
+        coverage=[CoverageItem.model_validate(c) for c in r.coverage], reasons=r.reasons,
+        concerns=r.concerns, decision=r.decision, decision_reason=r.decision_reason,
+        in_pipeline=r.candidate_id in piped) for r in rows if r.candidate_id in cards])
+
+
+def decide(current: CurrentSession, match_id: UUID, body: DecisionIn) -> Match:
+    """accepted: into the job's pipeline (source 'sourcing'); rejected needs a reason; saved
+    keeps it for later; pending undoes the last decision (and takes back an untouched add)."""
+    tenant_id = _tenant(current, "pipeline.move")
+    if body.decision == "rejected" and body.reason is None:
+        raise Conflict("reason_required")
+    with tenant_session(tenant_id) as s:
+        m = s.execute(text("SELECT id, run_id, candidate_id, decision, pipeline_entry_id"
+                           " FROM sourcing.matches WHERE id = :id FOR UPDATE"),
+                      {"id": match_id}).first()
+        if m is None:
+            raise NotFound
+        run = _run(s, current, m.run_id)
+        if not bank.visible_ids(s, [m.candidate_id], **_reach(s, current)):
+            raise NotFound
+        entry = m.pipeline_entry_id
+        if body.decision == "accepted" and m.decision != "accepted":
+            try:
+                entry = workspace.add_to_pipeline(s, current, run.job_id, m.candidate_id,
+                                                  "sourcing").id
+            except Conflict as e:
+                if str(e) != "already_in_job":
+                    raise
+        if body.decision != "accepted" and entry is not None:
+            if not workspace.remove_new_entries(s, current, [entry]):
+                raise Conflict("entry_moved")  # moved on in the pipeline: undo it there
+            entry = None
+        s.execute(text(
+            "UPDATE sourcing.matches SET decision = :d, decision_reason = :why,"
+            " decided_by = CASE WHEN :d = 'pending' THEN NULL ELSE CAST(:u AS uuid) END,"
+            " decided_at = CASE WHEN :d = 'pending' THEN NULL ELSE now() END,"
+            " pipeline_entry_id = :e WHERE id = :id"),
+            {"d": body.decision, "why": body.reason if body.decision == "rejected" else None,
+             "u": current.user_id, "e": entry, "id": match_id})
+        identity.audit(s, current, f"sourcing.match_{body.decision}", "job", run.job_id,
+                       {"match_id": str(match_id)})
+    return next(x for x in results(current, run.id).matches if x.id == match_id)

@@ -3176,7 +3176,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DecisionIn"
+                "$ref": "#/components/schemas/app__modules__intake__schemas__DecisionIn"
               }
             }
           }
@@ -3233,7 +3233,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DecisionIn"
+                "$ref": "#/components/schemas/app__modules__intake__schemas__DecisionIn"
               }
             }
           }
@@ -3291,7 +3291,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DecisionIn"
+                "$ref": "#/components/schemas/app__modules__intake__schemas__DecisionIn"
               }
             }
           }
@@ -4330,6 +4330,239 @@
         }
       }
     },
+    "/jobs/{job_id}/sourcing": {
+      "get": {
+        "tags": [
+          "sourcing"
+        ],
+        "summary": "Overview",
+        "description": "The job's Sourcing tab: brief, cost preview and recent runs.",
+        "operationId": "overview_jobs__job_id__sourcing_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcingView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{job_id}/sourcing/runs": {
+      "post": {
+        "tags": [
+          "sourcing"
+        ],
+        "summary": "Start",
+        "operationId": "start_jobs__job_id__sourcing_runs_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sourcing/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "sourcing"
+        ],
+        "summary": "Results",
+        "operationId": "results_sourcing_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResults"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sourcing/runs/{run_id}/events": {
+      "get": {
+        "tags": [
+          "sourcing"
+        ],
+        "summary": "Events",
+        "description": "Live progress (SSE): `data: {\"status\", \"current_step\", \"stage_counts\"}` on each change.\nEnds when the run is finished, or after 10 minutes.",
+        "operationId": "events_sourcing_runs__run_id__events_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sourcing/matches/{match_id}/decision": {
+      "post": {
+        "tags": [
+          "sourcing"
+        ],
+        "summary": "Decide",
+        "operationId": "decide_sourcing_matches__match_id__decision_post",
+        "parameters": [
+          {
+            "name": "match_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Match Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__modules__sourcing__schemas__DecisionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Match"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -4886,6 +5119,204 @@
         "type": "object",
         "title": "BankSelection",
         "description": "Candidates picked in the list, or every one matching a filter (up to a cap)."
+      },
+      "Brief": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "title_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Id"
+          },
+          "alternatives": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Alternatives"
+          },
+          "experience_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Min"
+          },
+          "experience_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Max"
+          },
+          "must_have": {
+            "items": {
+              "$ref": "#/components/schemas/BriefSkill"
+            },
+            "type": "array",
+            "title": "Must Have"
+          },
+          "nice_to_have": {
+            "items": {
+              "$ref": "#/components/schemas/BriefSkill"
+            },
+            "type": "array",
+            "title": "Nice To Have"
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/BriefLocation"
+            },
+            "type": "array",
+            "title": "Locations"
+          },
+          "work_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "onsite",
+                  "hybrid",
+                  "remote"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Mode"
+          },
+          "education": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Education"
+          },
+          "certifications": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Certifications"
+          },
+          "excluded_companies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded Companies",
+            "default": []
+          },
+          "fairness_flags": {
+            "items": {
+              "$ref": "#/components/schemas/FairnessFlag"
+            },
+            "type": "array",
+            "title": "Fairness Flags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "title_id",
+          "alternatives",
+          "experience_min",
+          "experience_max",
+          "must_have",
+          "nice_to_have",
+          "locations",
+          "work_mode",
+          "education",
+          "certifications",
+          "fairness_flags"
+        ],
+        "title": "Brief",
+        "description": "What a run searches for (\u00a73.3), built from the job's own fields for now.\nshortcut: no jd.parse yet (AI reading the description); the job form is the editor."
+      },
+      "BriefLocation": {
+        "properties": {
+          "place_id": {
+            "type": "integer",
+            "title": "Place Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "radius_km": {
+            "type": "integer",
+            "title": "Radius Km",
+            "default": 50
+          }
+        },
+        "type": "object",
+        "required": [
+          "place_id",
+          "label"
+        ],
+        "title": "BriefLocation"
+      },
+      "BriefSkill": {
+        "properties": {
+          "skill_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "synonyms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Synonyms"
+          },
+          "related": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Related"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill_id",
+          "label",
+          "synonyms",
+          "related"
+        ],
+        "title": "BriefSkill"
       },
       "BusinessUnit": {
         "properties": {
@@ -5449,27 +5880,41 @@
         ],
         "title": "Contact"
       },
-      "DecisionIn": {
+      "CoverageItem": {
         "properties": {
-          "ids": {
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "type": "array",
-            "maxItems": 500,
-            "title": "Ids",
-            "default": []
+          "skill": {
+            "type": "string",
+            "title": "Skill"
           },
-          "all": {
-            "type": "boolean",
-            "title": "All",
-            "default": false
+          "status": {
+            "type": "string",
+            "enum": [
+              "present",
+              "partial",
+              "missing",
+              "unverified"
+            ],
+            "title": "Status"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
           }
         },
         "type": "object",
-        "title": "DecisionIn",
-        "description": "Rows to decide; empty with all=true means every pending row of the import."
+        "required": [
+          "skill",
+          "status",
+          "evidence"
+        ],
+        "title": "CoverageItem"
       },
       "Draft": {
         "properties": {
@@ -5729,6 +6174,34 @@
           "email"
         ],
         "title": "EmailOnly"
+      },
+      "Estimate": {
+        "properties": {
+          "requested_count": {
+            "type": "integer",
+            "title": "Requested Count"
+          },
+          "ai": {
+            "type": "boolean",
+            "title": "Ai"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requested_count",
+          "ai",
+          "cost_usd",
+          "tokens"
+        ],
+        "title": "Estimate"
       },
       "Event": {
         "properties": {
@@ -6145,6 +6618,118 @@
           "is_current"
         ],
         "title": "ExperienceRow"
+      },
+      "FairnessFlag": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "attribute": {
+            "type": "string",
+            "title": "Attribute"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "attribute"
+        ],
+        "title": "FairnessFlag",
+        "description": "Words in the job asking for a protected attribute: shown, never a filter (\u00a77.8)."
+      },
+      "Features": {
+        "properties": {
+          "must_have": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Must Have"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "experience": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience"
+          },
+          "semantic": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semantic"
+          },
+          "nice_to_have": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nice To Have"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "recency": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "must_have",
+          "title",
+          "experience",
+          "semantic",
+          "nice_to_have",
+          "location",
+          "recency"
+        ],
+        "title": "Features",
+        "description": "Pre-score feature values 0\u20131 (\u00a77.1.2); None means not enough data (counted as 0.5)."
       },
       "HTTPValidationError": {
         "properties": {
@@ -7701,6 +8286,157 @@
         "title": "MappingIn",
         "description": "One field (or None: ignore the column) per sheet column, in header order."
       },
+      "Match": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Candidate Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "current_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Title"
+          },
+          "current_company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Company"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rank": {
+            "type": "integer",
+            "title": "Rank"
+          },
+          "final_score": {
+            "type": "integer",
+            "title": "Final Score"
+          },
+          "feature_score": {
+            "type": "integer",
+            "title": "Feature Score"
+          },
+          "llm_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Score"
+          },
+          "features": {
+            "$ref": "#/components/schemas/Features"
+          },
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageItem"
+            },
+            "type": "array",
+            "title": "Coverage"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "concerns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Concerns"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected",
+              "saved"
+            ],
+            "title": "Decision"
+          },
+          "decision_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "too_junior",
+                  "too_senior",
+                  "missing_skill",
+                  "wrong_location",
+                  "wrong_background",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Reason"
+          },
+          "in_pipeline": {
+            "type": "boolean",
+            "title": "In Pipeline"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "candidate_id",
+          "full_name",
+          "current_title",
+          "current_company",
+          "location",
+          "rank",
+          "final_score",
+          "feature_score",
+          "llm_score",
+          "features",
+          "coverage",
+          "reasons",
+          "concerns",
+          "decision",
+          "decision_reason",
+          "in_pipeline"
+        ],
+        "title": "Match"
+      },
       "Me": {
         "properties": {
           "user": {
@@ -8902,6 +9638,137 @@
         ],
         "title": "RowError"
       },
+      "Run": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "paused",
+              "completed",
+              "cancelled",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "current_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Step"
+          },
+          "stage_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Stage Counts"
+          },
+          "requested_count": {
+            "type": "integer",
+            "title": "Requested Count"
+          },
+          "ai_used": {
+            "type": "boolean",
+            "title": "Ai Used"
+          },
+          "cost_estimate": {
+            "type": "number",
+            "title": "Cost Estimate"
+          },
+          "started_by_name": {
+            "type": "string",
+            "title": "Started By Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "job_id",
+          "status",
+          "current_step",
+          "stage_counts",
+          "requested_count",
+          "ai_used",
+          "cost_estimate",
+          "started_by_name",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "Run"
+      },
+      "RunIn": {
+        "properties": {
+          "requested_count": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 10.0,
+            "title": "Requested Count",
+            "default": 50
+          },
+          "depth": {
+            "type": "string",
+            "const": "bank",
+            "title": "Depth",
+            "default": "bank"
+          }
+        },
+        "type": "object",
+        "title": "RunIn"
+      },
+      "RunResults": {
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/Run"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/Match"
+            },
+            "type": "array",
+            "title": "Matches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run",
+          "matches"
+        ],
+        "title": "RunResults"
+      },
       "SavedSearch": {
         "properties": {
           "id": {
@@ -9260,6 +10127,36 @@
           "evidence"
         ],
         "title": "SkillRow"
+      },
+      "SourcingView": {
+        "properties": {
+          "brief": {
+            "$ref": "#/components/schemas/Brief"
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/Estimate"
+          },
+          "can_run": {
+            "type": "boolean",
+            "title": "Can Run"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/Run"
+            },
+            "type": "array",
+            "title": "Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "brief",
+          "estimate",
+          "can_run",
+          "runs"
+        ],
+        "title": "SourcingView",
+        "description": "The Sourcing tab: what a run would search for, what it costs, and recent runs."
       },
       "Stage": {
         "properties": {
@@ -10039,6 +10936,66 @@
           "theme_key"
         ],
         "title": "Workspace"
+      },
+      "app__modules__intake__schemas__DecisionIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Ids",
+            "default": []
+          },
+          "all": {
+            "type": "boolean",
+            "title": "All",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "DecisionIn",
+        "description": "Rows to decide; empty with all=true means every pending row of the import."
+      },
+      "app__modules__sourcing__schemas__DecisionIn": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected",
+              "saved"
+            ],
+            "title": "Decision"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "too_junior",
+                  "too_senior",
+                  "missing_skill",
+                  "wrong_location",
+                  "wrong_background",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "DecisionIn"
       }
     }
   }

@@ -17,6 +17,7 @@ import { api } from "@/lib/api";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { JobCandidates } from "./job-candidates";
 import { JobForm } from "./job-form";
+import { JobSourcing } from "./job-sourcing";
 import { JobStatusBadge } from "./job-list";
 
 type Job = Schemas["Job"];
@@ -46,6 +47,11 @@ export function JobView({ job: initial, history, updated, events, candidates, ca
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useUrlTab<Tab>(TABS, startTab);
   const [entries, setEntries] = useState(candidates);
+  const [runOpen, setRunOpen] = useState(false);
+  const reloadEntries = async () => {
+    const { data } = await api.GET("/jobs/{job_id}/candidates", { params: { path: { job_id: job.id } } });
+    if (data) setEntries(data);
+  };
   const updateEntries = (fn: (e: Schemas["JobCandidate"][]) => Schemas["JobCandidate"][]) => setEntries((e) => (e ? fn(e) : e));
 
   if (editing)
@@ -97,8 +103,13 @@ export function JobView({ job: initial, history, updated, events, candidates, ca
           {v("edit")}
         </Button>
       )}
-      {/* Sourcing isn't built yet: the button opens its tab, which says so. */}
-      <Button variant="ai" onClick={() => setTab("sourcing")}>
+      <Button
+        variant="ai"
+        onClick={() => {
+          setTab("sourcing");
+          setRunOpen(true);
+        }}
+      >
         <SparklesIcon aria-hidden />
         {v("source")}
       </Button>
@@ -244,7 +255,7 @@ export function JobView({ job: initial, history, updated, events, candidates, ca
         {(tab === "pipeline" || tab === "candidates") && (
           <JobCandidates job={job} entries={entries} setEntries={updateEntries} canMove={canMove} view={tab === "pipeline" ? "board" : "table"} />
         )}
-        {tab === "sourcing" && <EmptyState icon={SparklesIcon} title={v("sourcingTitle")} body={v("sourcingBody")} />}
+        {tab === "sourcing" && <JobSourcing jobId={job.id} runOpen={runOpen} setRunOpen={setRunOpen} onAccepted={() => void reloadEntries()} />}
         {tab === "dashboard" && <EmptyState icon={ChartColumnIcon} title={v("dashboardTitle")} body={v("dashboardBody")} />}
         {tab === "activity" && <Activity items={history} />}
       </div>

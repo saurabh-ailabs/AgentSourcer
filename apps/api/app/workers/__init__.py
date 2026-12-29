@@ -42,3 +42,11 @@ def import_rows(tenant_id: str, import_id: str) -> None:
     from app.modules.intake import service as intake
 
     intake.import_rows(UUID(tenant_id), UUID(import_id))
+
+
+@celery.task(name="sourcing.run", autoretry_for=(ConnectionError,), max_retries=3,
+             retry_backoff=True)
+def sourcing_run(tenant_id: str, run_id: str) -> None:
+    from app.modules.sourcing import service as sourcing
+
+    sourcing.execute(UUID(tenant_id), UUID(run_id))

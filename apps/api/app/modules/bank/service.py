@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from uuid_utils.compat import uuid7
 
 from app.core import crypto
+from app.modules.bank import pool as _pool
 from app.modules.bank.schemas import (
     BankFilter,
     BankPage,
@@ -743,3 +744,10 @@ def remove_from_pool(s: Session, pool_id: UUID, candidate_ids: list[UUID]) -> li
     return list(s.execute(text(
         "DELETE FROM bank.talent_pool_members WHERE pool_id = :p AND candidate_id = ANY(:c)"
         " RETURNING candidate_id"), {"p": pool_id, "c": candidate_ids}).scalars())
+
+
+# --- What sourcing reads (bank.pool) --------------------------------------------------------
+
+sourcing_pool = _pool.sourcing_pool
+summary_compact = _pool.summary_compact
+profile_text = _pool.profile_text

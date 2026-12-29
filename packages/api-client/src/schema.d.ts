@@ -1545,6 +1545,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{job_id}/sourcing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description The job's Sourcing tab: brief, cost preview and recent runs.
+         */
+        get: operations["overview_jobs__job_id__sourcing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/sourcing/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_jobs__job_id__sourcing_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sourcing/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Results */
+        get: operations["results_sourcing_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sourcing/runs/{run_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Events
+         * @description Live progress (SSE): `data: {"status", "current_step", "stage_counts"}` on each change.
+         *     Ends when the run is finished, or after 10 minutes.
+         */
+        get: operations["events_sourcing_runs__run_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sourcing/matches/{match_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decide_sourcing_matches__match_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1766,6 +1858,65 @@ export interface components {
             ids: string[];
             filter?: components["schemas"]["BankFilter"] | null;
         };
+        /**
+         * Brief
+         * @description What a run searches for (§3.3), built from the job's own fields for now.
+         *     shortcut: no jd.parse yet (AI reading the description); the job form is the editor.
+         */
+        Brief: {
+            /** Title */
+            title: string;
+            /** Title Id */
+            title_id: string | null;
+            /** Alternatives */
+            alternatives: string[];
+            /** Experience Min */
+            experience_min: number | null;
+            /** Experience Max */
+            experience_max: number | null;
+            /** Must Have */
+            must_have: components["schemas"]["BriefSkill"][];
+            /** Nice To Have */
+            nice_to_have: components["schemas"]["BriefSkill"][];
+            /** Locations */
+            locations: components["schemas"]["BriefLocation"][];
+            /** Work Mode */
+            work_mode: ("onsite" | "hybrid" | "remote") | null;
+            /** Education */
+            education: string[];
+            /** Certifications */
+            certifications: string[];
+            /**
+             * Excluded Companies
+             * @default []
+             */
+            excluded_companies: string[];
+            /** Fairness Flags */
+            fairness_flags: components["schemas"]["FairnessFlag"][];
+        };
+        /** BriefLocation */
+        BriefLocation: {
+            /** Place Id */
+            place_id: number;
+            /** Label */
+            label: string;
+            /**
+             * Radius Km
+             * @default 50
+             */
+            radius_km: number;
+        };
+        /** BriefSkill */
+        BriefSkill: {
+            /** Skill Id */
+            skill_id: string | null;
+            /** Label */
+            label: string;
+            /** Synonyms */
+            synonyms: string[];
+            /** Related */
+            related: string[];
+        };
         /** BusinessUnit */
         BusinessUnit: {
             /**
@@ -1963,21 +2114,17 @@ export interface components {
             /** Value */
             value: string;
         };
-        /**
-         * DecisionIn
-         * @description Rows to decide; empty with all=true means every pending row of the import.
-         */
-        DecisionIn: {
+        /** CoverageItem */
+        CoverageItem: {
+            /** Skill */
+            skill: string;
             /**
-             * Ids
-             * @default []
+             * Status
+             * @enum {string}
              */
-            ids: string[];
-            /**
-             * All
-             * @default false
-             */
-            all: boolean;
+            status: "present" | "partial" | "missing" | "unverified";
+            /** Evidence */
+            evidence: string | null;
         };
         /**
          * Draft
@@ -2049,6 +2196,17 @@ export interface components {
              * Format: email
              */
             email: string;
+        };
+        /** Estimate */
+        Estimate: {
+            /** Requested Count */
+            requested_count: number;
+            /** Ai */
+            ai: boolean;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Tokens */
+            tokens: number;
         };
         /** Event */
         Event: {
@@ -2185,6 +2343,36 @@ export interface components {
             end_date: string | null;
             /** Is Current */
             is_current: boolean;
+        };
+        /**
+         * FairnessFlag
+         * @description Words in the job asking for a protected attribute: shown, never a filter (§7.8).
+         */
+        FairnessFlag: {
+            /** Text */
+            text: string;
+            /** Attribute */
+            attribute: string;
+        };
+        /**
+         * Features
+         * @description Pre-score feature values 0–1 (§7.1.2); None means not enough data (counted as 0.5).
+         */
+        Features: {
+            /** Must Have */
+            must_have: number | null;
+            /** Title */
+            title: number | null;
+            /** Experience */
+            experience: number | null;
+            /** Semantic */
+            semantic: number | null;
+            /** Nice To Have */
+            nice_to_have: number | null;
+            /** Location */
+            location: number | null;
+            /** Recency */
+            recency: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2711,6 +2899,50 @@ export interface components {
             /** Mapping */
             mapping: (("full_name" | "first_name" | "last_name" | "email" | "phone" | "current_title" | "current_company" | "location" | "experience_years" | "linkedin" | "website" | "other_link" | "note" | "job") | null)[];
         };
+        /** Match */
+        Match: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+            /** Full Name */
+            full_name: string;
+            /** Current Title */
+            current_title: string | null;
+            /** Current Company */
+            current_company: string | null;
+            location: components["schemas"]["Place"] | null;
+            /** Rank */
+            rank: number;
+            /** Final Score */
+            final_score: number;
+            /** Feature Score */
+            feature_score: number;
+            /** Llm Score */
+            llm_score: number | null;
+            features: components["schemas"]["Features"];
+            /** Coverage */
+            coverage: components["schemas"]["CoverageItem"][];
+            /** Reasons */
+            reasons: string[];
+            /** Concerns */
+            concerns: string[];
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "pending" | "accepted" | "rejected" | "saved";
+            /** Decision Reason */
+            decision_reason: ("too_junior" | "too_senior" | "missing_skill" | "wrong_location" | "wrong_background" | "other") | null;
+            /** In Pipeline */
+            in_pipeline: boolean;
+        };
         /** Me */
         Me: {
             user: components["schemas"]["User"];
@@ -3140,6 +3372,65 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** Run */
+        Run: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "paused" | "completed" | "cancelled" | "failed";
+            /** Current Step */
+            current_step: string | null;
+            /** Stage Counts */
+            stage_counts: {
+                [key: string]: number;
+            };
+            /** Requested Count */
+            requested_count: number;
+            /** Ai Used */
+            ai_used: boolean;
+            /** Cost Estimate */
+            cost_estimate: number;
+            /** Started By Name */
+            started_by_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+        };
+        /** RunIn */
+        RunIn: {
+            /**
+             * Requested Count
+             * @default 50
+             */
+            requested_count: number;
+            /**
+             * Depth
+             * @default bank
+             * @constant
+             */
+            depth: "bank";
+        };
+        /** RunResults */
+        RunResults: {
+            run: components["schemas"]["Run"];
+            /** Matches */
+            matches: components["schemas"]["Match"][];
+        };
         /**
          * SavedSearch
          * @description A saved talent bank search, with labels for its chips and, when its alert is on, how
@@ -3252,6 +3543,18 @@ export interface components {
             raw_label: string;
             /** Evidence */
             evidence: string | null;
+        };
+        /**
+         * SourcingView
+         * @description The Sourcing tab: what a run would search for, what it costs, and recent runs.
+         */
+        SourcingView: {
+            brief: components["schemas"]["Brief"];
+            estimate: components["schemas"]["Estimate"];
+            /** Can Run */
+            can_run: boolean;
+            /** Runs */
+            runs: components["schemas"]["Run"][];
         };
         /** Stage */
         Stage: {
@@ -3554,6 +3857,32 @@ export interface components {
              * @default false
              */
             via_platform: boolean;
+        };
+        /**
+         * DecisionIn
+         * @description Rows to decide; empty with all=true means every pending row of the import.
+         */
+        app__modules__intake__schemas__DecisionIn: {
+            /**
+             * Ids
+             * @default []
+             */
+            ids: string[];
+            /**
+             * All
+             * @default false
+             */
+            all: boolean;
+        };
+        /** DecisionIn */
+        app__modules__sourcing__schemas__DecisionIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "pending" | "accepted" | "rejected" | "saved";
+            /** Reason */
+            reason?: ("too_junior" | "too_senior" | "missing_skill" | "wrong_location" | "wrong_background" | "other") | null;
         };
     };
     responses: never;
@@ -5901,7 +6230,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DecisionIn"];
+                "application/json": components["schemas"]["app__modules__intake__schemas__DecisionIn"];
             };
         };
         responses: {
@@ -5938,7 +6267,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DecisionIn"];
+                "application/json": components["schemas"]["app__modules__intake__schemas__DecisionIn"];
             };
         };
         responses: {
@@ -5975,7 +6304,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DecisionIn"];
+                "application/json": components["schemas"]["app__modules__intake__schemas__DecisionIn"];
             };
         };
         responses: {
@@ -6799,6 +7128,169 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_jobs__job_id__sourcing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcingView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_jobs__job_id__sourcing_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    results_sourcing_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    events_sourcing_runs__run_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_sourcing_matches__match_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__modules__sourcing__schemas__DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Match"];
+                };
             };
             /** @description Validation Error */
             422: {

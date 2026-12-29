@@ -59,6 +59,29 @@ class NlFilter(BaseModel):
     ignored: list[str]
 
 
+
+class Coverage(BaseModel):
+    model_config = _STRICT
+    skill: str
+    status: Literal["present", "partial", "missing"]
+    evidence: str | None  # copied from the candidate summary; checked by the caller
+
+
+class Ranked(BaseModel):
+    model_config = _STRICT
+    id: str  # the short id the candidate had in the batch ("c01")
+    score: int = Field(ge=0, le=100)
+    coverage: list[Coverage]
+    reasons: list[str] = Field(max_length=3)
+    concerns: list[str] = Field(max_length=3)
+
+
+class Rerank(BaseModel):
+    """`match.rerank` v1 (SOURCING_AI_SPEC §7.2–7.3): one batch of candidates scored
+    against the brief. Evidence is verified against the profile afterwards (§7.4)."""
+    model_config = _STRICT
+    results: list[Ranked]
+
 Provider = Literal["anthropic", "openai", "deepseek", "openai_compatible"]
 
 
