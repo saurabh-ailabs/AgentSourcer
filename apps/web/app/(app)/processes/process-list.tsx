@@ -125,7 +125,7 @@ export function ProcessList({
                   type="button"
                   aria-pressed={filter === f}
                   onClick={() => setFilter(f)}
-                  className="flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none aria-pressed:border-primary aria-pressed:font-medium aria-pressed:text-foreground"
+                  className="flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground focus-visible:-outline-offset-2 aria-pressed:border-primary aria-pressed:font-medium aria-pressed:text-foreground"
                 >
                   {f === "all" ? t("filter.all") : t(`status.${f}`)}
                   <span className="rounded-sm bg-surface-subtle px-1.5 text-xs tabular-nums text-muted-foreground">{count(f)}</span>
@@ -144,7 +144,7 @@ export function ProcessList({
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
                       {/* The whole card opens the editor; the menu sits above the link. */}
-                      <Link href={`/processes/${p.id}`} className="text-sm font-medium break-words after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-primary/15">
+                      <Link href={`/processes/${p.id}`} className="text-sm font-medium break-words after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring">
                         {p.name}
                       </Link>
                       {/* Wraps instead of cutting off: each part stays whole. */}

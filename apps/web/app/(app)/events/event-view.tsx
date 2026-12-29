@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { ArrowLeftIcon, BriefcaseIcon, ChartColumnIcon, PencilIcon, PlusIcon, UsersIcon, XIcon } from "lucide-react";
+import { BriefcaseIcon, ChartColumnIcon, PencilIcon, PlusIcon, UsersIcon, XIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { EmptyState } from "@/components/empty-state";
 import { placeLabel } from "@/components/location-fields";
@@ -14,6 +14,7 @@ import { SearchBox } from "@/components/search-picker";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { withUndo } from "@/lib/undo";
+import { useUrlTab } from "@/lib/use-url-tab";
 import { JobList } from "../jobs/job-list";
 import { dateRange, EventStatusBadge } from "./event-list";
 import { EventSheet, type EventLists } from "./event-sheet";
@@ -24,7 +25,7 @@ export type EventHistoryItem = Schemas["EventHistoryEntry"] & { when: string }; 
 const TABS = ["jobs", "candidates", "dashboard", "activity"] as const;
 type Tab = (typeof TABS)[number];
 
-export function EventView({ event: initial, history, jobs: initialJobs, allJobs, lists, canCreateJobs }: { event: Event; history: EventHistoryItem[]; jobs: Job[]; allJobs: Job[]; lists: EventLists; canCreateJobs: boolean }) {
+export function EventView({ event: initial, history, jobs: initialJobs, allJobs, lists, canCreateJobs, tab: startTab }: { event: Event; history: EventHistoryItem[]; jobs: Job[]; allJobs: Job[]; lists: EventLists; canCreateJobs: boolean; tab?: string | string[] }) {
   const t = useTranslations("events");
   const v = useTranslations("events.view");
   const c = useTranslations("common");
@@ -34,7 +35,7 @@ export function EventView({ event: initial, history, jobs: initialJobs, allJobs,
   const [event, setEvent] = useState(initial);
   const [jobs, setJobs] = useState(initialJobs);
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<Tab>("jobs");
+  const [tab, setTab] = useUrlTab<Tab>(TABS, startTab);
   const path = { params: { path: { event_id: event.id } } };
 
   const person = lists.members.find((m) => m.user_id === event.owner_id)?.full_name;
@@ -96,13 +97,9 @@ export function EventView({ event: initial, history, jobs: initialJobs, allJobs,
 
   return (
     <>
-      <PageHeader title={event.name} action={<div className="hidden items-center gap-2 sm:flex">{actions}</div>} />
+      <PageHeader title={event.name} parent={{ href: "/events", label: t("title") }} action={<div className="hidden items-center gap-2 sm:flex">{actions}</div>} />
       <div className="border-b bg-surface">
         <div className="mx-auto grid w-full max-w-6xl gap-3 px-4 pt-3 md:px-5 xl:px-6">
-          <Link href="/events" className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground md:min-h-0">
-            <ArrowLeftIcon className="size-4" aria-hidden />
-            {t("back")}
-          </Link>
           <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
             <EventStatusBadge status={event.status} />
             {[t(`type.${event.type}`), dateRange(event.start_date, event.end_date, locale), cities, units, person && v("owner", { name: person })].filter(Boolean).map((part, i) => (
@@ -124,7 +121,7 @@ export function EventView({ event: initial, history, jobs: initialJobs, allJobs,
                 aria-selected={tab === key}
                 aria-controls={`panel-${key}`}
                 onClick={() => setTab(key)}
-                className="flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none aria-selected:border-primary aria-selected:font-medium aria-selected:text-foreground"
+                className="flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground focus-visible:-outline-offset-2 aria-selected:border-primary aria-selected:font-medium aria-selected:text-foreground"
               >
                 {t(`tabs.${key}`)}
                 {key === "jobs" && <span className="rounded-sm bg-surface-subtle px-1.5 text-xs tabular-nums text-muted-foreground">{jobs.length}</span>}

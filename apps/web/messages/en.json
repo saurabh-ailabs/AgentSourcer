@@ -85,7 +85,9 @@
     "settings": "Settings",
     "more": "More",
     "expand": "Expand sidebar",
-    "collapse": "Collapse sidebar"
+    "collapse": "Collapse sidebar",
+    "breadcrumb": "Breadcrumb",
+    "backTo": "Back to {module}"
   },
   "userMenu": {
     "open": "Account menu",
@@ -121,7 +123,8 @@
     "you": "You",
     "duplicate": "Duplicate",
     "copyOf": "{name} (copy)",
-    "saved": "Changes saved"
+    "saved": "Changes saved",
+    "loading": "Loading…"
   },
   "settings": {
     "title": "Settings",
@@ -337,7 +340,6 @@
     },
     "pickBu": "Business unit",
     "pickTeam": "Team",
-    "back": "All processes",
     "readOnly": "You can view this process. Only its owner or someone with access to where it's shared can edit it.",
     "details": "Details",
     "description": "Description",
@@ -639,7 +641,6 @@
   "events": {
     "title": "Events",
     "new": "New event",
-    "back": "All events",
     "emptyTitle": "No events yet",
     "emptyBody": "Group jobs under a hiring drive, campus visit or project to track them together.",
     "filter": {

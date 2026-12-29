@@ -250,14 +250,8 @@ export function JobForm({
   return (
     <>
       {/* Save sits in the top bar, so it never needs scrolling to. */}
-      <PageHeader title={isNew ? t("newTitle") : t("editing", { title: draft.title.trim() || job.title })} action={actions} />
+      <PageHeader title={isNew ? t("newTitle") : t("editing", { title: draft.title.trim() || job.title })} parent={{ href: "/jobs", label: t("title") }} action={actions} />
       <div className="mx-auto grid w-full max-w-6xl gap-4 p-4 md:p-5 xl:p-6">
-        {isNew && (
-          <Link href="/jobs" className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeftIcon className="size-4" aria-hidden />
-            {t("back")}
-          </Link>
-        )}
         {readOnly && <p className="rounded-md border bg-surface-subtle p-3 text-sm text-muted-foreground">{t("readOnly")}</p>}
         {draft.status === "draft" && !readOnly && <p className="text-sm text-muted-foreground">{t("draftHint")}</p>}
 
@@ -461,7 +455,7 @@ function Blocked({ title, message }: { title: string; message: string }) {
   const t = useTranslations("jobs");
   return (
     <>
-      <PageHeader title={title} />
+      <PageHeader title={title} parent={{ href: "/jobs", label: t("title") }} />
       <div className="mx-auto grid w-full max-w-3xl gap-4 p-4 md:p-5 xl:p-6">
         <p className="rounded-md border bg-surface-subtle p-3 text-sm text-muted-foreground">{message}</p>
         <Link href="/jobs" className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">

@@ -2,8 +2,9 @@ import { notFound, redirect } from "next/navigation";
 import { getMe, serverApi } from "@/lib/session";
 import { ProcessEditor } from "./process-editor";
 
-export default async function ProcessPage({ params }: PageProps<"/processes/[id]">) {
+export default async function ProcessPage({ params, searchParams }: PageProps<"/processes/[id]">) {
   const { id } = await params;
+  const { tab } = await searchParams;
   const me = await getMe();
   if (!me) redirect("/sign-in");
   const api = await serverApi();
@@ -18,5 +19,5 @@ export default async function ProcessPage({ params }: PageProps<"/processes/[id]
   // Dates in the person's own timezone, formatted here so server and browser agree.
   const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: me.profile?.timezone ?? undefined });
   const items = (history.data ?? []).map((e) => ({ ...e, when: fmt.format(new Date(e.at)) }));
-  return <ProcessEditor process={process.data} start={process.data} history={items} jobs={jobs.data ?? []} units={units.data ?? []} teams={teams.data ?? []} />;
+  return <ProcessEditor process={process.data} start={process.data} history={items} jobs={jobs.data ?? []} units={units.data ?? []} teams={teams.data ?? []} tab={tab} />;
 }

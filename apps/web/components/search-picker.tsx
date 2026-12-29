@@ -171,7 +171,7 @@ export function MultiPicker({
                   type="button"
                   aria-label={t("remove", { name: v.label })}
                   onClick={() => onChange(values.filter((x) => x.id !== v.id))}
-                  className="flex size-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none pointer-coarse:size-9"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground pointer-coarse:size-9"
                 >
                   <XIcon className="size-3.5" aria-hidden />
                 </button>

@@ -54,7 +54,7 @@ export function EventList({ events, canCreate, lists }: { events: Event[]; canCr
                   type="button"
                   aria-pressed={filter === f}
                   onClick={() => setFilter(f)}
-                  className="flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/15 focus-visible:outline-none aria-pressed:border-primary aria-pressed:font-medium aria-pressed:text-foreground"
+                  className="flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-sm text-muted-foreground transition-colors duration-(--duration-fast) ease-standard hover:text-foreground focus-visible:-outline-offset-2 aria-pressed:border-primary aria-pressed:font-medium aria-pressed:text-foreground"
                 >
                   {f === "all" ? t("filter.all") : t(`status.${f}`)}
                   <span className="rounded-sm bg-surface-subtle px-1.5 text-xs tabular-nums text-muted-foreground">{events.filter((e) => f === "all" || e.status === f).length}</span>
@@ -69,7 +69,7 @@ export function EventList({ events, canCreate, lists }: { events: Event[]; canCr
               <li key={e.id} className="relative flex flex-col gap-2 rounded-lg border bg-surface p-4 transition-colors duration-(--duration-fast) ease-standard hover:border-subtle-foreground">
                 <div className="flex items-start justify-between gap-3">
                   {/* The whole card opens the event. */}
-                  <Link href={`/events/${e.id}`} className="min-w-0 text-sm font-medium break-words after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-primary/15">
+                  <Link href={`/events/${e.id}`} className="min-w-0 text-sm font-medium break-words after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring">
                     {e.name}
                   </Link>
                   <EventStatusBadge status={e.status} />
