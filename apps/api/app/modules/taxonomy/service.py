@@ -83,6 +83,16 @@ def search_titles(query: str, limit: int = 10) -> list[Title]:
     return [Title.model_validate(r) for r in _search("title", query, limit)]
 
 
+def title_by_label(label: str) -> UUID | None:
+    """The title whose name (any language) is exactly this, preferring its own name."""
+    with Session(engine) as s:
+        found: UUID | None = s.execute(text(
+            "SELECT title_id FROM taxonomy.title_labels WHERE lower(label) = :q"
+            " ORDER BY is_preferred DESC LIMIT 1"), {"q": " ".join(label.lower().split())}
+        ).scalar()
+        return found
+
+
 def get_skills(ids: list[UUID]) -> dict[UUID, Skill]:
     if not ids:
         return {}

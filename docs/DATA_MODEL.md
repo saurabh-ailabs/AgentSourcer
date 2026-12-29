@@ -241,13 +241,18 @@ workspace.jobs
   created_by · created_at · updated_at · closed_at? · archived_at?
   IX (tenant_id, status) · IX (tenant_id, owner_id) · IX (tenant_id, bu_id) · IX (tenant_id, team_id)
 
-workspace.job_locations       tenant_id · job_id · place_id FK taxonomy.places · PK (job_id, place_id)
-workspace.job_skills          tenant_id · job_id · skill_id · importance CHECK(must, nice) · PK (job_id, skill_id)
-workspace.job_qualifications  id PK · tenant_id · job_id · kind CHECK(education, certification) · label
+workspace.job_locations       tenant_id · job_id · place_id FK taxonomy.places · position · PK (job_id, place_id)
+workspace.job_skills          tenant_id · job_id · skill_id FK taxonomy.skills · importance CHECK(must, nice) · position · PK (job_id, skill_id)
+workspace.job_qualifications  id PK · tenant_id · job_id · kind CHECK(education, certification) · label · position
 workspace.job_platforms       tenant_id · job_id · connector_key · PK (job_id, connector_key)     -- selected sources
 workspace.job_members         tenant_id · job_id · user_id · role CHECK(hiring_manager, collaborator)
                               PK (job_id, user_id) · IX (tenant_id, user_id)      -- "assigned jobs" scope
 ```
+- A **draft** may leave description, experience, work mode and locations empty (nullable columns); the API requires them once status leaves `draft`.
+- A job is pinned to the process **version** it was given; a newer process version doesn't move it. Picking another process takes that process's current version. Archived processes can't be picked.
+- `closed_at` is set when status becomes `closed_*` and cleared when it reopens. Salary is returned only with `salary.view`, and a save without it keeps the stored salary.
+- Activity comes from `audit_log` (`job.created`, `job.updated` with field keys and the new status only).
+- Not built yet: `description_file_id` (file storage), `current_brief_id` (intake), `is_template`, `job_platforms` (connectors), `archived_at` use.
 
 ### 6.3 Events (§6.2)
 ```
@@ -260,6 +265,11 @@ workspace.event_jobs       tenant_id · event_id · job_id · position int · PK
 workspace.event_locations  tenant_id · event_id · place_id · PK (event_id, place_id)
 workspace.event_bus        tenant_id · event_id · bu_id · PK (event_id, bu_id)
 ```
+- Who sees an event: tenant scope, its owner, members of its team, or (BU scope) members of one of its `event_bus`. Jobs and events owned by a team are open to every member of that team, whatever their role's scope (PRD §3.3).
+- Editing an event needs `events.edit` and that visibility. Adding or removing a job also needs the job to be visible to you; it never changes the job.
+- `end_date` ≥ `start_date` (CHECK). A new job started from an event takes its `default_process_id` and is added to the event after it is created (two calls, not one transaction).
+- Activity comes from `audit_log` (`event.created`, `event.updated` with field keys, `event.job_added` / `event.job_removed` with the job id).
+- Not built yet: `archived_at` use, `position` ordering in the UI.
 
 ### 6.4 Pipelines (§6.3–§6.6, §7.5)
 ```

@@ -1,8 +1,10 @@
-from datetime import datetime
-from typing import Literal
+from datetime import date, datetime
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
+
+from app.modules.taxonomy.schemas import Place, Skill
 
 # DATA_MODEL A.1, A.2 and DESIGN_SYSTEM §2.5: fixed values, so dashboards work on any process.
 StageType = Literal["sourced", "screening", "assessment", "interview", "offer", "hired",
@@ -99,3 +101,170 @@ class Template(BaseModel):
     name: str
     description: str
     stages: list[StageIn]
+
+
+# --- Jobs (PRD §6.1) ------------------------------------------------------------------------
+JobStatus = Literal["draft", "open", "on_hold", "closed_filled", "closed_cancelled"]
+WorkMode = Literal["onsite", "hybrid", "remote"]
+# What a change touched, for the job's activity (keys only: no values in the audit log).
+JobField = Literal["title", "description", "experience", "work_mode", "locations", "openings",
+                   "salary", "status", "target_date", "bu", "team", "owner", "hiring_managers",
+                   "skills", "qualifications", "process", "instructions"]
+Tag = Annotated[str, Field(min_length=1, max_length=120)]
+
+
+class JobIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    title_id: UUID | None = None  # picked from the title list; otherwise matched by name
+    description: str | None = Field(default=None, max_length=50_000)
+    exp_min: float | None = Field(default=None, ge=0, le=60)
+    exp_max: float | None = Field(default=None, ge=0, le=60)
+    work_mode: WorkMode | None = None
+    location_ids: list[int] = Field(default=[], max_length=20)
+    openings: int = Field(default=1, ge=1, le=10_000)
+    salary_min: float | None = Field(default=None, ge=0, le=9_999_999_999)
+    salary_max: float | None = Field(default=None, ge=0, le=9_999_999_999)
+    salary_currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    status: JobStatus = "draft"
+    target_date: date | None = None
+    bu_id: UUID
+    team_id: UUID | None = None
+    owner_id: UUID | None = None  # defaults to the person creating it
+    hiring_manager_ids: list[UUID] = Field(default=[], max_length=20)
+    must_skill_ids: list[UUID] = Field(default=[], max_length=50)
+    nice_skill_ids: list[UUID] = Field(default=[], max_length=50)
+    education: list[Tag] = Field(default=[], max_length=20)
+    certifications: list[Tag] = Field(default=[], max_length=20)
+    process_id: UUID
+    additional_instructions: str | None = Field(default=None, max_length=5000)
+
+    @model_validator(mode="after")
+    def _rules(self) -> "JobIn":
+        if self.exp_min is not None and self.exp_max is not None and self.exp_max < self.exp_min:
+            raise ValueError("exp_max must be at least exp_min")
+        if (self.salary_min is not None and self.salary_max is not None
+                and self.salary_max < self.salary_min):
+            raise ValueError("salary_max must be at least salary_min")
+        if (self.salary_min is not None or self.salary_max is not None) \
+                and not self.salary_currency:
+            raise ValueError("a salary needs a currency")
+        if set(self.must_skill_ids) & set(self.nice_skill_ids):
+            raise ValueError("a skill is either must-have or nice-to-have")
+        # A draft can be saved half done; anything past draft needs what sourcing reads.
+        if self.status != "draft" and (
+                not (self.description or "").strip() or self.exp_min is None
+                or self.exp_max is None or not self.location_ids or self.work_mode is None):
+            raise ValueError("a job that isn't a draft needs a description, an experience range,"
+                             " a location and a work mode")
+        return self
+
+
+class JobProcess(BaseModel):
+    id: UUID
+    name: str
+    version: int  # the version this job runs on
+    latest_version: int
+    stages: list["Stage"]  # of the job's version, not the latest
+
+
+class EventRef(BaseModel):
+    id: UUID
+    name: str
+
+
+class Job(BaseModel):
+    id: UUID
+    title: str
+    title_id: UUID | None
+    description: str | None
+    exp_min: float | None
+    exp_max: float | None
+    work_mode: WorkMode | None
+    locations: list[Place]
+    openings: int
+    salary_visible: bool  # False without salary.view; the salary fields are then empty
+    salary_min: float | None
+    salary_max: float | None
+    salary_currency: str | None
+    status: JobStatus
+    target_date: date | None
+    bu_id: UUID
+    team_id: UUID | None
+    owner_id: UUID
+    hiring_manager_ids: list[UUID]
+    must_skills: list[Skill]
+    nice_skills: list[Skill]
+    education: list[str]
+    certifications: list[str]
+    process: JobProcess
+    events: list[EventRef]  # the ones this member can see
+    additional_instructions: str | None
+    can_edit: bool
+    created_at: datetime
+    updated_at: datetime
+    closed_at: datetime | None
+
+
+class JobHistoryEntry(BaseModel):
+    at: datetime
+    actor_name: str
+    action: Literal["created", "updated"]
+    fields: list[JobField]
+    status: JobStatus | None  # the new status, when it changed
+
+
+# --- Events (PRD §6.2) ----------------------------------------------------------------------
+EventType = Literal["hiring_drive", "campus", "location", "project", "custom"]
+EventStatus = Literal["planned", "active", "closed"]
+EventField = Literal["name", "description", "type", "dates", "locations", "units", "owner",
+                     "team", "process", "status"]
+
+
+class EventIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=2000)
+    type: EventType
+    status: EventStatus = "planned"
+    start_date: date | None = None
+    end_date: date | None = None
+    location_ids: list[int] = Field(default=[], max_length=20)
+    bu_ids: list[UUID] = Field(default=[], max_length=20)
+    owner_id: UUID | None = None  # defaults to the person creating it
+    team_id: UUID | None = None
+    default_process_id: UUID | None = None  # given to new jobs created inside the event
+
+    @model_validator(mode="after")
+    def _dates(self) -> "EventIn":
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValueError("end_date must be on or after start_date")
+        return self
+
+
+class Event(BaseModel):
+    id: UUID
+    name: str
+    description: str | None
+    type: EventType
+    status: EventStatus
+    start_date: date | None
+    end_date: date | None
+    locations: list[Place]
+    bu_ids: list[UUID]
+    owner_id: UUID
+    team_id: UUID | None
+    default_process_id: UUID | None
+    job_count: int  # every job in it, including ones this member can't see
+    can_edit: bool
+    updated_at: datetime
+
+
+class EventJobIn(BaseModel):
+    job_id: UUID
+
+
+class EventHistoryEntry(BaseModel):
+    at: datetime
+    actor_name: str
+    action: Literal["created", "updated", "job_added", "job_removed"]
+    fields: list[EventField]
+    job_title: str | None  # for job_added/removed, when the member can still see the job
