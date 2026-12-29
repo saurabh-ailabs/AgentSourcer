@@ -53,7 +53,7 @@ Around the sourcing engine sits a multi-tenant hiring workspace: tenants, users,
 | **Hiring Manager** | Review shortlists, give feedback, see pipeline status for their jobs. |
 | **Recruitment Lead / TA Head** | Run events and drives, oversee teams, see funnel and productivity dashboards. |
 | **Tenant Admin** | Manage users, teams, BUs, roles, processes, integrations, usage and billing. |
-| **Platform Super Admin** (us) | Onboard tenants, set plans and quotas, monitor cost and health. No access to tenant candidate data by default. |
+| **Platform Super Admin** (us, the platform owner) | Onboard tenants, set plans and quotas, monitor cost and health. Edit any tenant's roles, including Tenant admin. Turn shared-index access on or off per tenant, and the only one who can browse the shared index (§8.2). Can open any tenant and see its data (§5.1). |
 
 ### 3.2 Role-based access control (RBAC)
 Built-in roles (tenants can clone them and create custom roles):
@@ -104,7 +104,8 @@ Built-in roles (tenants can clone them and create custom roles):
 - File storage (resumes, uploads) uses tenant-prefixed paths with signed, short-lived URLs.
 - Search indexes (keyword and vector) are filtered by tenant on *every* query. The query layer enforces the filter, not callers.
 - Background jobs carry tenant context. Workers refuse to run a job without it.
-- Logs and analytics never mix tenant personal data. Platform admins see aggregates only, unless the tenant grants a time-bound support access.
+- Logs and analytics never mix tenant personal data.
+- **Platform admin access:** a platform admin can open any tenant (one tenant at a time, like switching workspace) and see and change its data with tenant-admin rights. A banner shows they are in as platform admin; every action, including each candidate or contact viewed, is written to that tenant's audit log, which the tenant admin can read. Customer terms (DPA) must say the platform owner has this access.
 - **Upgrade path:** the design allows moving large or enterprise tenants to a dedicated schema or database later, without changing application code.
 
 ### 5.2 Tenant lifecycle
@@ -349,7 +350,7 @@ A store of candidates that grows with every sourcing run, upload, and import, so
 | Layer | Contents | Visibility |
 |---|---|---|
 | **Tenant Private Bank** | Candidates added by the tenant (manual, resume, Excel, applied, accepted from sourcing), plus their notes, stages, and contact details obtained by the tenant | That tenant only |
-| **Shared Public Index** (the common talent bank) | Profiles found from *public or licensed* external sources (public professional data only: name, headline, experience, skills, public links), only where the source licence allows sharing. A tenant's own candidates never go in. | Searchable only by tenants the platform super admin has given access (a per-tenant switch, off by default); any tenant notes and pipeline data stay private. Tenants without access see only their private bank. |
+| **Shared Public Index** (the common talent bank) | Profiles found from *public or licensed* external sources (public professional data only: name, headline, experience, skills, public links), only where the source licence allows sharing. A tenant's own candidates never go in. | Only the platform super admin can browse it. Tenants never see it as a page: the sourcing runs of tenants the platform admin has given access (a per-tenant switch, off by default) pull matches from it, and a match a recruiter keeps becomes a candidate in their private bank. Tenant notes and pipeline data stay private. |
 
 **Why:** the shared index is the main way to save cost. A profile fetched once serves every tenant, so total spend on external APIs drops sharply as usage grows. Whether this is allowed depends on the data provider's licence terms. The design supports per-provider flags such as "can't be shared across tenants" or "must be refreshed after N days".
 
