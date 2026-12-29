@@ -92,7 +92,7 @@ export function JobSourcing({ jobId, runOpen, setRunOpen, onAccepted }: { jobId:
   const running = run !== null && !DONE.has(run.status);
   return (
     <div className="grid gap-4">
-      <BriefCard view={view} running={running} onRun={() => setRunOpen(true)} />
+      <BriefCard view={view} running={running} />
       {run && running && <RunProgress run={run} />}
       {run?.status === "failed" && (
         <p role="alert" className="flex items-center gap-2 rounded-lg border border-danger bg-danger-soft p-3 text-sm">
@@ -101,7 +101,7 @@ export function JobSourcing({ jobId, runOpen, setRunOpen, onAccepted }: { jobId:
         </p>
       )}
       {run?.status === "completed" && matches && <Results run={run} matches={matches} setMatches={setMatches} onAccepted={onAccepted} />}
-      {!run && <EmptyState icon={SparklesIcon} title={t("emptyTitle")} body={t("emptyBody")} />}
+      {!run && <EmptyState icon={SparklesIcon} title={t("emptyTitle")} body={view.can_run ? t("emptyBody") : t("emptyNoRun")} />}
       <RunSheet
         open={runOpen}
         view={view}
@@ -117,7 +117,8 @@ export function JobSourcing({ jobId, runOpen, setRunOpen, onAccepted }: { jobId:
   );
 }
 
-function BriefCard({ view, running, onRun }: { view: View; running: boolean; onRun: () => void }) {
+// The page header's "Source candidates" starts a run; this card only says what it searches for.
+function BriefCard({ view, running }: { view: View; running: boolean }) {
   const t = useTranslations("sourcing");
   const b = view.brief;
   const experience = b.experience_min !== null || b.experience_max !== null ? t("years", { min: b.experience_min ?? 0, max: b.experience_max ?? "+" }) : null;
@@ -128,11 +129,11 @@ function BriefCard({ view, running, onRun }: { view: View; running: boolean; onR
           <h2 className="text-sm font-medium">{t("searchesFor")}</h2>
           <p className="text-sm break-words text-muted-foreground">{[b.title, experience, b.locations.map((l) => l.label).join(", "), b.work_mode && t(`workMode.${b.work_mode}`)].filter(Boolean).join(" · ")}</p>
         </div>
-        {view.can_run && (
-          <Button variant="ai" onClick={onRun} disabled={running} className="w-full sm:w-auto">
-            <SparklesIcon aria-hidden />
-            {running ? t("running") : t("run")}
-          </Button>
+        {running && (
+          <span className="inline-flex items-center gap-1.5 text-sm text-ai">
+            <LoaderIcon className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+            {t("running")}
+          </span>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">

@@ -346,9 +346,13 @@ def review(current: CurrentSession, parse_id: UUID) -> ParseReview:
                 dupes = bank.find_duplicates(s, _candidate_in(x, _contacts(row)))
             except ValidationError:
                 pass
+        f = files.get(s, row.file_id)
+        if f is None:
+            raise NotFound
         return ParseReview(**_summaries(s, [parse_id])[0].model_dump(), draft=draft,
                            low=(row.confidence or {}).get("low", []), duplicates=dupes,
-                           history=History.model_validate(x.get("history", {})))
+                           history=History.model_validate(x.get("history", {})),
+                           file_url=files.download_url(f, inline=True))
 
 
 def confirm(current: CurrentSession, parse_id: UUID, body: AddCandidate) -> JobCandidate:

@@ -101,6 +101,7 @@ class ParseReview(ResumeParse):
     low: list[LowField]
     duplicates: list[Duplicate]
     history: History
+    file_url: str  # the uploaded resume, to check the fields against (signed, 15 minutes)
 
 
 # --- Excel / CSV import (PRD §6.4) ------------------------------------------------------------

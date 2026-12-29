@@ -128,10 +128,12 @@ def read(f: StoredFile) -> bytes:
     return _s3().get_object(Bucket=settings.s3_bucket, Key=f.storage_key)["Body"].read()
 
 
-def download_url(f: StoredFile) -> str:
+def download_url(f: StoredFile, inline: bool = False) -> str:
+    """inline: the browser shows it (a PDF opens in a tab) instead of saving it."""
     # shortcut: local SeaweedFS ignores the filename override (saves under the id); R2 honours it.
     name = f.filename.replace('"', "")
     return _s3().generate_presigned_url(
         "get_object", ExpiresIn=URL_TTL,
         Params={"Bucket": settings.s3_bucket, "Key": f.storage_key,
-                "ResponseContentDisposition": f'attachment; filename="{name}"'})
+                "ResponseContentDisposition":
+                    f'{"inline" if inline else "attachment"}; filename="{name}"'})

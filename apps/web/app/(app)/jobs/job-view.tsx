@@ -23,7 +23,7 @@ import { JobStatusBadge } from "./job-list";
 type Job = Schemas["Job"];
 export type JobHistoryItem = Schemas["JobHistoryEntry"] & { when: string }; // formatted on the server
 type Lists = Omit<React.ComponentProps<typeof JobForm>, "job" | "onCancel" | "onDone">;
-const TABS = ["overview", "pipeline", "candidates", "sourcing", "dashboard", "activity"] as const;
+const TABS = ["overview", "candidates", "sourcing", "dashboard", "activity"] as const;
 type Tab = (typeof TABS)[number];
 
 // Full class names, so Tailwind finds them.
@@ -39,13 +39,22 @@ const DOT: Record<StageColor, string> = {
 };
 
 // The job page: read by default, Edit swaps in the form (Figma "Job · view" / "Job · edit").
-export function JobView({ job: initial, history, updated, events, candidates, canMove, tab: startTab, ...lists }: Lists & { job: Job; history: JobHistoryItem[]; updated: string; events: Schemas["Event"][]; candidates: Schemas["JobCandidate"][] | null; canMove: boolean; tab?: string | string[] }) {
+export function JobView({ job: initial, history, updated, events, candidates, canMove, tab: startTab, view: startView, ...lists }: Lists & { job: Job; history: JobHistoryItem[]; updated: string; events: Schemas["Event"][]; candidates: Schemas["JobCandidate"][] | null; canMove: boolean; tab?: string | string[]; view?: string | string[] }) {
   const t = useTranslations("jobs");
   const v = useTranslations("jobs.view");
   const locale = useLocale();
   const [job, setJob] = useState(initial);
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useUrlTab<Tab>(TABS, startTab);
+  // The old Pipeline tab is the Candidates tab's board now; its links still land there.
+  const [tab, setTab] = useUrlTab<Tab>(TABS, startTab === "pipeline" ? "candidates" : startTab);
+  const [view, setViewState] = useState<"table" | "board">(startTab === "pipeline" || startView === "board" ? "board" : "table");
+  const setView = (v: "table" | "board") => {
+    setViewState(v);
+    const url = new URL(window.location.href);
+    if (v === "board") url.searchParams.set("view", "board");
+    else url.searchParams.delete("view");
+    window.history.replaceState(window.history.state, "", url);
+  };
   const [entries, setEntries] = useState(candidates);
   const [runOpen, setRunOpen] = useState(false);
   const reloadEntries = async () => {
@@ -252,9 +261,7 @@ export function JobView({ job: initial, history, updated, events, candidates, ca
             </div>
           </div>
         )}
-        {(tab === "pipeline" || tab === "candidates") && (
-          <JobCandidates job={job} entries={entries} setEntries={updateEntries} canMove={canMove} view={tab === "pipeline" ? "board" : "table"} />
-        )}
+        {tab === "candidates" && <JobCandidates job={job} entries={entries} setEntries={updateEntries} canMove={canMove} view={view} setView={setView} />}
         {tab === "sourcing" && <JobSourcing jobId={job.id} runOpen={runOpen} setRunOpen={setRunOpen} onAccepted={() => void reloadEntries()} />}
         {tab === "dashboard" && <EmptyState icon={ChartColumnIcon} title={v("dashboardTitle")} body={v("dashboardBody")} />}
         {tab === "activity" && <Activity items={history} />}

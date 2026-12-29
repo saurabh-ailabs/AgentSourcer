@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
+import { cn } from "cn";
 import { Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -31,6 +32,7 @@ export function FormSheet({
   pending,
   disabled = false,
   hideCancel = false,
+  wide = false,
   onSubmit,
   children,
 }: {
@@ -42,6 +44,7 @@ export function FormSheet({
   pending: boolean;
   disabled?: boolean;
   hideCancel?: boolean;
+  wide?: boolean; // for side-by-side content such as comparing two records
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
   children: React.ReactNode;
 }) {
@@ -51,7 +54,7 @@ export function FormSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side={phone ? "bottom" : "right"}
-        className={phone ? "max-h-[90dvh] rounded-t-xl" : "w-full data-[side=right]:sm:max-w-lg"}
+        className={phone ? "max-h-[90dvh] rounded-t-xl" : cn("w-full", wide ? "data-[side=right]:sm:max-w-2xl" : "data-[side=right]:sm:max-w-lg")}
       >
         <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
           <div className="grid gap-1 border-b p-5 pe-14">

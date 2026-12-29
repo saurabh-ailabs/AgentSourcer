@@ -8860,6 +8860,10 @@
           },
           "history": {
             "$ref": "#/components/schemas/History"
+          },
+          "file_url": {
+            "type": "string",
+            "title": "File Url"
           }
         },
         "type": "object",
@@ -8874,7 +8878,8 @@
           "draft",
           "low",
           "duplicates",
-          "history"
+          "history",
+          "file_url"
         ],
         "title": "ParseReview"
       },

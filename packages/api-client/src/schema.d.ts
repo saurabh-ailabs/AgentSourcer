@@ -3090,6 +3090,8 @@ export interface components {
             /** Duplicates */
             duplicates: components["schemas"]["Duplicate"][];
             history: components["schemas"]["History"];
+            /** File Url */
+            file_url: string;
         };
         /**
          * ParsedFilter

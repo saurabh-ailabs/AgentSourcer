@@ -157,7 +157,7 @@ export function ResumeUploads({ jobId, onAdded }: { jobId: string; onAdded: (e?:
                 <StatusIcon status={p.status} />
                 <span className="min-w-0">
                   <span className="block font-medium break-all">{p.filename}</span>
-                  <span className="block text-xs text-muted-foreground">
+                  <span className="block text-sm text-muted-foreground">
                     {p.status === "parsed" && p.candidate_id ? (
                       <Link href={`/candidates/${p.candidate_id}`} className="hover:underline">
                         {t("status.parsed", { name: p.candidate_name ?? "" })}

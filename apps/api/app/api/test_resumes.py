@@ -175,6 +175,7 @@ def test_an_invented_job_waits_for_a_person(client: TestClient, fake_llm: list[d
     review = client.get(f"/resume-parses/{p['id']}").json()
     assert review["status"] == "needs_review"
     assert set(review["low"]) == {"history", "current_company"}
+    assert "inline" in review["file_url"]  # opens in the browser, to check against
     assert review["draft"]["current_company"] is None
     assert [e["company_name"] for e in review["history"]["experiences"]] == ["Acme Analytics"]
     assert client.get(f"/jobs/{j}/candidates").json() == []

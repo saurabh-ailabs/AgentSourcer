@@ -519,7 +519,6 @@
     "tabs": {
       "label": "Job sections",
       "overview": "Overview",
-      "pipeline": "Pipeline",
       "candidates": "Candidates",
       "sourcing": "Sourcing",
       "dashboard": "Dashboard",
@@ -782,8 +781,6 @@
     "closedBody": "This job is closed, so no one new can join it.",
     "noAccessTitle": "You can't see candidates",
     "noAccessBody": "Your role doesn't include viewing candidates. Ask a workspace admin if you need it.",
-    "stageOf": "Stage for {name}",
-    "statusOf": "Status for {name}",
     "col": {
       "candidate": "Candidate",
       "stage": "Stage",
@@ -882,7 +879,9 @@
         "other": "AI parsing didn't work this time. Fill in the rest yourself."
       },
       "history": "Work history from the resume",
-      "historyUnsure": "Parts the resume didn't support were left out."
+      "historyUnsure": "Parts the resume didn't support were left out.",
+      "openFile": "Open {file}",
+      "unsureSummary": "{count, plural, =0 {Check the work history below before adding.} one {Parsing wasn't sure of # field, marked below. Check it against the resume.} other {Parsing wasn't sure of # fields, marked below. Check them against the resume.}}"
     },
     "upload": {
       "label": "Resume upload",
@@ -941,6 +940,14 @@
       "from": "from",
       "to": "to",
       "empty": "(empty)"
+    },
+    "move": "Move",
+    "moveOf": "Move {name}",
+    "moveTitle": "Move {name}",
+    "viewLabel": "Show as",
+    "view": {
+      "table": "Table",
+      "board": "Board"
     }
   },
   "ai": {
@@ -1132,10 +1139,10 @@
       "intoJob": "Into {title}",
       "compare": "Row {n}: details now and in the sheet",
       "fieldCol": "Field",
-      "now": "Now",
-      "sheet": "In the sheet",
-      "willUpdate": "(will change)",
-      "updated": "(changed)",
+      "now": "Now in your workspace",
+      "sheet": "From the sheet",
+      "willUpdate": "will change",
+      "updated": "changed",
       "years": "{n} years",
       "links": "Links",
       "decided": {
@@ -1144,7 +1151,10 @@
       },
       "approved": "{count, plural, one {# candidate updated} other {# candidates updated}}",
       "skipped": "{count, plural, one {# row skipped} other {# rows skipped}}",
-      "failed": "That didn't work. Please try again."
+      "failed": "That didn't work. Please try again.",
+      "empty": "Not set",
+      "same": "Same",
+      "changeCount": "{count, plural, =0 {Nothing will change} one {# field will change} other {# fields will change}}"
     }
   },
   "duplicateRules": {
@@ -1369,7 +1379,6 @@
     },
     "mustHave": "Must-have:",
     "noSkills": "No must-have skills yet. Add them to the job for better matches.",
-    "run": "Source candidates",
     "running": "Sourcing…",
     "aiOn": "AI ranks the best matches and explains each one. It never rejects or moves anyone: you decide.",
     "aiOff": "No AI provider is set, so matches are ranked by rules only, without AI explanations. Add a key in Settings → AI.",
@@ -1394,7 +1403,7 @@
     },
     "failed": "This run stopped because of an error. Try again; if it keeps failing, tell your admin.",
     "emptyTitle": "No sourcing runs yet",
-    "emptyBody": "Start a run to find people in your talent bank who fit this job.",
+    "emptyBody": "Use Source candidates at the top of the page to find people in your talent bank who fit this job.",
     "noMatchesTitle": "No matches in your talent bank",
     "noMatchesBody": "Nobody in the bank fits the must-have skills or title yet. Add more candidates, or widen the job's skills.",
     "resultsTitle": "{count, plural, one {# match} other {# matches}}",
@@ -1445,6 +1454,7 @@
       "reason_required": "Pick a reason.",
       "entry_moved": "They've moved on in the pipeline; undo it there.",
       "already_in_job": "Already in this job."
-    }
+    },
+    "emptyNoRun": "Nobody has sourced for this job yet."
   }
 }
