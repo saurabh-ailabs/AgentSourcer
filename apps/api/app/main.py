@@ -2,7 +2,18 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.api import ai, auth, candidates, events, jobs, org, processes, resumes, taxonomy
+from app.api import (
+    ai,
+    auth,
+    candidates,
+    events,
+    imports,
+    jobs,
+    org,
+    processes,
+    resumes,
+    taxonomy,
+)
 from app.api.deps import check_csrf
 from app.core.db import engine
 from app.modules.identity import service as identity
@@ -16,6 +27,7 @@ app.include_router(events.router, dependencies=[Depends(check_csrf)])
 app.include_router(taxonomy.router, dependencies=[Depends(check_csrf)])
 app.include_router(candidates.router, dependencies=[Depends(check_csrf)])
 app.include_router(resumes.router, dependencies=[Depends(check_csrf)])
+app.include_router(imports.router, dependencies=[Depends(check_csrf)])
 app.include_router(ai.router, dependencies=[Depends(check_csrf)])
 
 # Service errors → HTTP, in one place. Other tenants' rows are invisible (RLS), so they are 404.

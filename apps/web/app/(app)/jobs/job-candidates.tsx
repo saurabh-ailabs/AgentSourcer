@@ -12,6 +12,7 @@ import { StageChip } from "@/components/stage-chip";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
+import { ImportPanel } from "../candidates/import-panel";
 import { AddCandidateSheet } from "./add-candidate-sheet";
 import { ResumeUploads } from "./resume-uploads";
 
@@ -70,7 +71,12 @@ export function JobCandidates({
     const { data } = await api.GET("/jobs/{job_id}/candidates", { params: { path: { job_id: job.id } } });
     if (data) setEntries(() => data);
   };
-  const uploads = canMove && open && <ResumeUploads jobId={job.id} onAdded={() => void reload()} />;
+  const uploads = canMove && open && (
+    <>
+      <ResumeUploads jobId={job.id} onAdded={() => void reload()} />
+      <ImportPanel target={{ kind: "job", jobId: job.id }} onAdded={() => void reload()} />
+    </>
+  );
   if (entries.length === 0)
     return (
       <div className="grid gap-4">

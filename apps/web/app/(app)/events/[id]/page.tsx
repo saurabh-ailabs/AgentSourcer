@@ -29,6 +29,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
       allJobs={all.data ?? []}
       lists={lists}
       canCreateJobs={me.permissions.includes("jobs.edit")}
+      canImport={me.permissions.includes("pipeline.move")}
       tab={tab}
     />
   );

@@ -2702,6 +2702,688 @@
         }
       }
     },
+    "/imports/template": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Template",
+        "description": "An empty sheet with the columns the import knows (CSV).",
+        "operationId": "template_imports_template_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/csv": {}
+            }
+          }
+        }
+      }
+    },
+    "/imports": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Start",
+        "operationId": "start_imports_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Recent",
+        "description": "Imports of the last 30 days into a job, an event, or (neither given) the bank.",
+        "operationId": "recent_imports_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportJob"
+                  },
+                  "title": "Response Recent Imports Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/imports/{import_id}/uploaded": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Uploaded",
+        "description": "Call after the browser's PUT; safe to call again (it re-queues a waiting read).",
+        "operationId": "uploaded_imports__import_id__uploaded_post",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/imports/{import_id}": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Get",
+        "operationId": "get_imports__import_id__get",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/imports/{import_id}/events": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Events",
+        "description": "Live progress (SSE): `data: {\"status\": ..., \"processed\": n}` on each change. Ends when\nthe import waits on a person or is finished, or after 30 minutes.",
+        "operationId": "events_imports__import_id__events_get",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/imports/{import_id}/mapping": {
+      "put": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Set Mapping",
+        "description": "Save the mapping and check every row (the preview).",
+        "operationId": "set_mapping_imports__import_id__mapping_put",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MappingIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/imports/{import_id}/run": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Run",
+        "description": "Import the valid rows.",
+        "operationId": "run_imports__import_id__run_post",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/imports/{import_id}/failed-rows": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Failed Rows",
+        "description": "A signed download link for the failed rows (xlsx), valid 15 minutes.",
+        "operationId": "failed_rows_imports__import_id__failed_rows_get",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Failed Rows Imports  Import Id  Failed Rows Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/imports/{import_id}/duplicates": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Duplicates",
+        "operationId": "duplicates_imports__import_id__duplicates_get",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportDuplicate"
+                  },
+                  "title": "Response Duplicates Imports  Import Id  Duplicates Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/imports/{import_id}/duplicates/approve": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Approve",
+        "description": "Update each matched candidate from the sheet and add them to the row's job.",
+        "operationId": "approve_imports__import_id__duplicates_approve_post",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Approve Imports  Import Id  Duplicates Approve Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/imports/{import_id}/duplicates/skip": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Skip",
+        "operationId": "skip_imports__import_id__duplicates_skip_post",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Skip Imports  Import Id  Duplicates Skip Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/imports/{import_id}/duplicates/undo": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Undo",
+        "description": "Put approved or skipped rows back to waiting (an approval's changes are taken back).",
+        "operationId": "undo_imports__import_id__duplicates_undo_post",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Undo Imports  Import Id  Duplicates Undo Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/duplicates": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Duplicate Rules",
+        "operationId": "duplicate_rules_settings_duplicates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateRules"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Set Duplicate Rules",
+        "operationId": "set_duplicate_rules_settings_duplicates_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateRules"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateRules"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/settings/ai": {
       "get": {
         "tags": [
@@ -3139,6 +3821,13 @@
             "type": "array",
             "title": "Resumes"
           },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/CandidateEntry"
@@ -3170,6 +3859,7 @@
           "links",
           "history",
           "resumes",
+          "changes",
           "entries",
           "notes"
         ],
@@ -3341,6 +4031,90 @@
         "title": "CandidateIn",
         "description": "What a recruiter types to add someone by hand (PRD \u00a76.4)."
       },
+      "Change": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "full_name",
+              "current_title",
+              "current_company",
+              "location",
+              "experience",
+              "email",
+              "phone",
+              "link"
+            ],
+            "title": "Field"
+          },
+          "old_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Value"
+          },
+          "new_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Value"
+          },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "excel",
+              "manual"
+            ],
+            "title": "Source"
+          },
+          "changed_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Changed By"
+          },
+          "changed_by_name": {
+            "type": "string",
+            "title": "Changed By Name"
+          },
+          "changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Changed At"
+          },
+          "reverted": {
+            "type": "boolean",
+            "title": "Reverted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "old_value",
+          "new_value",
+          "hidden",
+          "source",
+          "changed_by",
+          "changed_by_name",
+          "changed_at",
+          "reverted"
+        ],
+        "title": "Change",
+        "description": "One field an update replaced. Email and phone values are None unless the viewer may\nsee contacts (hidden then says there was a value)."
+      },
       "Contact": {
         "properties": {
           "kind": {
@@ -3362,6 +4136,28 @@
           "value"
         ],
         "title": "Contact"
+      },
+      "DecisionIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Ids",
+            "default": []
+          },
+          "all": {
+            "type": "boolean",
+            "title": "All",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "DecisionIn",
+        "description": "Rows to decide; empty with all=true means every pending row of the import."
       },
       "Draft": {
         "properties": {
@@ -3516,6 +4312,36 @@
           "reason"
         ],
         "title": "Duplicate"
+      },
+      "DuplicateRules": {
+        "properties": {
+          "rules": {
+            "items": {
+              "items": {
+                "type": "string",
+                "enum": [
+                  "email",
+                  "phone",
+                  "link",
+                  "name",
+                  "company",
+                  "location"
+                ]
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Rules"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rules"
+        ],
+        "title": "DuplicateRules",
+        "description": "The workspace's rules (PRD \u00a76.4): a record is a duplicate when every field of any one\nrule matches. Each rule needs a field that identifies a person (email, phone, link or\nname): \"same company\" alone would match everyone there."
       },
       "EducationRow": {
         "properties": {
@@ -4114,6 +4940,358 @@
           "changes"
         ],
         "title": "HistoryEntry"
+      },
+      "ImportDuplicate": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "skipped"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "email",
+              "phone",
+              "link",
+              "name"
+            ],
+            "title": "Reason"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "job_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Title"
+          },
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Candidate Id"
+          },
+          "sheet": {
+            "$ref": "#/components/schemas/SheetValues"
+          },
+          "existing": {
+            "$ref": "#/components/schemas/SheetValues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "row",
+          "status",
+          "reason",
+          "job_id",
+          "job_title",
+          "candidate_id",
+          "sheet",
+          "existing"
+        ],
+        "title": "ImportDuplicate"
+      },
+      "ImportIn": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "job",
+              "event",
+              "bank"
+            ],
+            "title": "Target"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "file": {
+            "$ref": "#/components/schemas/UploadIn"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target",
+          "file"
+        ],
+        "title": "ImportIn",
+        "description": "Start an import: the file the browser is about to upload and where its rows go. For an\nevent, job_id picks one of its jobs for every row; without it the sheet needs a Job\ncolumn."
+      },
+      "ImportJob": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "job",
+              "event",
+              "bank"
+            ],
+            "title": "Target"
+          },
+          "target_job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Job Id"
+          },
+          "target_event_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Event Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploading",
+              "reading",
+              "mapping",
+              "validating",
+              "ready",
+              "importing",
+              "done",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "headers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headers"
+          },
+          "mapping": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "full_name",
+                        "first_name",
+                        "last_name",
+                        "email",
+                        "phone",
+                        "current_title",
+                        "current_company",
+                        "location",
+                        "experience_years",
+                        "linkedin",
+                        "github",
+                        "portfolio",
+                        "note",
+                        "job"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapping"
+          },
+          "samples": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Samples"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "valid": {
+            "type": "integer",
+            "title": "Valid"
+          },
+          "processed": {
+            "type": "integer",
+            "title": "Processed"
+          },
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "duplicates": {
+            "type": "integer",
+            "title": "Duplicates"
+          },
+          "pending_duplicates": {
+            "type": "integer",
+            "title": "Pending Duplicates"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "row_errors": {
+            "items": {
+              "$ref": "#/components/schemas/RowError"
+            },
+            "type": "array",
+            "title": "Row Errors"
+          },
+          "has_error_file": {
+            "type": "boolean",
+            "title": "Has Error File"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "filename",
+          "target",
+          "target_job_id",
+          "target_event_id",
+          "status",
+          "error",
+          "headers",
+          "mapping",
+          "samples",
+          "total",
+          "valid",
+          "processed",
+          "added",
+          "duplicates",
+          "pending_duplicates",
+          "failed",
+          "row_errors",
+          "has_error_file",
+          "created_at"
+        ],
+        "title": "ImportJob"
+      },
+      "ImportStarted": {
+        "properties": {
+          "import_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Import Id"
+          },
+          "upload_url": {
+            "type": "string",
+            "title": "Upload Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "import_id",
+          "upload_url"
+        ],
+        "title": "ImportStarted"
       },
       "Invite": {
         "properties": {
@@ -5068,6 +6246,47 @@
         ],
         "title": "LinkToken"
       },
+      "MappingIn": {
+        "properties": {
+          "mapping": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "full_name",
+                    "first_name",
+                    "last_name",
+                    "email",
+                    "phone",
+                    "current_title",
+                    "current_company",
+                    "location",
+                    "experience_years",
+                    "linkedin",
+                    "github",
+                    "portfolio",
+                    "note",
+                    "job"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Mapping"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mapping"
+        ],
+        "title": "MappingIn",
+        "description": "One field (or None: ignore the column) per sheet column, in header order."
+      },
       "Me": {
         "properties": {
           "user": {
@@ -6011,6 +7230,153 @@
           "permissions"
         ],
         "title": "RoleIn"
+      },
+      "RowError": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "full_name",
+                  "first_name",
+                  "last_name",
+                  "email",
+                  "phone",
+                  "current_title",
+                  "current_company",
+                  "location",
+                  "experience_years",
+                  "linkedin",
+                  "github",
+                  "portfolio",
+                  "note",
+                  "job"
+                ]
+              },
+              {
+                "type": "string",
+                "const": "row"
+              }
+            ],
+            "title": "Field"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row",
+          "field",
+          "code"
+        ],
+        "title": "RowError"
+      },
+      "SheetValues": {
+        "properties": {
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "current_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Title"
+          },
+          "current_company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Company"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "experience_years": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Years"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "links": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Links"
+          }
+        },
+        "type": "object",
+        "required": [
+          "full_name",
+          "current_title",
+          "current_company",
+          "location",
+          "experience_years",
+          "email",
+          "phone",
+          "links"
+        ],
+        "title": "SheetValues",
+        "description": "A person's details as the sheet has them, or as the workspace has them now. Email and\nphone are None unless the viewer may see contacts."
       },
       "Skill": {
         "properties": {

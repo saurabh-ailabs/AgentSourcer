@@ -11,6 +11,10 @@ Origin = Literal["manual", "resume", "excel", "sourcing", "bank", "careers", "jo
 LinkKind = Literal["linkedin", "github", "stackoverflow", "orcid", "website", "portfolio",
                    "other"]
 Reason = Literal["email", "phone", "link", "name"]  # how a possible duplicate matched
+# Fields a duplicate rule can require to match. "name" is a similar name, the rest are exact.
+RuleField = Literal["email", "phone", "link", "name", "company", "location"]
+ChangeField = Literal["full_name", "current_title", "current_company", "location", "experience",
+                      "email", "phone", "link"]
 
 
 class CandidateIn(BaseModel):
@@ -45,6 +49,41 @@ class Duplicate(BaseModel):
     current_title: str | None
     current_company: str | None
     reason: Reason
+
+
+class DuplicateRules(BaseModel):
+    """The workspace's rules (PRD §6.4): a record is a duplicate when every field of any one
+    rule matches. Each rule needs a field that identifies a person (email, phone, link or
+    name): "same company" alone would match everyone there."""
+
+    rules: list[list[RuleField]] = Field(min_length=1, max_length=10)
+
+    @field_validator("rules")
+    @classmethod
+    def _rules(cls, v: list[list[RuleField]]) -> list[list[RuleField]]:
+        out: list[list[RuleField]] = []
+        for r in v:
+            fields = list(dict.fromkeys(r))
+            if not set(fields) & {"email", "phone", "link", "name"}:
+                raise ValueError("rule_needs_identity")
+            if sorted(fields) not in [sorted(x) for x in out]:
+                out.append(fields)
+        return out
+
+
+class Change(BaseModel):
+    """One field an update replaced. Email and phone values are None unless the viewer may
+    see contacts (hidden then says there was a value)."""
+
+    field: ChangeField
+    old_value: str | None
+    new_value: str | None
+    hidden: bool
+    source: Literal["excel", "manual"]
+    changed_by: UUID
+    changed_by_name: str
+    changed_at: datetime
+    reverted: bool
 
 
 class CandidateCard(BaseModel):
@@ -116,3 +155,4 @@ class Candidate(CandidateCard):
     links: list[Link]
     history: History
     resumes: list[ResumeFile]  # newest first
+    changes: list[Change]  # newest first

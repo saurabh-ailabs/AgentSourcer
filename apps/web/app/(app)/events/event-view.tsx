@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { withUndo } from "@/lib/undo";
 import { useUrlTab } from "@/lib/use-url-tab";
+import { ImportPanel } from "../candidates/import-panel";
 import { JobList } from "../jobs/job-list";
 import { dateRange, EventStatusBadge } from "./event-list";
 import { EventSheet, type EventLists } from "./event-sheet";
@@ -25,7 +26,7 @@ export type EventHistoryItem = Schemas["EventHistoryEntry"] & { when: string }; 
 const TABS = ["jobs", "candidates", "dashboard", "activity"] as const;
 type Tab = (typeof TABS)[number];
 
-export function EventView({ event: initial, history, jobs: initialJobs, allJobs, lists, canCreateJobs, tab: startTab }: { event: Event; history: EventHistoryItem[]; jobs: Job[]; allJobs: Job[]; lists: EventLists; canCreateJobs: boolean; tab?: string | string[] }) {
+export function EventView({ event: initial, history, jobs: initialJobs, allJobs, lists, canCreateJobs, canImport, tab: startTab }: { event: Event; history: EventHistoryItem[]; jobs: Job[]; allJobs: Job[]; lists: EventLists; canCreateJobs: boolean; canImport: boolean; tab?: string | string[] }) {
   const t = useTranslations("events");
   const v = useTranslations("events.view");
   const c = useTranslations("common");
@@ -162,7 +163,15 @@ export function EventView({ event: initial, history, jobs: initialJobs, allJobs,
             )}
           </>
         )}
-        {tab === "candidates" && <EmptyState icon={UsersIcon} title={v("candidatesTitle")} body={v("candidatesBody")} />}
+        {tab === "candidates" && (
+          <>
+            {/* shortcut: the combined candidate list across the event's jobs comes later; import works now. */}
+            {canImport && jobs.some((j) => !j.status.startsWith("closed")) && (
+              <ImportPanel target={{ kind: "event", eventId: event.id, jobs: jobs.filter((j) => !j.status.startsWith("closed")) }} onAdded={() => router.refresh()} />
+            )}
+            <EmptyState icon={UsersIcon} title={v("candidatesTitle")} body={v("candidatesBody")} />
+          </>
+        )}
         {tab === "dashboard" && <EmptyState icon={ChartColumnIcon} title={v("dashboardTitle")} body={v("dashboardBody")} />}
         {tab === "activity" && <Activity items={history} />}
       </div>

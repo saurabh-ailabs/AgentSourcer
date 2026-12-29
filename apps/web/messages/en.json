@@ -151,7 +151,8 @@
     },
     "profile": "My profile",
     "roles": "Roles",
-    "ai": "AI"
+    "ai": "AI",
+    "duplicates": "Duplicates"
   },
   "people": {
     "invite": "Invite people",
@@ -919,7 +920,29 @@
     "education": "Education",
     "resumes": "Resumes",
     "version": "v{n}",
-    "download": "Download"
+    "download": "Download",
+    "changes": {
+      "title": "Changes",
+      "field": {
+        "full_name": "Name",
+        "current_title": "Title",
+        "current_company": "Company",
+        "location": "Location",
+        "experience": "Experience",
+        "email": "Email",
+        "phone": "Phone",
+        "link": "Link"
+      },
+      "source": {
+        "excel": "from an Excel import",
+        "manual": "by hand"
+      },
+      "reverted": "undone",
+      "hidden": "Contact details are hidden for your role.",
+      "from": "from",
+      "to": "to",
+      "empty": "(empty)"
+    }
   },
   "ai": {
     "title": "AI key",
@@ -944,5 +967,170 @@
       "invalid": "Anthropic didn't accept this key. Check it and try again.",
       "generic": "Something went wrong. Try again."
     }
+  },
+  "imports": {
+    "label": "Import from Excel or CSV",
+    "lead": "Import a sheet of candidates (Excel or CSV).",
+    "template": "Download the template",
+    "start": "Import sheet",
+    "title": "Import candidates",
+    "targetBody": {
+      "job": "Rows become candidates in this job.",
+      "event": "Rows become candidates in this event's jobs.",
+      "bank": "Rows become candidates in your Talent Bank, without a job."
+    },
+    "whichJob": "Which job do the rows go into?",
+    "oneJob": "One job for every row",
+    "jobColumn": "A Job column in the sheet",
+    "jobColumnBody": "Each row names one of this event's jobs, so one sheet can fill several jobs.",
+    "drop": "Drop the sheet here, or pick it.",
+    "pick": "Pick a file",
+    "otherFile": "Pick another file",
+    "types": "Excel (.xlsx) or CSV, up to 25 MB and 20,000 rows. Row 1 holds the column names.",
+    "upload": "Upload",
+    "check": "Check rows",
+    "importRows": "{count, plural, one {Import # row} other {Import # rows}}",
+    "working": "Working…",
+    "done": "Done",
+    "again": "Try another file",
+    "mapBody": "Tell us what each column holds. We guessed from the column names and remember your choices for sheets with the same columns.",
+    "unnamed": "Column {n}",
+    "skipColumn": "Don't import",
+    "previewBody": "{valid} of {total} rows are ready to import.",
+    "problems": "{count, plural, one {# row has a problem} other {# rows have a problem}}",
+    "problemsBody": "These rows are left out. After the import you can download them with the reason, fix them and import that file.",
+    "changeMapping": "Change the mapping",
+    "row": "Row {n}",
+    "progress": "Import progress",
+    "background": "This runs in the background. You can close this and carry on; the import keeps going.",
+    "summary": {
+      "added": "Added",
+      "duplicates": "Possible duplicates",
+      "failed": "Not imported"
+    },
+    "duplicatesBody": "{count, plural, one {# row matches someone already in your workspace. Check it before it updates them.} other {# rows match people already in your workspace. Check them before they update anyone.}}",
+    "reviewDuplicates": "{count, plural, one {Review # duplicate} other {Review # duplicates}}",
+    "failedRows": "Failed rows",
+    "failedRowsLong": "Download the rows that weren't imported",
+    "continue": "Continue",
+    "show": "Show",
+    "status": {
+      "uploading": "Uploading…",
+      "reading": "Reading the sheet…",
+      "mapping": "Waiting for you to map the columns",
+      "validating": "Checking the rows…",
+      "ready": "Checked; ready to import",
+      "importing": "Importing…",
+      "importingCount": "Imported {done} of {total} rows",
+      "done": "Done",
+      "failed": "Failed"
+    },
+    "result": {
+      "added": "{count, plural, one {# added} other {# added}}",
+      "duplicates": "{count, plural, one {# possible duplicate} other {# possible duplicates}}",
+      "failed": "{count, plural, one {# not imported} other {# not imported}}"
+    },
+    "field": {
+      "full_name": "Full name",
+      "first_name": "First name",
+      "last_name": "Last name",
+      "email": "Email",
+      "phone": "Phone",
+      "current_title": "Current title",
+      "current_company": "Current company",
+      "location": "Location",
+      "experience_years": "Experience (years)",
+      "linkedin": "LinkedIn",
+      "github": "GitHub",
+      "portfolio": "Portfolio",
+      "note": "Note",
+      "job": "Job"
+    },
+    "code": {
+      "required": "missing",
+      "invalid": "not valid",
+      "unknown_job": "no job in this event has this title",
+      "ambiguous_job": "two jobs in this event have this title",
+      "job_closed": "the job is closed"
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again.",
+      "noFile": "Pick a file to import.",
+      "noJob": "Pick the job the rows go into.",
+      "unsupported_type": "Use an Excel (.xlsx) or CSV file. Older .xls files: save them as .xlsx first.",
+      "too_large": "That file is over 25 MB.",
+      "upload_missing": "The upload didn't finish. Please try again.",
+      "upload_mismatch": "The file changed while uploading. Please try again.",
+      "empty": "The sheet has no rows under its column names.",
+      "too_many_rows": "The sheet has more than 20,000 rows. Split it into smaller files.",
+      "unreadable": "We couldn't read this file. Check it opens in Excel, then try again.",
+      "interrupted": "The import stopped part way. The rows imported so far are kept; start a new import for the rest.",
+      "name_column_required": "Map a column to Full name (or First name and Last name).",
+      "job_column_required": "Map a column to Job, or start again and pick one job for every row.",
+      "job_column_not_allowed": "Every row goes into the job you picked, so no column can be mapped to Job.",
+      "field_twice": "Each field can be used for one column only.",
+      "mapping_mismatch": "The sheet's columns changed. Please start again.",
+      "not_mappable": "This import has moved on; reopen it.",
+      "not_ready": "Check the rows before importing.",
+      "job_closed": "The job is closed, so candidates can't be added to it."
+    },
+    "dupes": {
+      "title": "Possible duplicates",
+      "body": "These rows match people already in your workspace. Approve to replace their details with the sheet's and add them to the job; skip to leave them as they are. Old values stay in each person's history.",
+      "approve": "Approve",
+      "skip": "Skip",
+      "approveAll": "{count, plural, =0 {Nothing left to approve} one {Approve # row} other {Approve all # rows}}",
+      "skipAll": "Skip all",
+      "none": "No duplicates in this import.",
+      "row": "Row {n}",
+      "reason": {
+        "email": "same email",
+        "phone": "same phone",
+        "link": "same profile link",
+        "name": "similar name"
+      },
+      "intoJob": "Into {title}",
+      "compare": "Row {n}: details now and in the sheet",
+      "fieldCol": "Field",
+      "now": "Now",
+      "sheet": "In the sheet",
+      "willUpdate": "(will change)",
+      "updated": "(changed)",
+      "years": "{n} years",
+      "links": "Links",
+      "decided": {
+        "approved": "Approved: details updated",
+        "skipped": "Skipped"
+      },
+      "approved": "{count, plural, one {# candidate updated} other {# candidates updated}}",
+      "skipped": "{count, plural, one {# row skipped} other {# rows skipped}}",
+      "failed": "That didn't work. Please try again."
+    }
+  },
+  "duplicateRules": {
+    "title": "Duplicate rules",
+    "body": "How we recognise that a new candidate is someone already in your workspace. A rule is a set of details that must all match; if any rule matches, we treat them as the same person and ask before adding them. Used for adding by hand, resume uploads and Excel imports.",
+    "ruleSummary": "Matches on {fields}",
+    "and": " and ",
+    "emptyRule": "Pick at least one detail",
+    "field": {
+      "email": "email",
+      "phone": "phone",
+      "link": "profile link",
+      "name": "similar name",
+      "company": "company",
+      "location": "location"
+    },
+    "fieldsOf": "Details for rule {n}",
+    "remove": "Remove rule {n}",
+    "needsIdentity": "Add email, phone, profile link or name: company or location alone would match everyone there.",
+    "add": "Add a rule",
+    "reset": "Back to the defaults",
+    "save": "Save rules",
+    "saved": "Duplicate rules saved",
+    "failed": "Couldn't save the rules. Please try again.",
+    "note": "Loose rules (such as similar name alone) can mark different people as the same; turning off email or phone lets the same person in twice. Changes apply to new candidates only.",
+    "noAccessTitle": "You can't see this",
+    "noAccessBody": "Ask a workspace admin about duplicate rules."
   }
 }

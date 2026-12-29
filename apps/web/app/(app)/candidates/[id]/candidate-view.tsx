@@ -36,6 +36,9 @@ export function CandidateView({ candidate, canNote, timezone }: { candidate: Can
   const span = (a: string | null, b: string | null, current: boolean) =>
     [a && month.format(new Date(a)), current ? t("present") : b && month.format(new Date(b))].filter(Boolean).join(" – ");
   const h = candidate.history;
+  // Experience is stored in months; show years like the header does.
+  const changeValue = (ch: Candidate["changes"][number], v: string | null) =>
+    v == null || v === "" ? t("changes.empty") : ch.field === "experience" ? t("years", { count: Math.round(Number(v) / 6) / 2 }) : v;
 
   async function download(fileId: string) {
     const { data } = await api.GET("/candidates/{candidate_id}/resumes/{file_id}", { params: { path: { candidate_id: candidate.id, file_id: fileId } } });
@@ -155,6 +158,31 @@ export function CandidateView({ candidate, canNote, timezone }: { candidate: Can
                 <p className="text-sm text-muted-foreground">{t("noNotes")}</p>
               )}
             </Card>
+            {candidate.changes.length > 0 && (
+              <Card title={t("changes.title")}>
+                <ul className="grid gap-2">
+                  {candidate.changes.map((ch, i) => (
+                    <li key={i} className="grid gap-1 rounded-md bg-surface-subtle p-3 text-sm">
+                      <p className="text-xs text-muted-foreground">
+                        <span className="font-medium text-foreground">{t(`changes.field.${ch.field}`)}</span> · {ch.changed_by_name} · {when.format(new Date(ch.changed_at))} · {t(`changes.source.${ch.source}`)}
+                        {ch.reverted && <> · {t("changes.reverted")}</>}
+                      </p>
+                      {ch.hidden ? (
+                        <p className="text-muted-foreground">{t("changes.hidden")}</p>
+                      ) : (
+                        <p className={ch.reverted ? "text-muted-foreground line-through" : undefined}>
+                          <span className="sr-only">{t("changes.from")} </span>
+                          <span className="break-words">{changeValue(ch, ch.old_value)}</span>
+                          <span aria-hidden> → </span>
+                          <span className="sr-only"> {t("changes.to")} </span>
+                          <span className="font-medium break-words">{changeValue(ch, ch.new_value)}</span>
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
           </div>
           <div className="grid min-w-0 gap-4">
             <Card title={t("contact")}>

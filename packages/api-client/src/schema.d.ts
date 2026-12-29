@@ -913,6 +913,257 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/imports/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Template
+         * @description An empty sheet with the columns the import knows (CSV).
+         */
+        get: operations["template_imports_template_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent
+         * @description Imports of the last 30 days into a job, an event, or (neither given) the bank.
+         */
+        get: operations["recent_imports_get"];
+        put?: never;
+        /** Start */
+        post: operations["start_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{import_id}/uploaded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Uploaded
+         * @description Call after the browser's PUT; safe to call again (it re-queues a waiting read).
+         */
+        post: operations["uploaded_imports__import_id__uploaded_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{import_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_imports__import_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{import_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Events
+         * @description Live progress (SSE): `data: {"status": ..., "processed": n}` on each change. Ends when
+         *     the import waits on a person or is finished, or after 30 minutes.
+         */
+        get: operations["events_imports__import_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{import_id}/mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Mapping
+         * @description Save the mapping and check every row (the preview).
+         */
+        put: operations["set_mapping_imports__import_id__mapping_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{import_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run
+         * @description Import the valid rows.
+         */
+        post: operations["run_imports__import_id__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{import_id}/failed-rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Failed Rows
+         * @description A signed download link for the failed rows (xlsx), valid 15 minutes.
+         */
+        get: operations["failed_rows_imports__import_id__failed_rows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{import_id}/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Duplicates */
+        get: operations["duplicates_imports__import_id__duplicates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{import_id}/duplicates/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve
+         * @description Update each matched candidate from the sheet and add them to the row's job.
+         */
+        post: operations["approve_imports__import_id__duplicates_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{import_id}/duplicates/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip */
+        post: operations["skip_imports__import_id__duplicates_skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{import_id}/duplicates/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo
+         * @description Put approved or skipped rows back to waiting (an approval's changes are taken back).
+         */
+        post: operations["undo_imports__import_id__duplicates_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Duplicate Rules */
+        get: operations["duplicate_rules_settings_duplicates_get"];
+        /** Set Duplicate Rules */
+        put: operations["set_duplicate_rules_settings_duplicates_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ai": {
         parameters: {
             query?: never;
@@ -1078,6 +1329,8 @@ export interface components {
             history: components["schemas"]["History"];
             /** Resumes */
             resumes: components["schemas"]["ResumeFile"][];
+            /** Changes */
+            changes: components["schemas"]["Change"][];
             /** Entries */
             entries: components["schemas"]["CandidateEntry"][];
             /** Notes */
@@ -1145,6 +1398,43 @@ export interface components {
              */
             links: string[];
         };
+        /**
+         * Change
+         * @description One field an update replaced. Email and phone values are None unless the viewer may
+         *     see contacts (hidden then says there was a value).
+         */
+        Change: {
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "full_name" | "current_title" | "current_company" | "location" | "experience" | "email" | "phone" | "link";
+            /** Old Value */
+            old_value: string | null;
+            /** New Value */
+            new_value: string | null;
+            /** Hidden */
+            hidden: boolean;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "excel" | "manual";
+            /**
+             * Changed By
+             * Format: uuid
+             */
+            changed_by: string;
+            /** Changed By Name */
+            changed_by_name: string;
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /** Reverted */
+            reverted: boolean;
+        };
         /** Contact */
         Contact: {
             /**
@@ -1154,6 +1444,22 @@ export interface components {
             kind: "email" | "phone";
             /** Value */
             value: string;
+        };
+        /**
+         * DecisionIn
+         * @description Rows to decide; empty with all=true means every pending row of the import.
+         */
+        DecisionIn: {
+            /**
+             * Ids
+             * @default []
+             */
+            ids: string[];
+            /**
+             * All
+             * @default false
+             */
+            all: boolean;
         };
         /**
          * Draft
@@ -1194,6 +1500,16 @@ export interface components {
              * @enum {string}
              */
             reason: "email" | "phone" | "link" | "name";
+        };
+        /**
+         * DuplicateRules
+         * @description The workspace's rules (PRD §6.4): a record is a duplicate when every field of any one
+         *     rule matches. Each rule needs a field that identifies a person (email, phone, link or
+         *     name): "same company" alone would match everyone there.
+         */
+        DuplicateRules: {
+            /** Rules */
+            rules: ("email" | "phone" | "link" | "name" | "company" | "location")[][];
         };
         /** EducationRow */
         EducationRow: {
@@ -1398,6 +1714,120 @@ export interface components {
             fields: ("name" | "description" | "sharing")[];
             /** Changes */
             changes: components["schemas"]["StageChange"][];
+        };
+        /** ImportDuplicate */
+        ImportDuplicate: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Row */
+            row: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "skipped";
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "email" | "phone" | "link" | "name";
+            /** Job Id */
+            job_id: string | null;
+            /** Job Title */
+            job_title: string | null;
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+            sheet: components["schemas"]["SheetValues"];
+            existing: components["schemas"]["SheetValues"];
+        };
+        /**
+         * ImportIn
+         * @description Start an import: the file the browser is about to upload and where its rows go. For an
+         *     event, job_id picks one of its jobs for every row; without it the sheet needs a Job
+         *     column.
+         */
+        ImportIn: {
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "job" | "event" | "bank";
+            /** Job Id */
+            job_id?: string | null;
+            /** Event Id */
+            event_id?: string | null;
+            file: components["schemas"]["UploadIn"];
+        };
+        /** ImportJob */
+        ImportJob: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Filename */
+            filename: string;
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "job" | "event" | "bank";
+            /** Target Job Id */
+            target_job_id: string | null;
+            /** Target Event Id */
+            target_event_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "uploading" | "reading" | "mapping" | "validating" | "ready" | "importing" | "done" | "failed";
+            /** Error */
+            error: string | null;
+            /** Headers */
+            headers: string[] | null;
+            /** Mapping */
+            mapping: (("full_name" | "first_name" | "last_name" | "email" | "phone" | "current_title" | "current_company" | "location" | "experience_years" | "linkedin" | "github" | "portfolio" | "note" | "job") | null)[] | null;
+            /** Samples */
+            samples: string[][] | null;
+            /** Total */
+            total: number;
+            /** Valid */
+            valid: number;
+            /** Processed */
+            processed: number;
+            /** Added */
+            added: number;
+            /** Duplicates */
+            duplicates: number;
+            /** Pending Duplicates */
+            pending_duplicates: number;
+            /** Failed */
+            failed: number;
+            /** Row Errors */
+            row_errors: components["schemas"]["RowError"][];
+            /** Has Error File */
+            has_error_file: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ImportStarted */
+        ImportStarted: {
+            /**
+             * Import Id
+             * Format: uuid
+             */
+            import_id: string;
+            /** Upload Url */
+            upload_url: string;
         };
         /** Invite */
         Invite: {
@@ -1718,6 +2148,14 @@ export interface components {
              * @enum {string}
              */
             purpose: "magic_link" | "password_reset";
+        };
+        /**
+         * MappingIn
+         * @description One field (or None: ignore the column) per sheet column, in header order.
+         */
+        MappingIn: {
+            /** Mapping */
+            mapping: (("full_name" | "first_name" | "last_name" | "email" | "phone" | "current_title" | "current_company" | "location" | "experience_years" | "linkedin" | "github" | "portfolio" | "note" | "job") | null)[];
         };
         /** Me */
         Me: {
@@ -2041,6 +2479,37 @@ export interface components {
             scope: "tenant" | "bu" | "team" | "own_assigned";
             /** Permissions */
             permissions: string[];
+        };
+        /** RowError */
+        RowError: {
+            /** Row */
+            row: number;
+            /** Field */
+            field: ("full_name" | "first_name" | "last_name" | "email" | "phone" | "current_title" | "current_company" | "location" | "experience_years" | "linkedin" | "github" | "portfolio" | "note" | "job") | "row";
+            /** Code */
+            code: string;
+        };
+        /**
+         * SheetValues
+         * @description A person's details as the sheet has them, or as the workspace has them now. Email and
+         *     phone are None unless the viewer may see contacts.
+         */
+        SheetValues: {
+            /** Full Name */
+            full_name: string | null;
+            /** Current Title */
+            current_title: string | null;
+            /** Current Company */
+            current_company: string | null;
+            location: components["schemas"]["Place"] | null;
+            /** Experience Years */
+            experience_years: number | null;
+            /** Email */
+            email: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Links */
+            links: string[];
         };
         /** Skill */
         Skill: {
@@ -4305,6 +4774,478 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    template_imports_template_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+        };
+    };
+    recent_imports_get: {
+        parameters: {
+            query?: {
+                job_id?: string | null;
+                event_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    uploaded_imports__import_id__uploaded_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_imports__import_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    events_imports__import_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_mapping_imports__import_id__mapping_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MappingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_imports__import_id__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    failed_rows_imports__import_id__failed_rows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    duplicates_imports__import_id__duplicates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDuplicate"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_imports__import_id__duplicates_approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_imports__import_id__duplicates_skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_imports__import_id__duplicates_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    duplicate_rules_settings_duplicates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateRules"];
+                };
+            };
+        };
+    };
+    set_duplicate_rules_settings_duplicates_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicateRules"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateRules"];
                 };
             };
             /** @description Validation Error */
