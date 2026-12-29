@@ -99,22 +99,22 @@ def _limit_key(kind: str, value: str) -> str:
     return f"auth:{kind}:{_digest(value.lower()).hex()}"
 
 
+def _bump(key: str) -> int:
+    """Counts one more in a 15-minute window. Count and expiry go in one round trip, so a
+    crash between them can't leave a counter that never expires (a permanent lock-out)."""
+    pipe = _redis.pipeline()
+    pipe.incr(key)
+    pipe.expire(key, LIMIT_WINDOW_S, nx=True)
+    return int(pipe.execute()[0])
+
+
 def _limit(kind: str, email: str, limit: int) -> None:
-    key = _limit_key(kind, email)
-    count = _redis.incr(key)
-    if count == 1:
-        _redis.expire(key, LIMIT_WINDOW_S)
-    if int(count) > limit:
+    if _bump(_limit_key(kind, email)) > limit:
         raise RateLimited
 
 
 def _over_limit(key: str, limit: int) -> bool:
     return int(_redis.get(key) or 0) >= limit
-
-
-def _count_failure(key: str) -> None:
-    if _redis.incr(key) == 1:
-        _redis.expire(key, LIMIT_WINDOW_S)
 
 
 def _user_by_email(s: Session, email: str) -> Any:
@@ -206,8 +206,8 @@ def login_password(email: str, password: str, ip: str | None, user_agent: str | 
         if user is None or user.password_hash is None or user.status != "active":
             raise AuthError
     except (VerificationError, AuthError):
-        _count_failure(ip_key)
-        _count_failure(pair_key)
+        _bump(ip_key)
+        _bump(pair_key)
         raise AuthError from None
     _redis.delete(pair_key)
     if _hasher.check_needs_rehash(user.password_hash):
@@ -284,12 +284,11 @@ def invite_user(current: CurrentSession, body: Invite) -> None:
     tenant_id = _tenant(current, "users.manage")
     _check_place(body.place_id)
     with tenant_session(tenant_id) as s:
-        if s.execute(text("SELECT 1 FROM identity.roles WHERE id = :r"),
-                     {"r": body.role_id}).first() is None:
-            raise NotFound  # role not in this workspace
         if body.bu_id and s.execute(text("SELECT 1 FROM identity.business_units WHERE id = :b"),
                                     {"b": body.bu_id}).first() is None:
             raise NotFound
+        _check_grant(s, current, body.role_id)
+        _check_member_reach(s, current, body.bu_id)
         user = _user_by_email(s, body.email)
         if user is None:
             user_id = uuid7()
@@ -319,6 +318,33 @@ def invite_user(current: CurrentSession, body: Invite) -> None:
     send_email(body.email, f"You're invited to {name}",
                f"Join {name}: {settings.web_url}/auth/invite?token={token}\n\n"
                "The link expires in 7 days.")
+
+
+_SCOPE_RANK = {"own_assigned": 0, "team": 1, "bu": 2, "tenant": 3}
+
+
+def _check_grant(s: Session, current: CurrentSession, role_id: UUID) -> None:
+    """Someone managing people hands out only a role within their own: no permission they
+    don't hold, no wider data scope. Otherwise "manage people" would mean "become admin"."""
+    target = s.execute(text("SELECT permissions, scope FROM identity.roles WHERE id = :r"),
+                       {"r": role_id}).first()
+    if target is None:
+        raise NotFound  # role not in this workspace
+    mine = s.execute(text("SELECT r.permissions, r.scope FROM identity.memberships m"
+                          " JOIN identity.roles r ON r.tenant_id = m.tenant_id AND r.id = m.role_id"
+                          " WHERE m.user_id = :u AND m.status = 'active'"),
+                     {"u": current.user_id}).one()
+    if "roles.manage" in mine.permissions:
+        return  # they can already give themselves any permission by editing roles
+    if (not set(target.permissions) <= set(mine.permissions)
+            or _SCOPE_RANK[target.scope] > _SCOPE_RANK[mine.scope]):
+        raise Forbidden
+
+
+def _check_member_reach(s: Session, current: CurrentSession, bu_id: UUID | None) -> None:
+    """A person's business unit must be inside the manager's data access (PRD §3.2)."""
+    if not _access(s, current.user_id).reaches_bu(bu_id):
+        raise Forbidden
 
 
 def _next_number(s: Session, tenant_id: UUID) -> int:
@@ -604,12 +630,6 @@ def _tenant(current: CurrentSession, permission: str | None = None) -> UUID:
     return current.tenant_id
 
 
-def audit(s: Session, current: CurrentSession, action: str, object_type: str,
-          object_id: UUID, metadata: dict[str, str] | None = None) -> None:
-    """Write an audit entry in the caller's transaction (other modules pass their session)."""
-    _audit(s, current, action, object_type, object_id, metadata)
-
-
 def object_history(s: Session, object_type: str, object_id: UUID) -> list[AuditEntry]:
     """Audit rows for one object, oldest first, in the caller's tenant session."""
     rows = s.execute(text(
@@ -621,8 +641,9 @@ def object_history(s: Session, object_type: str, object_id: UUID) -> list[AuditE
                        metadata={k: str(v) for k, v in r.metadata.items()}) for r in rows]
 
 
-def _audit(s: Session, current: CurrentSession, action: str, object_type: str,
-           object_id: UUID, metadata: dict[str, str] | None = None) -> None:
+def audit(s: Session, current: CurrentSession, action: str, object_type: str,
+          object_id: UUID, metadata: dict[str, str] | None = None) -> None:
+    """Write an audit entry in the caller's transaction (other modules pass their session)."""
     # Metadata holds ids and keys only, never names or emails (no personal data in audit).
     s.execute(
         text("INSERT INTO identity.audit_log (tenant_id, actor_type, actor_id, action,"
@@ -674,7 +695,7 @@ def create_role(current: CurrentSession, body: RoleIn) -> UUID:
         _role_write(s, "INSERT INTO identity.roles (id, tenant_id, name, permissions, scope)"
                        " VALUES (:id, :t, :n, :p, :s)",
                     {"id": role_id, "t": tenant_id, **_role_params(body)})
-        _audit(s, current, "role.created", "role", role_id)
+        audit(s, current, "role.created", "role", role_id)
     return role_id
 
 
@@ -683,7 +704,7 @@ def update_role(current: CurrentSession, role_id: UUID, body: RoleIn) -> None:
         _locked(s, role_id)
         _role_write(s, "UPDATE identity.roles SET name = :n, permissions = :p, scope = :s"
                        " WHERE id = :id", {"id": role_id, **_role_params(body)})
-        _audit(s, current, "role.updated", "role", role_id)
+        audit(s, current, "role.updated", "role", role_id)
 
 
 def reset_role(current: CurrentSession, role_id: UUID) -> None:
@@ -698,7 +719,7 @@ def reset_role(current: CurrentSession, role_id: UUID) -> None:
         _role_write(s, "UPDATE identity.roles SET name = :n, permissions = :p, scope = :s"
                        " WHERE id = :id",
                     {"id": role_id, "n": name, "s": scope, "p": sorted(set(permissions))})
-        _audit(s, current, "role.reset", "role", role_id)
+        audit(s, current, "role.reset", "role", role_id)
 
 
 def delete_role(current: CurrentSession, role_id: UUID) -> None:
@@ -710,7 +731,7 @@ def delete_role(current: CurrentSession, role_id: UUID) -> None:
         if key.system_key is not None:
             raise Conflict("built_in")  # built-ins can be edited or reset, not removed
         _role_write(s, "DELETE FROM identity.roles WHERE id = :id RETURNING id", {"id": role_id})
-        _audit(s, current, "role.deleted", "role", role_id)
+        audit(s, current, "role.deleted", "role", role_id)
 
 
 def list_members(current: CurrentSession) -> list[Member]:
@@ -734,11 +755,15 @@ def update_member(current: CurrentSession, user_id: UUID, change: MemberUpdate) 
     if "place_id" in sent:
         _check_place(change.place_id)
     with tenant_session(tenant_id) as s:
-        status = s.execute(text("SELECT u.status FROM identity.memberships m"
+        member = s.execute(text("SELECT u.status, m.bu_id FROM identity.memberships m"
                                 " JOIN identity.users u ON u.id = m.user_id"
-                                " WHERE m.user_id = :u"), {"u": user_id}).scalar()
-        if status is None:
+                                " WHERE m.user_id = :u"), {"u": user_id}).first()
+        if member is None:
             raise NotFound
+        status = member.status
+        _check_member_reach(s, current, member.bu_id)
+        if "bu_id" in sent:
+            _check_member_reach(s, current, change.bu_id)
         if change.full_name is not None:
             # A name belongs to the person's whole account, which may span workspaces:
             # an admin sets it only until they join, then it is theirs to change.
@@ -756,14 +781,12 @@ def update_member(current: CurrentSession, user_id: UUID, change: MemberUpdate) 
                                " WHERE user_id = :u"),
                           {"v": getattr(change, column), "u": user_id})
         if sent & {"full_name", "place_id", "timezone", "bu_id"}:
-            _audit(s, current, "member.profile_changed", "user", user_id)
+            audit(s, current, "member.profile_changed", "user", user_id)
         if change.role_id is not None:
-            if s.execute(text("SELECT 1 FROM identity.roles WHERE id = :r"),
-                         {"r": change.role_id}).first() is None:
-                raise NotFound
+            _check_grant(s, current, change.role_id)
             s.execute(text("UPDATE identity.memberships SET role_id = :r WHERE user_id = :u"),
                       {"r": change.role_id, "u": user_id})
-            _audit(s, current, "member.role_changed", "user", user_id,
+            audit(s, current, "member.role_changed", "user", user_id,
                    {"role_id": str(change.role_id)})
         if change.active is not None:
             # Reactivating someone who never joined puts them back to invited, not active.
@@ -773,7 +796,7 @@ def update_member(current: CurrentSession, user_id: UUID, change: MemberUpdate) 
                      " WHERE user_id = :u"),
                 {"on": change.active, "u": user_id},
             )
-            _audit(s, current, "member.reactivated" if change.active else "member.deactivated",
+            audit(s, current, "member.reactivated" if change.active else "member.deactivated",
                    "user", user_id)
 
 
@@ -817,7 +840,7 @@ def create_business_unit(current: CurrentSession, body: BusinessUnitIn) -> Busin
         _bu_write(s, "INSERT INTO identity.business_units (id, tenant_id, name, parent_id)"
                      " VALUES (:id, :t, :n, :p)",
                   {"id": bu_id, "t": tenant_id, "n": body.name.strip(), "p": body.parent_id})
-        _audit(s, current, "bu.created", "business_unit", bu_id)
+        audit(s, current, "bu.created", "business_unit", bu_id)
     return BusinessUnit(id=bu_id, name=body.name.strip(), parent_id=body.parent_id,
                         can_manage=True)
 
@@ -829,7 +852,7 @@ def rename_business_unit(current: CurrentSession, bu_id: UUID, name: str) -> Non
                       {"n": name.strip(), "id": bu_id})
         if r.rowcount == 0:
             raise NotFound
-        _audit(s, current, "bu.renamed", "business_unit", bu_id)
+        audit(s, current, "bu.renamed", "business_unit", bu_id)
 
 
 def delete_business_unit(current: CurrentSession, bu_id: UUID) -> None:
@@ -839,7 +862,7 @@ def delete_business_unit(current: CurrentSession, bu_id: UUID) -> None:
         r = _bu_write(s, "DELETE FROM identity.business_units WHERE id = :id", {"id": bu_id})
         if r.rowcount == 0:
             raise NotFound
-        _audit(s, current, "bu.deleted", "business_unit", bu_id)
+        audit(s, current, "bu.deleted", "business_unit", bu_id)
 
 
 def list_teams(current: CurrentSession) -> list[Team]:
@@ -905,7 +928,7 @@ def create_team(current: CurrentSession, body: TeamIn) -> Team:
     with tenant_session(tenant_id) as s:
         _team_in_reach(s, current, None, body.bu_id)
         team = _save_team(s, tenant_id, uuid7(), body, insert=True)
-        _audit(s, current, "team.created", "team", team.id)
+        audit(s, current, "team.created", "team", team.id)
     return team
 
 
@@ -914,7 +937,7 @@ def update_team(current: CurrentSession, team_id: UUID, body: TeamIn) -> Team:
     with tenant_session(tenant_id) as s:
         _team_in_reach(s, current, team_id, body.bu_id)
         team = _save_team(s, tenant_id, team_id, body, insert=False)
-        _audit(s, current, "team.updated", "team", team_id)
+        audit(s, current, "team.updated", "team", team_id)
     return team
 
 
@@ -926,4 +949,4 @@ def delete_team(current: CurrentSession, team_id: UUID) -> None:
         if s.execute(text("DELETE FROM identity.teams WHERE id = :id RETURNING id"),
                      {"id": team_id}).first() is None:
             raise NotFound
-        _audit(s, current, "team.deleted", "team", team_id)
+        audit(s, current, "team.deleted", "team", team_id)
