@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BellIcon,
   BriefcaseBusinessIcon,
   CalendarDaysIcon,
   ChartColumnIcon,
@@ -68,6 +69,39 @@ async function pickWorkspace(id: string, errorText: string) {
 }
 
 // New saved-search matches, on the Candidates item (PRD §8.5).
+// The bell's unread count, live over SSE (the browser reconnects when the stream ends).
+function useUnread() {
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    const es = new EventSource("/api/notifications/events");
+    es.onmessage = (e) => setUnread((JSON.parse(e.data) as { unread: number }).unread);
+    return () => es.close();
+  }, []);
+  return unread;
+}
+
+function BellLink({ pathname, unread, labelClass, expanded }: { pathname: string; unread: number; labelClass: string; expanded: boolean }) {
+  const t = useTranslations("nav");
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Link
+          href="/notifications"
+          aria-current={isActive(pathname, "/notifications") ? "page" : undefined}
+          className="relative flex h-10 items-center gap-3 rounded-md px-2.5 text-sm text-muted-foreground hover:bg-surface hover:text-foreground aria-[current=page]:bg-primary-soft aria-[current=page]:font-medium aria-[current=page]:text-primary-text pointer-coarse:h-11"
+        >
+          <BellIcon className="size-5 shrink-0" aria-hidden />
+          <span className={labelClass}>{t("notifications")}</span>
+          <NewCount count={unread} className={expanded ? "ms-auto" : "absolute end-0 top-0 xl:static xl:ms-auto"} />
+        </Link>
+      </TooltipTrigger>
+      <TooltipContent side="right" className={expanded ? "hidden" : "xl:hidden"}>
+        {t("notifications")}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 function NewCount({ count, className }: { count: number; className?: string }) {
   const t = useTranslations("nav");
   if (count < 1) return null;
@@ -87,6 +121,7 @@ export function AppShell({ me, alerts, children }: { me: Me; alerts: number; chi
   // Tablet only: the sidebar is an icon rail (64 px) that can expand to 240 px. Desktop is always 240.
   const [expanded, setExpanded] = useState(false);
   const labelClass = expanded ? "" : "md:sr-only xl:not-sr-only";
+  const unread = useUnread();
 
   return (
     <div className="flex min-h-dvh">
@@ -133,6 +168,7 @@ export function AppShell({ me, alerts, children }: { me: Me; alerts: number; chi
           >
             {expanded ? <PanelLeftCloseIcon className="size-5" aria-hidden /> : <PanelLeftOpenIcon className="size-5" aria-hidden />}
           </button>
+          <BellLink pathname={pathname} unread={unread} labelClass={labelClass} expanded={expanded} />
           <UserMenu me={me} labelClass={labelClass} />
         </div>
       </aside>
@@ -144,7 +180,7 @@ export function AppShell({ me, alerts, children }: { me: Me; alerts: number; chi
         </main>
       </div>
 
-      <PhoneTabs me={me} pathname={pathname} alerts={alerts} />
+      <PhoneTabs me={me} pathname={pathname} alerts={alerts} unread={unread} />
     </div>
   );
 }
@@ -247,7 +283,7 @@ function UserMenu({ me, labelClass }: { me: Me; labelClass: string }) {
   );
 }
 
-function PhoneTabs({ me, pathname, alerts }: { me: Me; pathname: string; alerts: number }) {
+function PhoneTabs({ me, pathname, alerts, unread }: { me: Me; pathname: string; alerts: number; unread: number }) {
   const t = useTranslations("nav");
   const u = useTranslations("userMenu");
   const f = useTranslations("form");
@@ -282,10 +318,18 @@ function PhoneTabs({ me, pathname, alerts }: { me: Me; pathname: string; alerts:
         >
           <EllipsisIcon className="size-5" aria-hidden />
           {t("more")}
+          <NewCount count={unread} className="absolute top-1 start-1/2 ms-1.5" />
         </SheetTrigger>
         <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto rounded-t-xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <SheetTitle className="sr-only">{t("more")}</SheetTitle>
           <ul className="grid gap-1">
+            <li>
+              <Link href="/notifications" aria-current={isActive(pathname, "/notifications") ? "page" : undefined} className={cn(rowClass, "aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary-text")}>
+                <BellIcon className="size-5" aria-hidden />
+                {t("notifications")}
+                <NewCount count={unread} />
+              </Link>
+            </li>
             {more.map((item) => (
               <li key={item.key}>
                 <Link

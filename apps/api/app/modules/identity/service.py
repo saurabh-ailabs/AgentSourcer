@@ -653,6 +653,21 @@ def names(s: Session, user_ids: list[UUID]) -> dict[UUID, str]:
     return {r.id: r.name for r in rows}
 
 
+def emails(s: Session, user_ids: list[UUID]) -> dict[UUID, str]:
+    """Sign-in emails for user ids, in the caller's session (for notification emails)."""
+    rows = s.execute(text("SELECT id, email FROM identity.users WHERE id = ANY(:ids)"
+                          " AND status = 'active'"), {"ids": user_ids}).all()
+    return {r.id: r.email for r in rows}
+
+
+def holders(s: Session, permission: str) -> list[UUID]:
+    """Active members of the session's workspace whose role has this permission."""
+    return list(s.execute(text(
+        "SELECT m.user_id FROM identity.memberships m JOIN identity.roles r ON r.id = m.role_id"
+        " WHERE m.status = 'active' AND NOT m.via_platform AND :p = ANY(r.permissions)"),
+        {"p": permission}).scalars())
+
+
 def object_history(s: Session, object_type: str, object_id: UUID) -> list[AuditEntry]:
     """Audit rows for one object, oldest first, in the caller's tenant session."""
     rows = s.execute(text(

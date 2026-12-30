@@ -89,7 +89,8 @@
     "breadcrumb": "Breadcrumb",
     "backTo": "Back to {module}",
     "platform": "Platform",
-    "newCount": "{count} new"
+    "newCount": "{count} new",
+    "notifications": "Notifications"
   },
   "userMenu": {
     "open": "Account menu",
@@ -157,7 +158,8 @@
     "duplicates": "Duplicates",
     "sources": "Sources",
     "privacy": "Privacy",
-    "careers": "Careers"
+    "careers": "Careers",
+    "notifications": "Notifications"
   },
   "people": {
     "invite": "Invite people",
@@ -1784,5 +1786,66 @@
     "note": "{count, plural, one {Active in # other job} other {Active in # other jobs}}: {jobs}. Check with them before you reach out.",
     "job": "{job} ({stage}, owner {owner})",
     "added": "{count, plural, one {# is active in someone else's job.} other {# are active in someone else's jobs.}}"
+  },
+  "notificationSettings": {
+    "title": "What you hear about",
+    "body": "Choose, for each event, whether it shows in the bell, comes by email, or both.",
+    "event": "Event",
+    "inApp": "In the app",
+    "email": "Email",
+    "types": {
+      "run_finished": "Sourcing finished",
+      "import_finished": "Upload or import finished",
+      "mention": "Someone mentioned me",
+      "candidate_moved": "A candidate moved in my job",
+      "sla_breached": "A candidate is past a stage's time limit",
+      "quota_80": "AI use reached 80% of today's limit",
+      "quota_100": "AI use reached today's limit",
+      "new_applicant": "New applicant for my job",
+      "candidate_clash": "Someone added a candidate from my job to theirs"
+    },
+    "digest": "One email a day instead",
+    "digestHint": "Emails wait and arrive together each morning.",
+    "save": "Save",
+    "saved": "Saved",
+    "failed": "That didn't work. Try again in a moment.",
+    "defaultsTitle": "Defaults for new people",
+    "defaultsBody": "What people start with until they choose for themselves. People who already chose keep their choices.",
+    "saveDefaults": "Save defaults",
+    "defaultsSaved": "Defaults saved"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "markAll": "Mark all as read",
+    "settings": "Notification settings",
+    "unread": "Unread:",
+    "emptyTitle": "Nothing yet",
+    "emptyBody": "You'll hear here when sourcing finishes, someone applies, or a candidate in your jobs needs you.",
+    "aJob": "a job",
+    "aCandidate": "A removed candidate",
+    "someone": "Someone",
+    "runFinished": "Sourcing for {job} finished: {count, plural, one {# candidate} other {# candidates}} to review.",
+    "runFailed": "Sourcing for {job} stopped with an error.",
+    "upload": {
+      "excel": {
+        "done": "Your spreadsheet import finished.",
+        "failed": "Your spreadsheet import failed.",
+        "check": "Your spreadsheet import needs your check."
+      },
+      "resume": {
+        "done": "A resume was read.",
+        "failed": "A resume couldn't be read. Try another file.",
+        "check": "A resume needs your check before it's added."
+      }
+    },
+    "types": {
+      "candidate_moved": "{actor} moved {candidate} to {stage} in {job}.",
+      "sla_breached": "{candidate} has been in {stage} too long ({job}).",
+      "quota_80": "AI use is at 80% of today's limit.",
+      "quota_100": "AI use reached today's limit. AI steps wait until tomorrow.",
+      "new_applicant": "New applicant for {job}: {candidate}.",
+      "candidate_clash": "{actor} added {candidate}, who is in your job, to {job}.",
+      "mention": "{actor} mentioned you."
+    }
   }
 }

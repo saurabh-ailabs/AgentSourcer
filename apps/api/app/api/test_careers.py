@@ -20,6 +20,7 @@ from app.api.test_processes import set_role
 from app.api.test_resumes import DOCX, LINES, docx_bytes, fake_llm  # noqa: F401 (fixture)
 from app.core.config import settings
 from app.core.tenant import tenant_session
+from app.workers import dispatch_events
 
 PERMS = (*EVERYTHING, "careers.manage")
 NOTICE = {"published": True, "privacy_notice_url": "https://example.com/privacy"}
@@ -94,6 +95,9 @@ def test_publish_and_apply(client: TestClient, fake_llm: list[dict[str, str]]) -
     assert got[0]["match"] is not None  # scored against the job like everyone in it
     apps = client.get(f"/candidates/{cand['id']}/applications").json()
     assert apps[0]["answers"] == [{"question": "Notice period?", "answer": "30 days"}]
+    dispatch_events()  # the job's owner hears about it
+    news = client.get("/notifications").json()["items"]
+    assert news[0]["type"] == "new_applicant" and news[0]["candidate_name"] == "Asha Verma"
 
     # Applying again with the same email is the same person: no copy, no second entry.
     assert post(client, path, {**ASHA, "answers": {"q1": "15 days"}}).status_code == 202

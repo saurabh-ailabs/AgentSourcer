@@ -105,8 +105,11 @@ core.files
   IX (tenant_id, sha256)                       -- resume parse cache, duplicate uploads
 
 core.outbox_events                              -- domain events (Arch §4.2)
-  id bigint identity PK · tenant_id? · type · payload jsonb · created_at · dispatched_at?
+  id bigint identity PK · tenant_id · type · payload jsonb (ids and codes only) · attempts int · created_at · dispatched_at?
   IX (created_at) WHERE dispatched_at IS NULL   -- dispatcher queue; dispatched rows deleted after 7 days
+  -- the app role may only INSERT (RLS). The dispatcher (Celery beat, every 10 s) uses SECURITY DEFINER
+  -- core.claim_events(n) (SKIP LOCKED, marks them dispatched), core.release_event(id) (put back, up to 5 tries)
+  -- and core.prune_events() (deletes dispatched rows older than 7 days).
 ```
 
 ---
@@ -611,11 +614,15 @@ taxonomy.taxonomy_versions source CHECK(esco, onet, geonames) · version · load
 ### 14.1 `notifications` (§5.7)
 ```
 notifications.notifications
-  id PK · tenant_id · user_id · type (A.5) · payload jsonb · read_at? · created_at
+  id PK · tenant_id · user_id · type (A.5) · payload jsonb (ids only) · in_app bool · email CHECK(none, pending, sent)
+  read_at? · created_at
   IX (tenant_id, user_id, created_at desc) WHERE read_at IS NULL
+  -- in_app false = email-only row, hidden from the bell; email pending = waiting for the instant send or the digest
 
 notifications.preferences        tenant_id · user_id · type · in_app bool · email bool · PK (tenant_id, user_id, type)
 notifications.tenant_defaults    tenant_id · type · in_app bool · email bool · PK (tenant_id, type)
+notifications.user_settings      tenant_id · user_id · email_digest bool · PK (tenant_id, user_id)
+  -- choice order: the user's row, then the workspace default, then the built-in default
 ```
 
 ### 14.2 `comms` (§15)
@@ -724,6 +731,7 @@ Event and tenant dashboards add these up over `workspace.event_jobs` and BU/team
 | Change history (old and new values) | `bank.candidate_changes` | RLS; email/phone values encrypted | Delete the rows for the candidate |
 | Notes, scorecards, messages | `workspace.notes`, `workspace.scorecards`, `comms.messages` | RLS | Delete |
 | Applications and answers | `careers.applications` | RLS; included in the export | Delete |
+| Notifications about a candidate | `notifications.notifications.payload` | RLS; ids only (names looked up when shown) | Delete the rows that name the candidate |
 | Sourcing matches | `sourcing.matches` | RLS | Delete the rows (the run keeps counts only) |
 | User accounts | `identity.users` | Argon2 password hashes | Deactivate; anonymise the name and email after the retention period |
 | Member location and timezone | `identity.memberships.place_id`, `timezone` | RLS | Clear both |

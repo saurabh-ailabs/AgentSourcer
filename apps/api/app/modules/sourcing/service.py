@@ -21,6 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from uuid_utils.compat import uuid7
 
+from app.core import events
 from app.core.tenant import tenant_session
 from app.modules.bank import service as bank
 from app.modules.bank.schemas import BankFilter, PoolProfile
@@ -526,6 +527,12 @@ def _step(tenant_id: UUID, run_id: UUID, step: str, counts: dict[str, int],
         s.execute(text("INSERT INTO sourcing.run_events (tenant_id, run_id, step, data)"
                        " VALUES (:t, :r, :step, CAST(:c AS jsonb))"),
                   {"t": tenant_id, "r": run_id, "step": step, "c": _json(counts)})
+        if status in ("completed", "failed"):
+            r = s.execute(text("SELECT job_id, started_by, kind FROM sourcing.runs"
+                               " WHERE id = :id"), {"id": run_id}).one()
+            if r.kind == "sourcing" and r.started_by:
+                events.emit(s, "sourcing.run_finished", run_id=run_id, job_id=r.job_id,
+                            user_id=r.started_by, status=status, found=counts.get("results", 0))
 
 
 def _brief_text(b: Brief) -> str:

@@ -12,8 +12,16 @@ from app.core.config import settings
 celery = Celery("app", broker=settings.redis_url)
 celery.conf.update(task_acks_late=True, worker_prefetch_multiplier=1,
                    task_serializer="json", accept_content=["json"],
-                   beat_schedule={"retention-purge": {"task": "compliance.purge",
-                                                      "schedule": crontab(hour=3, minute=0)}})
+                   beat_schedule={
+                       "retention-purge": {"task": "compliance.purge",
+                                           "schedule": crontab(hour=3, minute=0)},
+                       "events": {"task": "events.dispatch", "schedule": 10.0},
+                       "sla": {"task": "notifications.sla", "schedule": crontab(minute=5)},
+                       # shortcut: one hour (UTC) for everyone; use each person's timezone
+                       # when people in many timezones share a workspace.
+                       "digest": {"task": "notifications.digest",
+                                  "schedule": crontab(hour=3, minute=30)},
+                   })
 
 
 @celery.task(name="intake.parse_resume", autoretry_for=(ConnectionError,), max_retries=3,
@@ -79,3 +87,48 @@ def retention_purge() -> None:
     from app.modules.compliance import service as compliance
 
     compliance.purge_all()
+
+
+@celery.task(name="events.dispatch")
+def dispatch_events() -> int:
+    """Every 10 seconds: hand waiting domain events to the modules that react to them
+    (notifications for now), then send the emails they made."""
+    from app.core import events
+    from app.modules.notifications import service as notifications
+
+    done, tenants = 0, set()
+    while batch := events.claim(100):
+        for ev in batch:
+            try:
+                notifications.handle(ev)
+            except Exception:  # noqa: BLE001 - one bad event must not stop the rest
+                events.release(ev.id)
+                continue
+            done += 1
+            tenants.add(ev.tenant_id)
+    for t in tenants:
+        notifications.send_emails(t, digest=False)
+    return done
+
+
+@celery.task(name="notifications.sla")
+def sla_sweep() -> None:
+    """Hourly: candidates past their stage's time limit."""
+    from app.modules.identity import service as identity
+    from app.modules.notifications import service as notifications
+
+    for t in identity.tenant_ids():
+        if notifications.sla_sweep(t):
+            notifications.send_emails(t, digest=False)
+
+
+@celery.task(name="notifications.digest")
+def email_digest() -> None:
+    """Daily: one email with the day's notifications, for people who chose that."""
+    from app.core import events
+    from app.modules.identity import service as identity
+    from app.modules.notifications import service as notifications
+
+    for t in identity.tenant_ids():
+        notifications.send_emails(t, digest=True)
+    events.prune()

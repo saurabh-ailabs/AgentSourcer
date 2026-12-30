@@ -158,8 +158,10 @@ def export_candidate(current: CurrentSession, candidate_id: UUID) -> CandidateEx
 def _forget(s: Session, candidate_id: UUID) -> list[tuple[str, bytes]]:
     from app.modules.careers import service as careers  # here: both import this module
     from app.modules.intake import service as intake
+    from app.modules.notifications import service as notifications
 
     careers.forget_candidate(s, candidate_id)
+    notifications.forget_candidate(s, candidate_id)
     workspace.forget_candidate(s, candidate_id)
     parse_files = intake.forget_candidate(s, candidate_id)
     gone = bank.forget_candidate(s, candidate_id)

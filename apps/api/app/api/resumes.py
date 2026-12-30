@@ -63,7 +63,8 @@ async def events(current: Current,
                 yield ": keep-alive\n\n"
             await asyncio.sleep(1)
     return StreamingResponse(stream(), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+                             headers={"Cache-Control": "no-cache, no-transform",
+                                      "X-Accel-Buffering": "no"})
 
 
 @router.get("/resume-parses/{parse_id}")

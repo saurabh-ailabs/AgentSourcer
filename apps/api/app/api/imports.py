@@ -80,7 +80,8 @@ async def events(import_id: UUID, current: Current) -> StreamingResponse:
                 yield ": keep-alive\n\n"
             await asyncio.sleep(1)
     return StreamingResponse(stream(), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+                             headers={"Cache-Control": "no-cache, no-transform",
+                                      "X-Accel-Buffering": "no"})
 
 
 @router.put("/imports/{import_id}/mapping")

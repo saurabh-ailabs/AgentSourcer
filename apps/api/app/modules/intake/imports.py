@@ -24,7 +24,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from uuid_utils.compat import uuid7
 
-from app.core import crypto, files
+from app.core import crypto, events, files
 from app.core.tenant import tenant_session
 from app.modules.bank import service as bank
 from app.modules.bank.schemas import CandidateIn
@@ -292,6 +292,11 @@ def _set(s: Session, import_id: UUID, **cols: Any) -> None:
                      for k in cols)
     s.execute(text(f"UPDATE intake.import_jobs SET {sets}, updated_at = now()"  # noqa: S608
                    " WHERE id = :id"), {**cols, "id": import_id})
+    if cols.get("status") in ("done", "failed"):
+        r = s.execute(text("SELECT created_by, target_job_id FROM intake.import_jobs"
+                           " WHERE id = :id"), {"id": import_id}).one()
+        events.emit(s, "intake.import_finished", import_id=import_id, user_id=r.created_by,
+                    job_id=r.target_job_id, status=cols["status"])
 
 
 def start(current: CurrentSession, body: ImportIn) -> ImportStarted:
