@@ -14,6 +14,7 @@ import json
 import math
 import re
 import time
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -54,6 +55,7 @@ from app.modules.sourcing.schemas import (
     Run,
     RunIn,
     RunResults,
+    RunStats,
     SourcingView,
 )
 from app.modules.taxonomy import service as taxonomy
@@ -271,6 +273,26 @@ def _runs(s: Session, where: str, params: dict[str, Any]) -> list[Run]:
                 ai_used=r.ai_used, parent_run_id=r.parent_run_id,
                 started_by_name=names.get(r.started_by, ""), created_at=r.created_at,
                 finished_at=r.finished_at) for r in rows]
+
+
+def run_stats(s: Session, job_id: UUID, since: datetime | None,
+              until: datetime | None) -> RunStats:
+    """Sourcing runs on the job started in the range (the caller checked the job is visible)."""
+    r = s.execute(text(
+        "SELECT count(DISTINCT r.id) AS runs, count(m.id) AS found,"
+        " count(m.id) FILTER (WHERE m.decision = 'accepted') AS accepted"
+        " FROM sourcing.runs r LEFT JOIN sourcing.matches m ON m.run_id = r.id"
+        " WHERE r.job_id = :j AND r.kind = 'sourcing'"
+        "  AND (CAST(:since AS timestamptz) IS NULL OR r.created_at >= :since)"
+        "  AND (CAST(:until AS timestamptz) IS NULL OR r.created_at < :until)"),
+        {"j": job_id, "since": since, "until": until}).one()
+    return RunStats(**r._mapping)
+
+
+def my_runs(s: Session, current: CurrentSession, limit: int) -> list[Run]:
+    """The member's latest sourcing runs, newest first."""
+    return _runs(s, " WHERE r.started_by = :u AND r.kind = 'sourcing'"
+                 " ORDER BY r.created_at DESC LIMIT :n", {"u": current.user_id, "n": limit})
 
 
 def _run(s: Session, current: CurrentSession, run_id: UUID) -> Run:

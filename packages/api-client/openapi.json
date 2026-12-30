@@ -5336,6 +5336,106 @@
         }
       }
     },
+    "/home": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "My Work",
+        "description": "The Home screen: my open jobs, candidates needing action, my runs and events.",
+        "operationId": "my_work_home_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyWork"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{job_id}/dashboard": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Job Dashboard",
+        "description": "The job's numbers for candidates added in the range (all time without one).",
+        "operationId": "job_dashboard_jobs__job_id__dashboard_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDashboard"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/settings/careers": {
       "get": {
         "tags": [
@@ -8185,6 +8285,52 @@
         "title": "Draft",
         "description": "What parsing found, for the review form. Contacts only for a role with contacts.view."
       },
+      "DueCandidate": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "job_title": {
+            "type": "string",
+            "title": "Job Title"
+          },
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Candidate Id"
+          },
+          "stage_name": {
+            "type": "string",
+            "title": "Stage Name"
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Due At"
+          },
+          "overdue": {
+            "type": "boolean",
+            "title": "Overdue"
+          },
+          "candidate_name": {
+            "type": "string",
+            "title": "Candidate Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "job_title",
+          "candidate_id",
+          "stage_name",
+          "due_at",
+          "overdue",
+          "candidate_name"
+        ],
+        "title": "DueCandidate"
+      },
       "Duplicate": {
         "properties": {
           "candidate_id": {
@@ -8949,6 +9095,57 @@
         ],
         "title": "Features",
         "description": "Pre-score feature values 0\u20131 (\u00a77.1.2); None means not enough data (counted as 0.5)."
+      },
+      "FunnelStage": {
+        "properties": {
+          "stage_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Stage Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "reached": {
+            "type": "integer",
+            "title": "Reached"
+          },
+          "now": {
+            "type": "integer",
+            "title": "Now"
+          },
+          "dropped": {
+            "type": "integer",
+            "title": "Dropped"
+          },
+          "conversion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stage_id",
+          "name",
+          "type",
+          "reached",
+          "now",
+          "dropped",
+          "conversion"
+        ],
+        "title": "FunnelStage"
       },
       "HTTPValidationError": {
         "properties": {
@@ -10052,6 +10249,59 @@
           "clashes"
         ],
         "title": "JobCandidate"
+      },
+      "JobDashboard": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "funnel": {
+            "items": {
+              "$ref": "#/components/schemas/FunnelStage"
+            },
+            "type": "array",
+            "title": "Funnel"
+          },
+          "times": {
+            "items": {
+              "$ref": "#/components/schemas/StageTime"
+            },
+            "type": "array",
+            "title": "Times"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRow"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "sourcing": {
+            "$ref": "#/components/schemas/RunStats"
+          },
+          "openings": {
+            "$ref": "#/components/schemas/Openings"
+          },
+          "scores": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Scores"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "funnel",
+          "times",
+          "sources",
+          "sourcing",
+          "openings",
+          "scores"
+        ],
+        "title": "JobDashboard"
       },
       "JobHistoryEntry": {
         "properties": {
@@ -11185,6 +11435,277 @@
         ],
         "title": "MoveIn"
       },
+      "MyEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "active",
+              "closed"
+            ],
+            "title": "Status"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "jobs": {
+            "type": "integer",
+            "title": "Jobs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "start_date",
+          "end_date",
+          "jobs"
+        ],
+        "title": "MyEvent"
+      },
+      "MyJob": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "open",
+              "on_hold",
+              "closed_filled",
+              "closed_cancelled"
+            ],
+            "title": "Status"
+          },
+          "active": {
+            "type": "integer",
+            "title": "Active"
+          },
+          "new_this_week": {
+            "type": "integer",
+            "title": "New This Week"
+          },
+          "overdue": {
+            "type": "integer",
+            "title": "Overdue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "status",
+          "active",
+          "new_this_week",
+          "overdue"
+        ],
+        "title": "MyJob"
+      },
+      "MyRun": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "paused",
+              "completed",
+              "cancelled",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "current_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Step"
+          },
+          "stage_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Stage Counts"
+          },
+          "requested_count": {
+            "type": "integer",
+            "title": "Requested Count"
+          },
+          "depth": {
+            "type": "string",
+            "enum": [
+              "bank",
+              "standard"
+            ],
+            "title": "Depth"
+          },
+          "ai_used": {
+            "type": "boolean",
+            "title": "Ai Used"
+          },
+          "parent_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Run Id"
+          },
+          "started_by_name": {
+            "type": "string",
+            "title": "Started By Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "job_title": {
+            "type": "string",
+            "title": "Job Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "job_id",
+          "status",
+          "current_step",
+          "stage_counts",
+          "requested_count",
+          "depth",
+          "ai_used",
+          "parent_run_id",
+          "started_by_name",
+          "created_at",
+          "finished_at",
+          "job_title"
+        ],
+        "title": "MyRun"
+      },
+      "MyWork": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/MyJob"
+            },
+            "type": "array",
+            "title": "Jobs"
+          },
+          "due": {
+            "items": {
+              "$ref": "#/components/schemas/DueCandidate"
+            },
+            "type": "array",
+            "title": "Due"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/MyRun"
+            },
+            "type": "array",
+            "title": "Runs"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/MyEvent"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "can_create_job": {
+            "type": "boolean",
+            "title": "Can Create Job"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "jobs",
+          "due",
+          "runs",
+          "events",
+          "can_create_job",
+          "generated_at"
+        ],
+        "title": "MyWork"
+      },
       "Note": {
         "properties": {
           "id": {
@@ -11402,6 +11923,41 @@
         ],
         "title": "Notification",
         "description": "One bell item. The web builds the sentence and the link from the type and these."
+      },
+      "Openings": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "open",
+              "on_hold",
+              "closed_filled",
+              "closed_cancelled"
+            ],
+            "title": "Status"
+          },
+          "openings": {
+            "type": "integer",
+            "title": "Openings"
+          },
+          "hired": {
+            "type": "integer",
+            "title": "Hired"
+          },
+          "days_open": {
+            "type": "integer",
+            "title": "Days Open"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "openings",
+          "hired",
+          "days_open"
+        ],
+        "title": "Openings"
       },
       "ParseIn": {
         "properties": {
@@ -12947,6 +13503,30 @@
         ],
         "title": "RunResults"
       },
+      "RunStats": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "found": {
+            "type": "integer",
+            "title": "Found"
+          },
+          "accepted": {
+            "type": "integer",
+            "title": "Accepted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "found",
+          "accepted"
+        ],
+        "title": "RunStats",
+        "description": "A job's sourcing runs in a date range, for its dashboard (PRD \u00a711.1). No cost: the\nplatform owner's business only."
+      },
       "SavedSearch": {
         "properties": {
           "id": {
@@ -13416,6 +13996,46 @@
         "title": "SourceRecord",
         "description": "Where a sourced profile came from (PRD \u00a79.5: source and legal basis on the profile)."
       },
+      "SourceRow": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "resume",
+              "excel",
+              "bank",
+              "sourcing",
+              "careers",
+              "job_board",
+              "referral",
+              "api",
+              "ats_import"
+            ],
+            "title": "Source"
+          },
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "advanced": {
+            "type": "integer",
+            "title": "Advanced"
+          },
+          "hired": {
+            "type": "integer",
+            "title": "Hired"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "added",
+          "advanced",
+          "hired"
+        ],
+        "title": "SourceRow"
+      },
       "SourcesStatus": {
         "properties": {
           "github": {
@@ -13631,6 +14251,71 @@
           "statuses"
         ],
         "title": "StageIn"
+      },
+      "StageTime": {
+        "properties": {
+          "stage_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Stage Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "avg_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Days"
+          },
+          "median_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Days"
+          },
+          "stays": {
+            "type": "integer",
+            "title": "Stays"
+          },
+          "sla_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sla Days"
+          },
+          "breaches": {
+            "type": "integer",
+            "title": "Breaches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stage_id",
+          "name",
+          "avg_days",
+          "median_days",
+          "stays",
+          "sla_days",
+          "breaches"
+        ],
+        "title": "StageTime"
       },
       "Status": {
         "properties": {

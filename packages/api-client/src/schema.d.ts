@@ -1898,6 +1898,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Work
+         * @description The Home screen: my open jobs, candidates needing action, my runs and events.
+         */
+        get: operations["my_work_home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job Dashboard
+         * @description The job's numbers for candidates added in the range (all time without one).
+         */
+        get: operations["job_dashboard_jobs__job_id__dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/careers": {
         parameters: {
             query?: never;
@@ -2929,6 +2969,32 @@ export interface components {
             /** Links */
             links: string[];
         };
+        /** DueCandidate */
+        DueCandidate: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+            /** Stage Name */
+            stage_name: string;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /** Overdue */
+            overdue: boolean;
+            /** Candidate Name */
+            candidate_name: string;
+        };
         /** Duplicate */
         Duplicate: {
             /**
@@ -3168,6 +3234,26 @@ export interface components {
             location: number | null;
             /** Recency */
             recency: number | null;
+        };
+        /** FunnelStage */
+        FunnelStage: {
+            /**
+             * Stage Id
+             * Format: uuid
+             */
+            stage_id: string;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Reached */
+            reached: number;
+            /** Now */
+            now: number;
+            /** Dropped */
+            dropped: number;
+            /** Conversion */
+            conversion: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3541,6 +3627,21 @@ export interface components {
             match: components["schemas"]["JobScore"] | null;
             /** Clashes */
             clashes: components["schemas"]["Clash"][];
+        };
+        /** JobDashboard */
+        JobDashboard: {
+            /** Total */
+            total: number;
+            /** Funnel */
+            funnel: components["schemas"]["FunnelStage"][];
+            /** Times */
+            times: components["schemas"]["StageTime"][];
+            /** Sources */
+            sources: components["schemas"]["SourceRow"][];
+            sourcing: components["schemas"]["RunStats"];
+            openings: components["schemas"]["Openings"];
+            /** Scores */
+            scores: number[];
         };
         /** JobHistoryEntry */
         JobHistoryEntry: {
@@ -3916,6 +4017,112 @@ export interface components {
             /** Status Id */
             status_id?: string | null;
         };
+        /** MyEvent */
+        MyEvent: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "active" | "closed";
+            /** Start Date */
+            start_date: string | null;
+            /** End Date */
+            end_date: string | null;
+            /** Jobs */
+            jobs: number;
+        };
+        /** MyJob */
+        MyJob: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "open" | "on_hold" | "closed_filled" | "closed_cancelled";
+            /** Active */
+            active: number;
+            /** New This Week */
+            new_this_week: number;
+            /** Overdue */
+            overdue: number;
+        };
+        /** MyRun */
+        MyRun: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "paused" | "completed" | "cancelled" | "failed";
+            /** Current Step */
+            current_step: string | null;
+            /** Stage Counts */
+            stage_counts: {
+                [key: string]: number;
+            };
+            /** Requested Count */
+            requested_count: number;
+            /**
+             * Depth
+             * @enum {string}
+             */
+            depth: "bank" | "standard";
+            /** Ai Used */
+            ai_used: boolean;
+            /** Parent Run Id */
+            parent_run_id: string | null;
+            /** Started By Name */
+            started_by_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Job Title */
+            job_title: string;
+        };
+        /** MyWork */
+        MyWork: {
+            /** Jobs */
+            jobs: components["schemas"]["MyJob"][];
+            /** Due */
+            due: components["schemas"]["DueCandidate"][];
+            /** Runs */
+            runs: components["schemas"]["MyRun"][];
+            /** Events */
+            events: components["schemas"]["MyEvent"][];
+            /** Can Create Job */
+            can_create_job: boolean;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+        };
         /** Note */
         Note: {
             /**
@@ -3987,6 +4194,20 @@ export interface components {
             status?: string | null;
             /** Count */
             count?: number | null;
+        };
+        /** Openings */
+        Openings: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "open" | "on_hold" | "closed_filled" | "closed_cancelled";
+            /** Openings */
+            openings: number;
+            /** Hired */
+            hired: number;
+            /** Days Open */
+            days_open: number;
         };
         /** ParseIn */
         ParseIn: {
@@ -4516,6 +4737,19 @@ export interface components {
             learned: boolean;
         };
         /**
+         * RunStats
+         * @description A job's sourcing runs in a date range, for its dashboard (PRD §11.1). No cost: the
+         *     platform owner's business only.
+         */
+        RunStats: {
+            /** Runs */
+            runs: number;
+            /** Found */
+            found: number;
+            /** Accepted */
+            accepted: number;
+        };
+        /**
          * SavedSearch
          * @description A saved talent bank search, with labels for its chips and, when its alert is on, how
          *     many matching candidates were added since its owner last opened it.
@@ -4678,6 +4912,20 @@ export interface components {
              */
             fetched_at: string;
         };
+        /** SourceRow */
+        SourceRow: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "resume" | "excel" | "bank" | "sourcing" | "careers" | "job_board" | "referral" | "api" | "ats_import";
+            /** Added */
+            added: number;
+            /** Advanced */
+            advanced: number;
+            /** Hired */
+            hired: number;
+        };
         /** SourcesStatus */
         SourcesStatus: {
             github: components["schemas"]["TokenStatus"];
@@ -4747,6 +4995,26 @@ export interface components {
             sla_days?: number | null;
             /** Statuses */
             statuses: components["schemas"]["StatusIn"][];
+        };
+        /** StageTime */
+        StageTime: {
+            /**
+             * Stage Id
+             * Format: uuid
+             */
+            stage_id: string;
+            /** Name */
+            name: string;
+            /** Avg Days */
+            avg_days: number | null;
+            /** Median Days */
+            median_days: number | null;
+            /** Stays */
+            stays: number;
+            /** Sla Days */
+            sla_days: number | null;
+            /** Breaches */
+            breaches: number;
         };
         /** Status */
         Status: {
@@ -8981,6 +9249,60 @@ export interface operations {
                 };
                 content: {
                     "text/csv": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_work_home_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyWork"];
+                };
+            };
+        };
+    };
+    job_dashboard_jobs__job_id__dashboard_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+                until?: string | null;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDashboard"];
                 };
             };
             /** @description Validation Error */

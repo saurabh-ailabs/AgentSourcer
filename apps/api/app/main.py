@@ -4,6 +4,7 @@ from sqlalchemy import text
 
 from app.api import (
     ai,
+    analytics,
     audit,
     auth,
     bank,
@@ -43,6 +44,7 @@ app.include_router(sourcing.router, dependencies=[Depends(check_csrf)])
 app.include_router(connectors.router, dependencies=[Depends(check_csrf)])
 app.include_router(privacy.router, dependencies=[Depends(check_csrf)])
 app.include_router(audit.router, dependencies=[Depends(check_csrf)])
+app.include_router(analytics.router, dependencies=[Depends(check_csrf)])
 app.include_router(careers.router, dependencies=[Depends(check_csrf)])
 app.include_router(careers.public)
 app.include_router(notifications.router, dependencies=[Depends(check_csrf)])

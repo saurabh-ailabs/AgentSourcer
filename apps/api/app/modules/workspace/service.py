@@ -1,6 +1,7 @@
 """Workspace: recruitment processes and jobs; events later. The module's only entry point."""
 
 import json
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -18,6 +19,8 @@ from app.modules.workspace.schemas import (
     CandidateEntry,
     Clash,
     DetailField,
+    DueEntry,
+    EntryHistory,
     Event,
     EventField,
     EventHistoryEntry,
@@ -31,6 +34,8 @@ from app.modules.workspace.schemas import (
     JobIn,
     JobProcess,
     MoveIn,
+    MyEvent,
+    MyJob,
     Note,
     PipelineEntry,
     Process,
@@ -885,6 +890,70 @@ def sla_breaches(s: Session) -> list[Any]:
         " JOIN workspace.jobs j ON j.id = e.job_id JOIN workspace.stages st ON st.id = e.stage_id"
         " WHERE e.outcome = 'active' AND j.status = 'open' AND st.sla_days IS NOT NULL"
         "  AND e.stage_entered_at < now() - make_interval(days => st.sla_days)")).all())
+
+
+# --- Dashboards (PRD §11) ------------------------------------------------------------------
+# shortcut: live queries over the pipeline tables; read the analytics rollups (DATA_MODEL §14.5)
+# once a dashboard takes more than a second to load.
+
+def entry_histories(s: Session, job_id: UUID, since: datetime | None,
+                    until: datetime | None) -> list[EntryHistory]:
+    """The job's pipeline entries added in the range, each with its stage moves. The caller
+    has checked that the member can see the job."""
+    rows = s.execute(text(
+        "SELECT e.id, e.candidate_id, e.source, e.outcome, e.added_at, e.stage_id,"
+        " e.stage_entered_at, array_agg(m.to_stage_id ORDER BY m.moved_at, m.id) AS stages,"
+        " array_agg(m.moved_at ORDER BY m.moved_at, m.id) AS ats"
+        " FROM workspace.pipeline_entries e"
+        " LEFT JOIN workspace.stage_moves m ON m.pipeline_entry_id = e.id"
+        " WHERE e.job_id = :j AND (CAST(:since AS timestamptz) IS NULL OR e.added_at >= :since)"
+        "  AND (CAST(:until AS timestamptz) IS NULL OR e.added_at < :until)"
+        " GROUP BY e.id"), {"j": job_id, "since": since, "until": until}).all()
+    return [EntryHistory(id=r.id, candidate_id=r.candidate_id, source=r.source,
+                         outcome=r.outcome, added_at=r.added_at, stage_id=r.stage_id,
+                         stage_entered_at=r.stage_entered_at,
+                         moves=[(st, at) for st, at in zip(r.stages, r.ats, strict=True)
+                                if st is not None]) for r in rows]
+
+
+_OVERDUE = "e.stage_entered_at + make_interval(days => st.sla_days)"
+
+
+def my_jobs(s: Session, current: CurrentSession) -> list[MyJob]:
+    """Open and on-hold jobs the member owns, with their counts."""
+    rows = s.execute(text(
+        "SELECT j.id, j.title, j.status,"
+        " count(e.id) FILTER (WHERE e.outcome = 'active') AS active,"
+        " count(e.id) FILTER (WHERE e.added_at > now() - interval '7 days') AS new_this_week,"
+        " count(e.id) FILTER (WHERE e.outcome = 'active' AND " + _OVERDUE + " < now()) AS overdue"
+        " FROM workspace.jobs j LEFT JOIN workspace.pipeline_entries e ON e.job_id = j.id"
+        " LEFT JOIN workspace.stages st ON st.id = e.stage_id"
+        " WHERE j.owner_id = :me AND j.status IN ('open', 'on_hold')"
+        " GROUP BY j.id ORDER BY j.status, j.updated_at DESC"), {"me": current.user_id}).all()
+    return [MyJob(**r._mapping) for r in rows]
+
+
+def due_entries(s: Session, current: CurrentSession, limit: int) -> list[DueEntry]:
+    """Active candidates in the member's open jobs past, or within a day of, a time limit."""
+    rows = s.execute(text(
+        "SELECT e.job_id, j.title AS job_title, e.candidate_id, st.name AS stage_name,"
+        " " + _OVERDUE + " AS due_at, " + _OVERDUE + " < now() AS overdue"
+        " FROM workspace.pipeline_entries e JOIN workspace.jobs j ON j.id = e.job_id"
+        " JOIN workspace.stages st ON st.id = e.stage_id"
+        " WHERE j.owner_id = :me AND j.status = 'open' AND e.outcome = 'active'"
+        "  AND st.sla_days IS NOT NULL AND " + _OVERDUE + " < now() + interval '1 day'"
+        " ORDER BY due_at LIMIT :n"), {"me": current.user_id, "n": limit}).all()
+    return [DueEntry(**r._mapping) for r in rows]
+
+
+def my_events(s: Session, current: CurrentSession) -> list[MyEvent]:
+    """Planned and active events the member owns."""
+    rows = s.execute(text(
+        "SELECT ev.id, ev.name, ev.status, ev.start_date, ev.end_date,"
+        " (SELECT count(*) FROM workspace.event_jobs ej WHERE ej.event_id = ev.id) AS jobs"
+        " FROM workspace.events ev WHERE ev.owner_id = :me AND ev.status <> 'closed'"
+        " ORDER BY ev.start_date NULLS LAST, ev.name"), {"me": current.user_id}).all()
+    return [MyEvent(**r._mapping) for r in rows]
 
 
 def in_pipelines(s: Session, candidate_ids: list[UUID]) -> set[UUID]:

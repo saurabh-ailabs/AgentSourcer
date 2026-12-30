@@ -719,6 +719,8 @@ analytics.sourcing_daily
 ```
 Event and tenant dashboards add these up over `workspace.event_jobs` and BU/team. Rollups always carry `tenant_id` and RLS.
 
+**Not built yet:** these rollups. The job dashboard and Home read the pipeline tables live (`workspace.entry_histories`, `my_jobs`, `due_entries`, `sourcing.run_stats`) and the `analytics` module works the numbers out; switch to the rollups once a dashboard takes more than a second to load.
+
 ---
 
 ## 15. Personal data map (drives data requests, retention and security)
