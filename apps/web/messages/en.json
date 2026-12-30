@@ -156,7 +156,8 @@
     "ai": "AI",
     "duplicates": "Duplicates",
     "sources": "Sources",
-    "privacy": "Privacy"
+    "privacy": "Privacy",
+    "careers": "Careers"
   },
   "people": {
     "invite": "Invite people",
@@ -646,7 +647,8 @@
       "addEvent": "Add to an event",
       "addEventPlaceholder": "Search events",
       "eventAdded": "Added to {name}",
-      "eventFailed": "Couldn't add the job to that event. Try again."
+      "eventFailed": "Couldn't add the job to that event. Try again.",
+      "careers": "Careers page"
     },
     "eventAddFailed": "The job was created, but couldn't be added to the event. Add it from the event page.",
     "col": {
@@ -675,6 +677,28 @@
       "dismiss": "Dismiss",
       "applied": "{count, plural, one {# suggestion added} other {# suggestions added}}. Check them and save the job.",
       "failed": "Couldn't read the description. Try again."
+    },
+    "careers": {
+      "loading": "Loading…",
+      "public": "Show this job on the careers page",
+      "isPublic": "Shown on the careers page.",
+      "notPublic": "Not on the careers page.",
+      "pageOff": "The careers page is off, so nobody can see it yet. An admin turns it on in Settings → Careers.",
+      "jobClosed": "Only open jobs show on the careers page.",
+      "questions": "Questions for applicants",
+      "noQuestions": "No questions. Applicants send their details and resume.",
+      "questionLabel": "Question {n}",
+      "questionPlaceholder": "e.g. What is your notice period?",
+      "required": "Required",
+      "remove": "Remove question {n}",
+      "addQuestion": "Add a question",
+      "save": "Save",
+      "saved": "Careers settings saved",
+      "failed": "That didn't work. Try again in a moment.",
+      "open": "Open job page",
+      "copyReferral": "Copy my referral link",
+      "referralCopied": "Referral link copied",
+      "referralHint": "People who apply through your link are marked as referred by you."
     }
   },
   "events": {
@@ -959,7 +983,8 @@
       },
       "source": {
         "excel": "from an Excel import",
-        "manual": "by hand"
+        "manual": "by hand",
+        "resume": "from their resume"
       },
       "reverted": "undone",
       "hidden": "Contact details are hidden for your role.",
@@ -1033,6 +1058,15 @@
         "public": "public professional profile (legitimate interest). Say where you found them when you first contact them.",
         "applied": "they applied (consent).",
         "team": "shared with your team, who is responsible for the legal basis."
+      }
+    },
+    "applications": {
+      "title": "Applications",
+      "referredBy": "Referred by {name}",
+      "source": {
+        "careers": "Careers page",
+        "job_board": "Job board",
+        "referral": "Referral"
       }
     }
   },
@@ -1676,5 +1710,73 @@
     },
     "unblockTitle": "Unblock this person?",
     "unblockBody": "They could be added again by hand, upload, import or sourcing. Only a fingerprint is kept, so you'd need their details to block them again."
+  },
+  "careersSettings": {
+    "title": "Careers page",
+    "body": "A public page that lists your open jobs. People apply with their resume and land in the job's first stage.",
+    "noAccessTitle": "You can't change the careers page",
+    "noAccessBody": "Ask an admin for the careers permission.",
+    "published": "Publish the careers page",
+    "publishedHint": "Only jobs you mark as public on the job page are listed.",
+    "notice": "Privacy notice link",
+    "noticeHint": "Applicants must agree to it before they apply. Needed to publish.",
+    "noticeRequired": "Add a link to your privacy notice (starting with https://) to publish.",
+    "aiNotice": "AI notice (optional)",
+    "aiNoticeDefault": "We use software, including AI, to help match applications to roles. A person on our team reviews every application and makes every decision.",
+    "aiNoticeHint": "Shown above the consent box. Leave empty to use the text shown here.",
+    "save": "Save",
+    "savedOn": "Careers page is live",
+    "savedOff": "Careers settings saved",
+    "failed": "That didn't work. Try again in a moment.",
+    "shareTitle": "Share it",
+    "shareOff": "The link works once the page is published.",
+    "copyLink": "Copy link",
+    "open": "Open",
+    "embed": "Show it on your website",
+    "embedTitle": "Careers",
+    "embedHint": "Paste this code into a page on your website.",
+    "copyEmbed": "Copy code",
+    "copied": "Copied",
+    "botOn": "Spam protection: Cloudflare Turnstile is on, plus limits per address.",
+    "botOff": "Spam protection: limits per address. Add Turnstile keys on the server for a bot check too."
+  },
+  "careers": {
+    "pageTitle": "{company} careers",
+    "heading": "Open roles",
+    "openRoles": "{count, plural, one {# open role} other {# open roles}}",
+    "noJobsTitle": "No open roles right now",
+    "noJobsBody": "Check back soon. New roles are listed here as they open.",
+    "years": "{min}–{max} years",
+    "yearsMin": "{min}+ years",
+    "allRoles": "All roles at {company}",
+    "apply": {
+      "title": "Apply for this role",
+      "referred": "Someone on the team referred you. Thanks for applying.",
+      "name": "Full name",
+      "email": "Email",
+      "phone": "Phone",
+      "optional": "Optional",
+      "optionalInline": "(optional)",
+      "resume": "Resume",
+      "resumeHint": "PDF, Word or an image, up to {mb} MB.",
+      "required": "This is required.",
+      "emailInvalid": "Enter an email like name@example.com.",
+      "tooLarge": "The file is over {mb} MB.",
+      "consentRequired": "Agree to the privacy notice to apply.",
+      "aiNotice": "We use software, including AI, to help match applications to roles. A person on our team reviews every application and makes every decision.",
+      "consent": "I agree that {company} keeps my details to consider me for roles, as the <notice>privacy notice</notice> explains.",
+      "submit": "Send application",
+      "doneTitle": "Application sent",
+      "doneBody": "Thanks. {company} will be in touch if your profile fits.",
+      "errors": {
+        "too_many": "Too many tries. Wait a while and try again.",
+        "bot_check": "We couldn't confirm you're not a bot. Reload the page and try again.",
+        "unsupported_type": "That file type isn't supported. Use a PDF, Word file or image.",
+        "too_large": "The file is too large.",
+        "answer_required": "Answer the required questions.",
+        "consent_required": "Agree to the privacy notice to apply.",
+        "generic": "Something went wrong. Try again in a moment."
+      }
+    }
   }
 }

@@ -7,6 +7,7 @@ Reached through intake.service only.
 
 import hashlib
 import json
+from dataclasses import dataclass
 from datetime import date
 from typing import Any
 from uuid import UUID
@@ -206,27 +207,31 @@ def _fail(tenant_id: UUID, parse_id: UUID, code: str) -> None:
                        " updated_at = now() WHERE id = :id"), {"e": code, "id": parse_id})
 
 
-def process(tenant_id: UUID, parse_id: UUID) -> None:
-    """Worker: read the file, parse it, then add the candidate or ask for a review.
-    Safe to run twice: only a queued parse is processed."""
-    with tenant_session(tenant_id) as s:
-        row = _parse_row(s, parse_id)
-        f = files.get(s, row.file_id)
-        region = identity.tenant_region(s)
-    if row.status != "queued" or f is None or not f.uploaded:
-        return
+@dataclass
+class _Read:
+    """What a resume file says: the fields, its contacts and which fields are unsure."""
+    extracted: dict[str, Any]
+    contacts: dict[str, str | None]
+    low: list[LowField]
+    error: str | None  # why the AI didn't run, when it didn't
+    language: str | None
+
+
+def _read(tenant_id: UUID, f: files.StoredFile, region: str) -> _Read | str:
+    """Parse a stored resume: rules, then the AI on the redacted text. An error code if the
+    file can't be read."""
     data = files.read(f)
     kind = parse.kind_of(data)
     if hashlib.sha256(data).digest() != bytes(f.sha256) or len(data) != f.size_bytes:
-        return _fail(tenant_id, parse_id, "upload_mismatch")
+        return "upload_mismatch"
     if kind is None:
-        return _fail(tenant_id, parse_id, "unsupported_type")
+        return "unsupported_type"
     try:
         body = parse.extract_text(kind, data)
     except parse.ParseError as e:
-        return _fail(tenant_id, parse_id, str(e))
+        return str(e)
     except Exception:  # a broken or hostile file: never crash the worker on it
-        return _fail(tenant_id, parse_id, "unreadable")
+        return "unreadable"
 
     r = parse.rules(body, region)
     low: list[LowField] = []
@@ -260,6 +265,22 @@ def process(tenant_id: UUID, parse_id: UUID) -> None:
     }
     contacts = {"email": r.emails[0] if r.emails else None,
                 "phone": r.phones[0] if r.phones else None}
+    return _Read(extracted, contacts, low, error, parse.language(body))
+
+
+def process(tenant_id: UUID, parse_id: UUID) -> None:
+    """Worker: read the file, parse it, then add the candidate or ask for a review.
+    Safe to run twice: only a queued parse is processed."""
+    with tenant_session(tenant_id) as s:
+        row = _parse_row(s, parse_id)
+        f = files.get(s, row.file_id)
+        region = identity.tenant_region(s)
+    if row.status != "queued" or f is None or not f.uploaded:
+        return
+    got = _read(tenant_id, f, region)
+    if isinstance(got, str):
+        return _fail(tenant_id, parse_id, got)
+    extracted, contacts, low = got.extracted, got.contacts, got.low
     blob, key_id = crypto.encrypt(_CONTACTS, json.dumps(contacts))
 
     with tenant_session(tenant_id) as s:
@@ -270,7 +291,7 @@ def process(tenant_id: UUID, parse_id: UUID) -> None:
             " extracted = CAST(:x AS jsonb), confidence = CAST(:c AS jsonb),"
             " contacts_encrypted = :ce, key_id = :kid, method = :m, updated_at = now()"
             " WHERE id = :id"),
-            {"e": error, "l": parse.language(body), "x": json.dumps(extracted),
+            {"e": got.error, "l": got.language, "x": json.dumps(extracted),
              "c": json.dumps({"low": low}), "ce": blob, "kid": key_id,
              "m": "rules" if "ai" in low else "rules_llm", "id": parse_id})
         if low:
@@ -288,6 +309,30 @@ def process(tenant_id: UUID, parse_id: UUID) -> None:
             _create(s, uploader, row, candidate, extracted, reviewed=False)
         except (Conflict, NotFound):  # job closed or out of the uploader's reach meanwhile
             return
+
+
+def enrich(actor: CurrentSession, candidate_id: UUID, file_id: UUID) -> None:
+    """Worker: a new applicant typed their name and contacts; their resume fills in the rest
+    (title, company, place, experience, history) so they can be scored (PRD §6.7). Only
+    grounded fields are kept, as for uploads; their own name and contacts are never changed."""
+    assert actor.tenant_id
+    with tenant_session(actor.tenant_id) as s:
+        f = files.get(s, file_id)
+        region = identity.tenant_region(s)
+        name = bank.cards(s, [candidate_id]).get(candidate_id)
+    if f is None or name is None or not f.uploaded:
+        return
+    got = _read(actor.tenant_id, f, region)
+    if isinstance(got, str):
+        return
+    x = got.extracted
+    with tenant_session(actor.tenant_id) as s:
+        bank.update_candidate(s, actor, candidate_id, CandidateIn(
+            full_name=name.full_name, current_title=x["current_title"],
+            current_company=x["current_company"], location_id=x["location_id"],
+            experience_years=x["experience_years"], links=x["links"]), "resume")
+        bank.add_history(s, actor.tenant_id, candidate_id,
+                         History.model_validate(x.get("history", {})))
 
 
 def forget(s: Session, candidate_id: UUID) -> list[UUID]:

@@ -68,7 +68,7 @@ uv run --project apps/api python -m evals.generate  # rewrite the synthetic eval
 
 Added by later build steps (update this list when they land): `lint-imports`, `pnpm --filter web test`, `pnpm --filter web e2e` (Playwright 390/820/1440 px).
 
-Windows notes: run `pnpm` from PowerShell or cmd (its npm shim breaks in Git Bash); if `uv` is not found, it is in `~/.local/bin` (`pnpm --filter api-client generate` needs it on PATH). OCR for scanned resumes needs Tesseract (`winget install UB-Mannheim.TesseractOCR`); without it photos and scans fail with "ocr_unavailable". AI parsing needs `ANTHROPIC_API_KEY` in `apps/api/.env` or a workspace key in Settings → AI; without one, recruiters fill in the details. Next.js 16 changed APIs: read `apps/web/node_modules/next/dist/docs/` before writing Next code (see `apps/web/AGENTS.md`).
+Windows notes: run `pnpm` from PowerShell or cmd (its npm shim breaks in Git Bash); if `uv` is not found, it is in `~/.local/bin` (`pnpm --filter api-client generate` needs it on PATH). OCR for scanned resumes needs Tesseract (`winget install UB-Mannheim.TesseractOCR`); without it photos and scans fail with "ocr_unavailable". AI parsing needs `ANTHROPIC_API_KEY` in `apps/api/.env` or a workspace key in Settings → AI; without one, recruiters fill in the details. The careers page's bot check (Cloudflare Turnstile) needs `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`; without them it relies on rate limits and a hidden field. Next.js 16 changed APIs: read `apps/web/node_modules/next/dist/docs/` before writing Next code (see `apps/web/AGENTS.md`).
 
 ## How to work (Karpathy guidelines; always on)
 

@@ -23,7 +23,7 @@ type Candidate = Schemas["CandidateDetail"];
 // A candidate's profile (PRD §6.5): who they are, how to reach them (when allowed), their
 // work history and resumes, their jobs and the team's notes, where the profile came from, and
 // the privacy actions (export, permanent delete). AI summary and activity come later.
-export function CandidateView({ candidate, canNote, canPrivacy, timezone }: { candidate: Candidate; canNote: boolean; canPrivacy: boolean; timezone: string }) {
+export function CandidateView({ candidate, applications, canNote, canPrivacy, timezone }: { candidate: Candidate; applications: Schemas["ApplicationView"][]; canNote: boolean; canPrivacy: boolean; timezone: string }) {
   const t = useTranslations("candidates");
   const p = useTranslations("candidates.privacy");
   const src = useTranslations("sourcing.source");
@@ -31,6 +31,7 @@ export function CandidateView({ candidate, canNote, canPrivacy, timezone }: { ca
   const [deleting, setDeleting] = useState(false);
   const [deletePending, setDeletePending] = useState(false);
   const nav = useTranslations("nav");
+  const ap = useTranslations("candidates.applications");
   const m = useTranslations("candidates.match");
   const locale = useLocale();
   const [notes, setNotes] = useState(candidate.notes);
@@ -189,6 +190,36 @@ export function CandidateView({ candidate, canNote, canPrivacy, timezone }: { ca
                 <p className="text-sm text-muted-foreground">{t("noJobs")}</p>
               )}
             </Card>
+            {applications.length > 0 && (
+              // How they applied (PRD §6.7): which page or whose referral, and their answers.
+              <Card title={ap("title")}>
+                <ul className="divide-y">
+                  {applications.map((a) => (
+                    <li key={a.id} className="grid gap-2 py-2.5 first:pt-0 last:pb-0">
+                      <p className="text-sm">
+                        <span className="font-medium break-words">{a.job_title}</span>
+                        <span className="text-muted-foreground">
+                          {" · "}
+                          {a.referrer_name ? ap("referredBy", { name: a.referrer_name }) : ap(`source.${a.source}`)}
+                          {" · "}
+                          {day.format(new Date(a.created_at))}
+                        </span>
+                      </p>
+                      {a.answers.length > 0 && (
+                        <dl className="grid gap-1.5 text-sm">
+                          {a.answers.map((x) => (
+                            <div key={x.question} className="grid gap-0.5">
+                              <dt className="text-xs text-muted-foreground">{x.question}</dt>
+                              <dd className="break-words whitespace-pre-line">{x.answer || t("changes.empty")}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
             {h.experiences.length > 0 && (
               <Card title={t("experience")}>
                 <ol className="grid gap-3">

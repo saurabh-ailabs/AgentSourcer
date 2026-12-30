@@ -90,9 +90,9 @@ def create(s: Session, tenant_id: UUID, user_id: UUID, filename: str, mime_type:
     return file_id, url
 
 
-def put(s: Session, tenant_id: UUID, user_id: UUID, filename: str, mime_type: str,
+def put(s: Session, tenant_id: UUID, user_id: UUID | None, filename: str, mime_type: str,
         data: bytes, purpose: Purpose) -> UUID:
-    """Store a file the server made (an export, a failed-rows file)."""
+    """Store a file the server made or received (an export, an applicant's resume)."""
     file_id = uuid7()
     key = f"tenants/{tenant_id}/files/{file_id}"
     _s3().put_object(Bucket=settings.s3_bucket, Key=key, Body=data, ContentType=mime_type)

@@ -337,3 +337,17 @@ class SavedView(BaseModel):
     alert_enabled: bool
     seen_at: datetime
     created_at: datetime
+
+
+class JobBasics(BaseModel):
+    """What anyone may know about a job (its public careers page): no pay, people or process."""
+    id: UUID
+    title: str
+    description: str | None
+    exp_min: float | None
+    exp_max: float | None
+    work_mode: WorkMode | None
+    locations: list[Place]
+    status: JobStatus
+    owner_id: UUID
+    updated_at: datetime

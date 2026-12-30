@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from app.modules.bank.schemas import Candidate
+from app.modules.careers.schemas import ApplicationRecord
 from app.modules.workspace.schemas import CandidateEntry, Note
 
 BlockKind = Literal["email", "phone", "url"]
@@ -45,3 +46,4 @@ class CandidateExport(BaseModel):
     candidate: Candidate
     jobs: list[CandidateEntry]
     notes: list[Note]
+    applications: list[ApplicationRecord]

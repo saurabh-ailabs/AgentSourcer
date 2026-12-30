@@ -5147,6 +5147,419 @@
         }
       }
     },
+    "/settings/careers": {
+      "get": {
+        "tags": [
+          "careers"
+        ],
+        "summary": "Careers Settings",
+        "operationId": "careers_settings_settings_careers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareersSettings"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "careers"
+        ],
+        "summary": "Save Careers Settings",
+        "operationId": "save_careers_settings_settings_careers_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareersSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareersSettings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{job_id}/posting": {
+      "get": {
+        "tags": [
+          "careers"
+        ],
+        "summary": "Posting",
+        "operationId": "posting_jobs__job_id__posting_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Posting"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "careers"
+        ],
+        "summary": "Save Posting",
+        "operationId": "save_posting_jobs__job_id__posting_put",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostingIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Posting"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{job_id}/referral-link": {
+      "post": {
+        "tags": [
+          "careers"
+        ],
+        "summary": "Referral Link",
+        "operationId": "referral_link_jobs__job_id__referral_link_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralLink"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{candidate_id}/applications": {
+      "get": {
+        "tags": [
+          "careers"
+        ],
+        "summary": "Applications",
+        "operationId": "applications_candidates__candidate_id__applications_get",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApplicationView"
+                  },
+                  "title": "Response Applications Candidates  Candidate Id  Applications Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/careers/{slug}": {
+      "get": {
+        "tags": [
+          "careers-public"
+        ],
+        "summary": "Public Page",
+        "operationId": "public_page_public_careers__slug__get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/careers/{slug}/jobs/{job_slug}": {
+      "get": {
+        "tags": [
+          "careers-public"
+        ],
+        "summary": "Public Job",
+        "operationId": "public_job_public_careers__slug__jobs__job_slug__get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "job_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Slug"
+            }
+          },
+          {
+            "name": "ref",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicJobDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/careers/{slug}/jobs/{job_slug}/apply": {
+      "post": {
+        "tags": [
+          "careers-public"
+        ],
+        "summary": "Apply",
+        "description": "The apply form: its fields as JSON in `data`, and the resume file.",
+        "operationId": "apply_public_careers__slug__jobs__job_slug__apply_post",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "job_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_apply_public_careers__slug__jobs__job_slug__apply_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -5330,6 +5743,136 @@
           "new"
         ],
         "title": "Alerts"
+      },
+      "Answer": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "Answer"
+      },
+      "ApplicationRecord": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "careers",
+              "job_board",
+              "referral"
+            ],
+            "title": "Source"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/Answer"
+            },
+            "type": "array",
+            "title": "Answers"
+          },
+          "consent_version": {
+            "type": "string",
+            "title": "Consent Version"
+          },
+          "consented_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Consented At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "source",
+          "answers",
+          "consent_version",
+          "consented_at",
+          "created_at"
+        ],
+        "title": "ApplicationRecord",
+        "description": "An application as stored, for a subject access export (PRD \u00a79.5)."
+      },
+      "ApplicationView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "job_title": {
+            "type": "string",
+            "title": "Job Title"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "careers",
+              "job_board",
+              "referral"
+            ],
+            "title": "Source"
+          },
+          "referrer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referrer Name"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/Answer"
+            },
+            "type": "array",
+            "title": "Answers"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "job_id",
+          "job_title",
+          "source",
+          "referrer_name",
+          "answers",
+          "created_at"
+        ],
+        "title": "ApplicationView",
+        "description": "An application as staff see it on the candidate's page."
       },
       "BankFilter": {
         "properties": {
@@ -5785,6 +6328,27 @@
           "value"
         ],
         "title": "BlockIn"
+      },
+      "Body_apply_public_careers__slug__jobs__job_slug__apply_post": {
+        "properties": {
+          "resume": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "Resume"
+          },
+          "data": {
+            "type": "string",
+            "title": "Data",
+            "description": "ApplyIn as JSON"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resume",
+          "data"
+        ],
+        "title": "Body_apply_public_careers__slug__jobs__job_slug__apply_post"
       },
       "Brief": {
         "properties": {
@@ -6557,6 +7121,13 @@
             },
             "type": "array",
             "title": "Notes"
+          },
+          "applications": {
+            "items": {
+              "$ref": "#/components/schemas/ApplicationRecord"
+            },
+            "type": "array",
+            "title": "Applications"
           }
         },
         "type": "object",
@@ -6564,7 +7135,8 @@
           "exported_at",
           "candidate",
           "jobs",
-          "notes"
+          "notes",
+          "applications"
         ],
         "title": "CandidateExport",
         "description": "Everything the workspace holds on one person (a subject access request)."
@@ -6667,6 +7239,91 @@
         "title": "CandidateIn",
         "description": "What a recruiter types to add someone by hand (PRD \u00a76.4)."
       },
+      "CareersSettings": {
+        "properties": {
+          "published": {
+            "type": "boolean",
+            "title": "Published"
+          },
+          "privacy_notice_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Notice Url"
+          },
+          "ai_notice_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Notice Text"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "turnstile": {
+            "type": "boolean",
+            "title": "Turnstile"
+          }
+        },
+        "type": "object",
+        "required": [
+          "published",
+          "privacy_notice_url",
+          "ai_notice_text",
+          "path",
+          "turnstile"
+        ],
+        "title": "CareersSettings"
+      },
+      "CareersSettingsIn": {
+        "properties": {
+          "published": {
+            "type": "boolean",
+            "title": "Published"
+          },
+          "privacy_notice_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^https?://\\S+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Notice Url"
+          },
+          "ai_notice_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Notice Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "published"
+        ],
+        "title": "CareersSettingsIn"
+      },
       "Change": {
         "properties": {
           "field": {
@@ -6713,7 +7370,8 @@
             "type": "string",
             "enum": [
               "excel",
-              "manual"
+              "manual",
+              "resume"
             ],
             "title": "Source"
           },
@@ -10338,6 +10996,72 @@
         ],
         "title": "PoolRemoveIn"
       },
+      "Posting": {
+        "properties": {
+          "is_public": {
+            "type": "boolean",
+            "title": "Is Public"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "page_published": {
+            "type": "boolean",
+            "title": "Page Published"
+          },
+          "job_open": {
+            "type": "boolean",
+            "title": "Job Open"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_public",
+          "questions",
+          "path",
+          "page_published",
+          "job_open"
+        ],
+        "title": "Posting",
+        "description": "A job on the careers page. path is set once the job has been made public."
+      },
+      "PostingIn": {
+        "properties": {
+          "is_public": {
+            "type": "boolean",
+            "title": "Is Public"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Questions",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_public"
+        ],
+        "title": "PostingIn"
+      },
       "Privacy": {
         "properties": {
           "blocks": {
@@ -10645,6 +11369,324 @@
           "full_name"
         ],
         "title": "ProfileUpdate"
+      },
+      "PublicJob": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/Place"
+            },
+            "type": "array",
+            "title": "Locations"
+          },
+          "work_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "onsite",
+                  "hybrid",
+                  "remote"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Mode"
+          },
+          "exp_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exp Min"
+          },
+          "exp_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exp Max"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "locations",
+          "work_mode",
+          "exp_min",
+          "exp_max",
+          "published_at"
+        ],
+        "title": "PublicJob"
+      },
+      "PublicJobDetail": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/Place"
+            },
+            "type": "array",
+            "title": "Locations"
+          },
+          "work_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "onsite",
+                  "hybrid",
+                  "remote"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Mode"
+          },
+          "exp_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exp Min"
+          },
+          "exp_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exp Max"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "theme_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "indigo",
+                  "ocean",
+                  "violet",
+                  "graphite",
+                  "plum"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme Key"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "privacy_notice_url": {
+            "type": "string",
+            "title": "Privacy Notice Url"
+          },
+          "ai_notice_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Notice Text"
+          },
+          "turnstile_site_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Site Key"
+          },
+          "referred": {
+            "type": "boolean",
+            "title": "Referred"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "locations",
+          "work_mode",
+          "exp_min",
+          "exp_max",
+          "published_at",
+          "company",
+          "theme_key",
+          "description",
+          "questions",
+          "privacy_notice_url",
+          "ai_notice_text",
+          "turnstile_site_key",
+          "referred"
+        ],
+        "title": "PublicJobDetail"
+      },
+      "PublicPage": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "theme_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "indigo",
+                  "ocean",
+                  "violet",
+                  "graphite",
+                  "plum"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme Key"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/PublicJob"
+            },
+            "type": "array",
+            "title": "Jobs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "theme_key",
+          "jobs"
+        ],
+        "title": "PublicPage"
+      },
+      "Question": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]{1,12}$",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "Question",
+        "description": "An extra question on a job's apply form; the answer is free text."
+      },
+      "ReferralLink": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "ReferralLink"
       },
       "ResetPassword": {
         "properties": {

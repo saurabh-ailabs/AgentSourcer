@@ -641,6 +641,11 @@ def tenant_region(s: Session) -> str:
     return str(s.execute(text("SELECT region FROM identity.tenants")).scalar_one())
 
 
+
+def tenant_slug(s: Session) -> str:
+    """The workspace's slug (its careers address), in the caller's tenant session."""
+    return str(s.execute(text("SELECT slug FROM identity.tenants")).scalar_one())
+
 def names(s: Session, user_ids: list[UUID]) -> dict[UUID, str]:
     """Display names for user ids (name, else email), in the caller's session."""
     rows = s.execute(text("SELECT id, coalesce(nullif(full_name, ''), email) AS name"
@@ -660,14 +665,16 @@ def object_history(s: Session, object_type: str, object_id: UUID) -> list[AuditE
 
 
 def audit(s: Session, current: CurrentSession, action: str, object_type: str,
-          object_id: UUID, metadata: dict[str, str] | None = None) -> None:
-    """Write an audit entry in the caller's transaction (other modules pass their session)."""
+          object_id: UUID, metadata: dict[str, str] | None = None, system: bool = False) -> None:
+    """Write an audit entry in the caller's transaction (other modules pass their session).
+    system: done by the platform for nobody in particular (an application), no actor."""
     # Metadata holds ids and keys only, never names or emails (no personal data in audit).
     s.execute(
         text("INSERT INTO identity.audit_log (tenant_id, actor_type, actor_id, action,"
              " object_type, object_id, metadata)"
-             " VALUES (:t, 'user', :a, :act, :ot, :oid, CAST(:m AS jsonb))"),
-        {"t": current.tenant_id, "a": current.user_id, "act": action, "ot": object_type,
+             " VALUES (:t, :at, :a, :act, :ot, :oid, CAST(:m AS jsonb))"),
+        {"t": current.tenant_id, "at": "system" if system else "user",
+         "a": None if system else current.user_id, "act": action, "ot": object_type,
          "oid": object_id, "m": json.dumps(metadata or {})},
     )
 

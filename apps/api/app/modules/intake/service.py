@@ -37,6 +37,7 @@ review_resume = resumes.review
 confirm_resume = resumes.confirm
 dismiss_resume = resumes.set_dismissed
 forget_candidate = resumes.forget
+enrich_applicant = resumes.enrich
 
 # Excel / CSV import, kept in imports.py.
 start_import = imports.start
@@ -132,6 +133,35 @@ def add_to_job(current: CurrentSession, job_id: UUID, body: AddCandidate) -> Job
             workspace.add_note(s, current, candidate_id, body.note)
         return _with_card(s, current, entry)
 
+
+
+def add_applicant(s: Session, actor: CurrentSession, job_id: UUID, person: CandidateIn,
+                  file_id: UUID | None, source: Source) -> tuple[UUID, UUID | None, bool] | None:
+    """An application (PRD §6.7), in the caller's transaction, acting as the job's owner.
+    The same email, phone or link is the same person: they join the job and get the resume.
+    Returns (candidate, pipeline entry or None if already in the job, newly created), or None
+    for someone on the block list (they asked to be removed; nothing is stored)."""
+    assert actor.tenant_id
+    if compliance.blocked(s, person):
+        return None
+    same = [d for d in bank.find_duplicates(s, person) if d.reason != "name"]
+    if same:
+        candidate_id, new = same[0].candidate_id, False
+    else:
+        # A name-only match stays a possible duplicate for a person to check.
+        candidate_id, new = bank.create_candidate(s, actor, person, source), True
+        identity.audit(s, actor, "candidate.created", "candidate", candidate_id,
+                       {"origin": source}, system=True)
+    if file_id:
+        bank.attach_file(s, actor.tenant_id, candidate_id, file_id)
+    try:
+        entry_id: UUID | None = workspace.add_to_pipeline(s, actor, job_id, candidate_id,
+                                                          source).id
+    except Conflict as e:
+        if str(e) != "already_in_job":
+            raise
+        entry_id = None
+    return candidate_id, entry_id, new
 
 def job_candidates(current: CurrentSession, job_id: UUID) -> list[JobCandidate]:
     with tenant_session(_tenant(current, "candidates.view")) as s:
