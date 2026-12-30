@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { BriefcaseIcon, DownloadIcon, FileTextIcon, LinkIcon, LockIcon, MailIcon, PhoneIcon } from "lucide-react";
+import { BriefcaseIcon, DownloadIcon, FileTextIcon, LinkIcon, LockIcon, MailIcon, PhoneIcon, SparklesIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { placeLabel } from "@/components/location-fields";
 import { CoverageChips, MatchScore } from "@/components/match-score";
@@ -96,9 +96,36 @@ export function CandidateView({ candidate, canNote, timezone }: { candidate: Can
                           <p className="flex flex-wrap items-baseline gap-2 text-sm">
                             <span className="text-muted-foreground">{m("label")}</span>
                             <MatchScore match={e.match} />
-                            <span className="text-xs text-muted-foreground">{e.match.from_sourcing ? m("fromSourcing") : m("fromRules")}</span>
+                            <span className="text-xs text-muted-foreground">{e.match.ai ? m("fromAi") : e.match.from_sourcing ? m("fromSourcing") : m("fromRules")}</span>
                           </p>
                           <CoverageChips coverage={e.match.coverage} label={m("coverage", { job: e.job_title })} />
+                          {(e.match.reasons.length > 0 || e.match.concerns.length > 0) && (
+                            <div className="grid gap-2 rounded-md bg-ai-soft p-3 text-sm sm:grid-cols-2">
+                              {e.match.reasons.length > 0 && (
+                                <div className="grid gap-1">
+                                  <p className="flex items-center gap-1 text-xs font-medium text-ai">
+                                    <SparklesIcon className="size-3.5" aria-hidden />
+                                    {m("reasons")}
+                                  </p>
+                                  <ul className="grid list-disc gap-0.5 ps-4">
+                                    {e.match.reasons.map((r) => (
+                                      <li key={r}>{r}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                              {e.match.concerns.length > 0 && (
+                                <div className="grid gap-1">
+                                  <p className="text-xs font-medium text-muted-foreground">{m("concerns")}</p>
+                                  <ul className="grid list-disc gap-0.5 ps-4">
+                                    {e.match.concerns.map((r) => (
+                                      <li key={r}>{r}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       )}
                     </li>

@@ -513,6 +513,12 @@ sourcing.score_weights                          -- §7.6 feedback learning
   id PK · tenant_id · job_id? (NULL = tenant default, nightly learning: not built yet) · weights jsonb
   · decisions int (accepts + rejects counted; every 5th compares the two groups) · updated_at
   U (tenant_id, job_id) NULLS NOT DISTINCT
+
+sourcing.explanations                           -- "Explain with AI" for people already in a job (PRD §6.5)
+  id PK · tenant_id · job_id (FK tenant) · candidate_id (FK tenant) · status CHECK(pending, done, failed)
+  brief_hash? (the brief it was made for; stale when it differs or the profile changed after done_at)
+  llm_score? · coverage jsonb · reasons jsonb · concerns jsonb · requested_by? · created_at · done_at?
+  U (job_id, candidate_id)
 ```
 
 ---

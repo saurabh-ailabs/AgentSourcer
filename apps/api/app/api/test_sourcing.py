@@ -43,6 +43,10 @@ def client() -> Iterator[TestClient]:
 
 @pytest.fixture
 def fake_ai(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    return install_fake_ai(monkeypatch)
+
+
+def install_fake_ai(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Scores every candidate 95, claims SQL with evidence "sql" (in the profile only when the
     profile has it) and gives a reason naming SQL. Records the text it was sent."""
     sent: list[str] = []
@@ -322,3 +326,45 @@ def test_everyone_in_a_job_gets_a_score(client: TestClient) -> None:
     detail = client.get(f"/candidates/{ids['Asha Rao']}").json()
     scores = {e["job_id"]: e["match"]["score"] for e in detail["entries"]}
     assert scores[b] == asha["match"]["score"]
+
+
+def test_explain_with_ai(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """People already in a job, explained on demand (PRD §6.5): asks first, evidence checked,
+    no names sent, spent once, stale when the job changes. The AI never moves anyone."""
+    ws = setup(client, PERMS)
+    _, ids = people(client, ws)
+    b = sourcing_job(client, ws)
+    for name in ("Asha Rao", "Ravi Kumar"):
+        add(client, b, existing_id=ids[name])
+    assert client.post(f"/jobs/{b}/explain", json={}).status_code == 409  # no AI provider
+    assert client.get(f"/jobs/{b}/explain").json()["ai"] is False
+
+    sent = install_fake_ai(monkeypatch)
+    est = client.get(f"/jobs/{b}/explain").json()
+    assert est["ai"] and est["requested_count"] == 2 and est["cost_usd"] is None
+    r = client.post(f"/jobs/{b}/explain", json={})
+    assert r.status_code == 202 and r.json() == {"queued": 2}
+    got = {e["candidate"]["full_name"]: e for e in client.get(f"/jobs/{b}/candidates").json()}
+    asha, ravi = got["Asha Rao"]["match"], got["Ravi Kumar"]["match"]
+    assert asha["ai"] and asha["reasons"] == ["Uses SQL daily", "Data engineering title"]
+    assert asha["coverage"][0]["status"] == "present"
+    assert ravi["ai"] and ravi["coverage"][0]["status"] == "unverified"  # claim not in profile
+    assert "Uses SQL daily" not in ravi["reasons"]
+    assert all(e["stage_id"] == got["Asha Rao"]["stage_id"] for e in got.values())  # nobody moved
+    assert not any(n in "\n".join(sent) for n in ("Asha", "Ravi", "Rao", "Kumar"))
+
+    assert client.post(f"/jobs/{b}/explain", json={}).json() == {"queued": 0}  # spent once
+    with tenant_session(ws["tenant"]) as s:  # the job changes: the explanation is stale
+        s.execute(text("UPDATE workspace.jobs SET exp_max = 9 WHERE id = :j"), {"j": b})
+    stale = client.get(f"/jobs/{b}/candidates").json()
+    assert not any(e["match"]["ai"] for e in stale)
+    assert client.post(f"/jobs/{b}/explain", json={"candidate_ids": [ids["Asha Rao"]]}
+                       ).json() == {"queued": 1}
+
+    viewer = add_member(ws["tenant"])
+    set_role(ws["tenant"], viewer, "tenant", ["candidates.view", "jobs.view"])
+    sign_in(client, viewer)
+    assert client.post(f"/jobs/{b}/explain", json={}).status_code == 403
+    setup(client, PERMS)  # another workspace
+    assert client.post(f"/jobs/{b}/explain", json={}).status_code == 404
+    assert client.get(f"/jobs/{b}/explain").status_code == 404

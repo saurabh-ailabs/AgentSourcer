@@ -77,6 +77,19 @@ class JobScore(BaseModel):
     coverage: list[CoverageItem]
     features: Features
     from_sourcing: bool  # the score of the run they were accepted from (may include AI)
+    ai: bool = False  # the AI ranked and explained it (evidence checked, §7.4)
+    reasons: list[str] = []
+    concerns: list[str] = []
+    explaining: bool = False  # an AI explanation was asked for and isn't back yet
+
+
+class ExplainIn(BaseModel):
+    """Who to explain; None = everyone in the job."""
+    candidate_ids: list[UUID] | None = Field(None, max_length=200)
+
+
+class ExplainOut(BaseModel):
+    queued: int
 
 
 class RunIn(BaseModel):

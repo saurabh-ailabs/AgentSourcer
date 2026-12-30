@@ -12,6 +12,9 @@ from app.modules.sourcing import service as sourcing
 from app.modules.sourcing.schemas import (
     BulkAcceptIn,
     DecisionIn,
+    Estimate,
+    ExplainIn,
+    ExplainOut,
     Match,
     MatchIds,
     Run,
@@ -19,7 +22,7 @@ from app.modules.sourcing.schemas import (
     RunResults,
     SourcingView,
 )
-from app.workers import sourcing_run
+from app.workers import explain_candidates, sourcing_run
 
 router = APIRouter(tags=["sourcing"])
 _DONE = {"completed", "cancelled", "failed"}
@@ -29,6 +32,22 @@ _DONE = {"completed", "cancelled", "failed"}
 def overview(job_id: UUID, current: Current) -> SourcingView:
     """The job's Sourcing tab: brief, cost preview and recent runs."""
     return sourcing.overview(current, job_id)
+
+
+@router.get("/jobs/{job_id}/explain")
+def explain_estimate(job_id: UUID, current: Current) -> Estimate:
+    """Before "Explain with AI": whether AI is set up and how many people it would read
+    (the cost only for the platform admin)."""
+    return sourcing.explain_estimate(current, job_id)
+
+
+@router.post("/jobs/{job_id}/explain", status_code=202)
+def explain(job_id: UUID, body: ExplainIn, current: Current) -> ExplainOut:
+    """AI ranks and explains people already in the job, in the background. 409 no_ai."""
+    out = sourcing.explain(current, job_id, body)
+    if out.queued and current.tenant_id:
+        explain_candidates.delay(str(current.tenant_id), str(job_id))
+    return out
 
 
 @router.post("/jobs/{job_id}/sourcing/runs", status_code=201)

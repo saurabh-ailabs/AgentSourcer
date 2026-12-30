@@ -50,3 +50,11 @@ def sourcing_run(tenant_id: str, run_id: str) -> None:
     from app.modules.sourcing import service as sourcing
 
     sourcing.execute(UUID(tenant_id), UUID(run_id))
+
+
+@celery.task(name="sourcing.explain", autoretry_for=(ConnectionError,), max_retries=3,
+             retry_backoff=True)
+def explain_candidates(tenant_id: str, job_id: str) -> None:
+    from app.modules.sourcing import service as sourcing
+
+    sourcing.run_explanations(UUID(tenant_id), UUID(job_id))

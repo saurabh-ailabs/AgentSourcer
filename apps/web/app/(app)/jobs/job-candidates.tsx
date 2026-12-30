@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { ArrowRightLeftIcon, ChevronDownIcon, FileSpreadsheetIcon, FileUpIcon, KanbanIcon, ListIcon, LockIcon, UserPlusIcon, UsersIcon } from "lucide-react";
+import { ArrowRightLeftIcon, ChevronDownIcon, FileSpreadsheetIcon, FileUpIcon, KanbanIcon, ListIcon, LockIcon, SparklesIcon, UserPlusIcon, UsersIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { EmptyState } from "@/components/empty-state";
 import { FormSheet } from "@/components/form-sheet";
@@ -18,6 +18,7 @@ import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { ImportPanel } from "../candidates/import-panel";
 import { AddCandidateSheet } from "./add-candidate-sheet";
+import { ExplainSheet } from "./explain-sheet";
 import { ResumeUploads, type UploadHandle } from "./resume-uploads";
 
 type Job = Schemas["Job"];
@@ -32,6 +33,7 @@ export function JobCandidates({
   entries,
   setEntries,
   canMove,
+  canExplain,
   view,
   setView,
 }: {
@@ -39,6 +41,7 @@ export function JobCandidates({
   entries: Entry[] | null; // null: the member can't see candidates
   setEntries: (fn: (e: Entry[]) => Entry[]) => void;
   canMove: boolean;
+  canExplain: boolean;
   view: "table" | "board";
   setView: (v: "table" | "board") => void;
 }) {
@@ -50,6 +53,19 @@ export function JobCandidates({
   const [over, setOver] = useState(false);
   const [sort, setSort] = useState<"newest" | "best">("newest");
   const [minScore, setMinScore] = useState(0);
+  const [explaining, setExplaining] = useState(false);
+  // New candidates from resumes or sheets, or AI scores: take the list from the server again.
+  const reload = async () => {
+    const { data } = await api.GET("/jobs/{job_id}/candidates", { params: { path: { job_id: job.id } } });
+    if (data) setEntries(() => data);
+  };
+  // While the AI works in the background, refresh every few seconds until it's done.
+  const waiting = !!entries?.some((e) => e.match?.explaining);
+  useEffect(() => {
+    if (!waiting) return;
+    const id = setTimeout(() => void reload(), 3000);
+    return () => clearTimeout(id);
+  }, [waiting, entries]); // eslint-disable-line react-hooks/exhaustive-deps -- reload is recreated every render
   const resumes = useRef<UploadHandle>(null);
   const sheetImport = useRef<{ start: () => void }>(null);
   const stages = job.process.stages;
@@ -103,11 +119,6 @@ export function JobCandidates({
     </DropdownMenu>
   );
   const sheet = adding && <AddCandidateSheet jobId={job.id} onClose={() => setAdding(false)} onAdded={(e) => setEntries((all) => [e, ...all])} />;
-  // A resume became a candidate: take the new list from the server (it may have added several).
-  const reload = async () => {
-    const { data } = await api.GET("/jobs/{job_id}/candidates", { params: { path: { job_id: job.id } } });
-    if (data) setEntries(() => data);
-  };
   const uploads = canAdd && (
     <>
       <ResumeUploads ref={resumes} jobId={job.id} onAdded={() => void reload()} />
@@ -195,7 +206,14 @@ export function JobCandidates({
             ))}
           </Select>
         </div>
+        {canExplain && (
+          <Button variant="ai" className="ms-auto" disabled={waiting} onClick={() => setExplaining(true)}>
+            <SparklesIcon aria-hidden />
+            {waiting ? t("explain.running") : t("explain.button")}
+          </Button>
+        )}
       </div>
+      {explaining && <ExplainSheet jobId={job.id} onClose={() => setExplaining(false)} onQueued={() => void reload()} />}
       {uploads}
       {view === "table" ? (
         <DataTable

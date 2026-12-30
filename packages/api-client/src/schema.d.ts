@@ -1565,6 +1565,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{job_id}/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Explain Estimate
+         * @description Before "Explain with AI": whether AI is set up and how many people it would read
+         *     (the cost only for the platform admin).
+         */
+        get: operations["explain_estimate_jobs__job_id__explain_get"];
+        put?: never;
+        /**
+         * Explain
+         * @description AI ranks and explains people already in the job, in the background. 409 no_ai.
+         */
+        post: operations["explain_jobs__job_id__explain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/{job_id}/sourcing/runs": {
         parameters: {
             query?: never;
@@ -2419,6 +2444,19 @@ export interface components {
             is_current: boolean;
         };
         /**
+         * ExplainIn
+         * @description Who to explain; None = everyone in the job.
+         */
+        ExplainIn: {
+            /** Candidate Ids */
+            candidate_ids?: string[] | null;
+        };
+        /** ExplainOut */
+        ExplainOut: {
+            /** Queued */
+            queued: number;
+        };
+        /**
          * FairnessFlag
          * @description Words in the job asking for a protected attribute: shown, never a filter (§7.8).
          */
@@ -2899,6 +2937,26 @@ export interface components {
             features: components["schemas"]["Features"];
             /** From Sourcing */
             from_sourcing: boolean;
+            /**
+             * Ai
+             * @default false
+             */
+            ai: boolean;
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: string[];
+            /**
+             * Concerns
+             * @default []
+             */
+            concerns: string[];
+            /**
+             * Explaining
+             * @default false
+             */
+            explaining: boolean;
         };
         /**
          * KeyIn
@@ -7319,6 +7377,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourcingView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explain_estimate_jobs__job_id__explain_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Estimate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explain_jobs__job_id__explain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplainIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplainOut"];
                 };
             };
             /** @description Validation Error */
