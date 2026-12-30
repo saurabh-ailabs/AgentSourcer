@@ -35,3 +35,15 @@ match.rerank:
   thinking: disabled
   cache_scope: tenant       # same brief + same batch = same answer; short-lived
   cache_days: 1
+
+jd.parse:
+  provider: anthropic
+  model: claude-sonnet-5-6  # strong tier (§9.2)
+  prompt_version: v1
+  schema: JdParse
+  max_tokens: 2000          # output ≈ 1k (§9.1)
+  max_input_chars: 16000    # ≈ 4k tokens; longer descriptions are cut (the start says the most)
+  effort: low               # extraction, and the recruiter waits; raise only after evals
+  thinking: adaptive        # Sonnet 5.6 can't turn thinking off
+  cache_scope: tenant       # key: title + description text per tenant (§9.1, JD hash)
+  cache_days: 30

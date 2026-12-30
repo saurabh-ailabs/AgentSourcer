@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-30T13:28:30.780703+00:00",
+  "at": "2026-12-30T13:57:07.175334+00:00",
   "metrics": {
     "resume_contacts": 1.0,
     "resume_contacts_scanned": 0.8,
@@ -7,6 +7,8 @@
     "ranking_rules_ndcg20": 0.8634,
     "fairness_rules_max_diff": 0,
     "injection_rules_max_diff": 0,
-    "ranking_p10": 0.9833
+    "ranking_p10": 0.9833,
+    "jd_rules_years": 1.0,
+    "jd_rules_skills_recall": 0.518
   }
 }

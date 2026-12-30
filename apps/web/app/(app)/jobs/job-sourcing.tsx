@@ -174,7 +174,7 @@ function BriefCard({ view, running }: { view: View; running: boolean }) {
   );
 }
 
-function Fairness({ flags }: { flags: View["brief"]["fairness_flags"] }) {
+export function Fairness({ flags }: { flags: View["brief"]["fairness_flags"] }) {
   const t = useTranslations("sourcing");
   if (!flags.length) return null;
   return (

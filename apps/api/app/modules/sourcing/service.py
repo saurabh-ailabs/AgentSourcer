@@ -30,7 +30,7 @@ from app.modules.connectors.schemas import QuerySkill, SearchQuery
 from app.modules.identity import service as identity
 from app.modules.identity.service import Conflict, CurrentSession, Forbidden, NotFound
 from app.modules.llm import service as llm
-from app.modules.llm.schemas import Rerank
+from app.modules.llm.schemas import JdParse, Rerank
 from app.modules.sourcing import scoring
 from app.modules.sourcing.schemas import (
     Brief,
@@ -44,6 +44,8 @@ from app.modules.sourcing.schemas import (
     ExplainOut,
     FairnessFlag,
     Features,
+    JdIn,
+    JdSuggestions,
     JobScore,
     Match,
     MatchIds,
@@ -54,6 +56,7 @@ from app.modules.sourcing.schemas import (
     SourcingView,
 )
 from app.modules.taxonomy import service as taxonomy
+from app.modules.taxonomy.schemas import Place, Skill
 from app.modules.workspace import service as workspace
 from app.modules.workspace.schemas import Job
 
@@ -122,6 +125,126 @@ def brief_of(job: Job) -> Brief:
         work_mode=job.work_mode, education=job.education, certifications=job.certifications,
         fairness_flags=fairness_flags(job.title, job.description, job.additional_instructions))
 
+
+
+# --- Reading a job description (§3.2) -----------------------------------------------------
+
+_YEARS = r"(?:years?|yrs?|ans|jahren?|años|anos|वर्षों|वर्ष|साल|سنوات|سنة|أعوام|عاما)"
+_NUM = r"(\d{1,2}(?:[.,]\d)?)"
+_YEAR_RANGE = re.compile(
+    rf"{_NUM}\s*(?:-|–|to|à|a|bis|até|से|إلى|الى)\s*{_NUM}\s*\+?\s*{_YEARS}", re.I)
+_YEAR_MIN = re.compile(rf"{_NUM}\s*\+\s*{_YEARS}|(?:at least|minimum|min\.?)\s*{_NUM}\s*{_YEARS}",
+                       re.I)
+_WORD = re.compile(r"[\w+#.]+(?:-[\w+#.]+)*")
+_JD_CHARS = 16_000  # the free pass reads as much as the AI does
+
+
+def years_in(text_: str) -> tuple[float | None, float | None]:
+    """The first "3-6 years" or "5+ years" in the text (six launch languages)."""
+    def n(v: str) -> float:
+        return float(v.replace(",", "."))
+    if m := _YEAR_RANGE.search(text_):
+        lo, hi = n(m.group(1)), n(m.group(2))
+        if lo <= hi <= 60:
+            return lo, hi
+    if m := _YEAR_MIN.search(text_):
+        lo = n(m.group(1) or m.group(2))
+        return (lo, None) if lo <= 60 else (None, None)
+    return None, None
+
+
+def skills_in(text_: str) -> list[Skill]:
+    """Skills named in the text: word runs of up to four words that are a skill's name in any
+    language, longest first ("Apache Spark", not also "Spark"). Single generic ESCO words
+    ("design", "planning") are left out: too common to mean a requirement."""
+    words = [w.strip(".").lower() for w in _WORD.findall(text_[:_JD_CHARS])]
+    words = [w for w in words if w]
+    grams = {" ".join(words[i:i + n]) for n in range(1, 5) for i in range(len(words) - n + 1)}
+    hit = taxonomy.skills_by_labels(list(grams))
+    found: list[UUID] = []
+    i = 0
+    while i < len(words):
+        for n in (4, 3, 2, 1):
+            g = " ".join(words[i:i + n])
+            if i + n <= len(words) and g in hit:
+                if hit[g] not in found:
+                    found.append(hit[g])
+                i += n
+                break
+        else:
+            i += 1
+    skills = taxonomy.get_skills(found)
+    single = {hit[g] for g in hit if " " not in g}
+    return [skills[k] for k in found if k in skills
+            and not (skills[k].kind == "skill" and k in single)][:30]
+
+
+def _resolve_skills(labels: list[str], unmatched: list[str]) -> list[Skill]:
+    exact = taxonomy.skills_by_labels(labels)
+    out: list[Skill] = []
+    for label in labels[:15]:
+        sid = exact.get(" ".join(label.lower().split()))
+        found = list(taxonomy.get_skills([sid]).values()) if sid else \
+            taxonomy.search_skills(label, 1)
+        if not found:
+            unmatched.append(label)
+        elif found[0].id not in {k.id for k in out}:
+            out.append(found[0])
+    return out
+
+
+def jd_input(title: str, description: str) -> str:
+    """What jd.parse reads (the evals send the same)."""
+    return f"Title: {title}\n\n{description}"
+
+
+def parse_description(current: CurrentSession, body: JdIn) -> JdSuggestions:
+    """Job-form suggestions from a description (§3.2): the AI (jd.parse, cached per workspace
+    and text) when the workspace has it, else a free word pass for skills and years. Fairness
+    phrases are always looked for and only shown (§7.8). The recruiter picks what to keep."""
+    tenant_id = _tenant(current, "jobs.edit")
+    flags = fairness_flags(body.title, body.description)
+    lo, hi = years_in(body.description)
+    try:
+        raw = llm.run(tenant_id, "jd.parse", jd_input(body.title, body.description))
+    except llm.LlmUnavailable:
+        return JdSuggestions(
+            ai_used=False, title=None, experience_min=lo, experience_max=hi, work_mode=None,
+            must_have=[], nice_to_have=skills_in(body.description), locations=[],
+            education=[], certifications=[], fairness_flags=flags, unmatched=[])
+    assert isinstance(raw, JdParse)
+    unmatched: list[str] = []
+    must = _resolve_skills(raw.must_have, unmatched)
+    nice = [k for k in _resolve_skills(raw.nice_to_have, unmatched)
+            if k.id not in {m.id for m in must}]
+    places: list[Place] = []
+    for label in raw.locations[:20]:
+        hit = taxonomy.search_places(label, 1)
+        if not hit:
+            unmatched.append(label)
+        elif hit[0].id not in {p.id for p in places}:
+            places.append(hit[0])
+    # An AI flag counts only when its words are really in the text (§7.4 spirit).
+    said = f"{body.title}\n{body.description}".lower()
+    for f in raw.fairness_flags:
+        if f.text.strip() and f.text.lower() in said \
+                and not any(x.text.lower() == f.text.lower() for x in flags):
+            flags.append(FairnessFlag(text=f.text, attribute=f.attribute))
+
+    def years(v: float | None) -> float | None:
+        return None if v is None or not 0 <= v <= 60 else v
+
+    ai_lo, ai_hi = years(raw.experience_min), years(raw.experience_max)
+    if ai_lo is None and ai_hi is None:
+        ai_lo, ai_hi = lo, hi
+    if ai_lo is not None and ai_hi is not None and ai_hi < ai_lo:
+        ai_hi = None
+    return JdSuggestions(
+        ai_used=True, title=(raw.title or "").strip()[:200] or None, experience_min=ai_lo,
+        experience_max=ai_hi, work_mode=raw.work_mode, must_have=must, nice_to_have=nice,
+        locations=places, education=[x[:120] for x in raw.education if x.strip()][:5],
+        certifications=[x[:120] for x in raw.certifications if x.strip()][:5],
+        fairness_flags=flags, unmatched=unmatched[:20])
 
 def estimate(tenant_id: UUID, n: int) -> Estimate:
     """Upper bound: the AI reads at most 2N candidates, BATCH at a time."""

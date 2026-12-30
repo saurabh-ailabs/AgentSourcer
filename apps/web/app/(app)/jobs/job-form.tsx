@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
+import { JdSuggest } from "./jd-suggest";
 
 type Job = Schemas["Job"];
 type JobIn = Schemas["JobIn"];
@@ -25,7 +26,7 @@ const MODES = ["onsite", "hybrid", "remote"] as const;
 // shortcut: a fixed list of launch-region currencies; take the workspace default when it's in /me.
 const CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED"];
 
-type Draft = {
+export type Draft = {
   title: string;
   title_id: string | null;
   description: string;
@@ -293,6 +294,7 @@ export function JobForm({
                   {shown.description}
                 </p>
               )}
+              {!readOnly && <JdSuggest draft={draft} onApply={setDraft} />}
             </div>
             <h2 className={`${label} mt-2`}>{t("sections.skills")}</h2>
             <MultiPicker id="job-must" label={f("must")} placeholder={f("skillsPlaceholder")} values={draft.must} onChange={(must) => set({ must })} search={notIn(draft.nice)} disabled={readOnly} />

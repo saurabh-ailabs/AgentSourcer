@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.modules.taxonomy.schemas import Place
+from app.modules.taxonomy.schemas import Place, Skill
 
 Status = Literal["queued", "running", "paused", "completed", "cancelled", "failed"]
 Decision = Literal["pending", "accepted", "rejected", "saved"]
@@ -35,9 +35,31 @@ class FairnessFlag(BaseModel):
     attribute: str
 
 
+
+class JdIn(BaseModel):
+    title: str = Field(default="", max_length=200)
+    description: str = Field(min_length=1, max_length=50_000)
+
+
+class JdSuggestions(BaseModel):
+    """What a job description says, for the recruiter to pick into the job form (§3).
+    Nothing is saved. Without AI only skills and years come back (word match)."""
+    ai_used: bool
+    title: str | None
+    experience_min: float | None
+    experience_max: float | None
+    work_mode: Literal["onsite", "hybrid", "remote"] | None
+    must_have: list[Skill]
+    nice_to_have: list[Skill]
+    locations: list[Place]
+    education: list[str]
+    certifications: list[str]
+    fairness_flags: list[FairnessFlag]
+    unmatched: list[str]  # names the AI gave that aren't in the skill or city lists
+
 class Brief(BaseModel):
-    """What a run searches for (§3.3), built from the job's own fields for now.
-    shortcut: no jd.parse yet (AI reading the description); the job form is the editor."""
+    """What a run searches for (§3.3), built from the job's own fields. jd.parse only suggests
+    values for those fields (JdSuggestions); the job form is the editor."""
     title: str
     title_id: UUID | None
     alternatives: list[str]

@@ -1549,6 +1549,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/parse-description": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Description
+         * @description Suggestions for the job form from its description; nothing is saved.
+         */
+        post: operations["parse_description_jobs_parse_description_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/{job_id}/sourcing": {
         parameters: {
             query?: never;
@@ -2104,8 +2124,8 @@ export interface components {
         };
         /**
          * Brief
-         * @description What a run searches for (§3.3), built from the job's own fields for now.
-         *     shortcut: no jd.parse yet (AI reading the description); the job form is the editor.
+         * @description What a run searches for (§3.3), built from the job's own fields. jd.parse only suggests
+         *     values for those fields (JdSuggestions); the job form is the editor.
          */
         Brief: {
             /** Title */
@@ -2926,6 +2946,47 @@ export interface components {
             has_account: boolean;
             /** Full Name */
             full_name: string;
+        };
+        /** JdIn */
+        JdIn: {
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Description */
+            description: string;
+        };
+        /**
+         * JdSuggestions
+         * @description What a job description says, for the recruiter to pick into the job form (§3).
+         *     Nothing is saved. Without AI only skills and years come back (word match).
+         */
+        JdSuggestions: {
+            /** Ai Used */
+            ai_used: boolean;
+            /** Title */
+            title: string | null;
+            /** Experience Min */
+            experience_min: number | null;
+            /** Experience Max */
+            experience_max: number | null;
+            /** Work Mode */
+            work_mode: ("onsite" | "hybrid" | "remote") | null;
+            /** Must Have */
+            must_have: components["schemas"]["Skill"][];
+            /** Nice To Have */
+            nice_to_have: components["schemas"]["Skill"][];
+            /** Locations */
+            locations: components["schemas"]["Place"][];
+            /** Education */
+            education: string[];
+            /** Certifications */
+            certifications: string[];
+            /** Fairness Flags */
+            fairness_flags: components["schemas"]["FairnessFlag"][];
+            /** Unmatched */
+            unmatched: string[];
         };
         /** Job */
         Job: {
@@ -7646,6 +7707,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_description_jobs_parse_description_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JdIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JdSuggestions"];
+                };
             };
             /** @description Validation Error */
             422: {
