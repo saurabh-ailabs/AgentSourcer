@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { CheckIcon, CircleDashedIcon, CircleHelpIcon, XIcon } from "lucide-react";
+import { CheckIcon, CircleDashedIcon, CircleHelpIcon, LoaderIcon, SparklesIcon, XIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { cn } from "cn";
 
@@ -42,11 +42,18 @@ export function MatchScore({ match, className }: { match: Score | null | undefin
   const total = match.coverage.length;
   const have = match.coverage.filter((c) => c.status === "present").length;
   return (
-    <span className={cn("inline-flex items-baseline gap-1.5", className)} title={match.from_sourcing ? t("fromSourcing") : t("fromRules")}>
+    <span className={cn("inline-flex flex-wrap items-baseline gap-x-1.5", className)} title={match.ai ? t("fromAi") : match.from_sourcing ? t("fromSourcing") : t("fromRules")}>
+      {match.ai && <SparklesIcon className="size-3.5 self-center text-ai" aria-label={t("aiMark")} />}
       <span className="text-base font-semibold tabular-nums" aria-label={t("aria", { score: match.score })}>
         {match.score}
       </span>
       {total > 0 && <span className="text-xs text-muted-foreground">{t("must", { have, total })}</span>}
+      {match.explaining && (
+        <span className="inline-flex items-center gap-1 text-xs text-ai">
+          <LoaderIcon className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+          {t("explaining")}
+        </span>
+      )}
     </span>
   );
 }

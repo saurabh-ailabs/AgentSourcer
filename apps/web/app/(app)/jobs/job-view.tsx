@@ -39,7 +39,7 @@ const DOT: Record<StageColor, string> = {
 };
 
 // The job page: read by default, Edit swaps in the form (Figma "Job · view" / "Job · edit").
-export function JobView({ job: initial, history, updated, events, candidates, canMove, tab: startTab, view: startView, ...lists }: Lists & { job: Job; history: JobHistoryItem[]; updated: string; events: Schemas["Event"][]; candidates: Schemas["JobCandidate"][] | null; canMove: boolean; tab?: string | string[]; view?: string | string[] }) {
+export function JobView({ job: initial, history, updated, events, candidates, canMove, canExplain, tab: startTab, view: startView, ...lists }: Lists & { job: Job; history: JobHistoryItem[]; updated: string; events: Schemas["Event"][]; candidates: Schemas["JobCandidate"][] | null; canMove: boolean; canExplain: boolean; tab?: string | string[]; view?: string | string[] }) {
   const t = useTranslations("jobs");
   const v = useTranslations("jobs.view");
   const locale = useLocale();
@@ -261,7 +261,7 @@ export function JobView({ job: initial, history, updated, events, candidates, ca
             </div>
           </div>
         )}
-        {tab === "candidates" && <JobCandidates job={job} entries={entries} setEntries={updateEntries} canMove={canMove} view={view} setView={setView} />}
+        {tab === "candidates" && <JobCandidates job={job} entries={entries} setEntries={updateEntries} canMove={canMove} canExplain={canExplain} view={view} setView={setView} />}
         {tab === "sourcing" && <JobSourcing jobId={job.id} runOpen={runOpen} setRunOpen={setRunOpen} onAccepted={() => void reloadEntries()} />}
         {tab === "dashboard" && <EmptyState icon={ChartColumnIcon} title={v("dashboardTitle")} body={v("dashboardBody")} />}
         {tab === "activity" && <Activity items={history} />}

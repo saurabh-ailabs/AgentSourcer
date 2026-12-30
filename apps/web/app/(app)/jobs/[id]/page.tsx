@@ -21,5 +21,5 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
   // Dates in the person's own timezone, formatted here so server and browser agree.
   const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: me.profile?.timezone ?? undefined });
   const items = (history.data ?? []).map((e) => ({ ...e, when: fmt.format(new Date(e.at)) }));
-  return <JobView job={job.data} history={items} updated={fmt.format(new Date(job.data.updated_at))} events={events.data ?? []} candidates={candidates.data ?? null} canMove={me.permissions.includes("pipeline.move")} tab={tab} view={view} {...lists} me={me.user.id} canSeePay={job.data.salary_visible} />;
+  return <JobView job={job.data} history={items} updated={fmt.format(new Date(job.data.updated_at))} events={events.data ?? []} candidates={candidates.data ?? null} canMove={me.permissions.includes("pipeline.move")} canExplain={me.permissions.includes("sourcing.run")} tab={tab} view={view} {...lists} me={me.user.id} canSeePay={job.data.salary_visible} />;
 }

@@ -972,7 +972,27 @@
       "coverage": "Must-have skills for {job}",
       "min": "Match score",
       "any": "Any",
-      "atLeast": "{score} or higher"
+      "atLeast": "{score} or higher",
+      "fromAi": "Ranked and explained by AI, with evidence checked",
+      "aiMark": "AI explained",
+      "explaining": "AI reviewing…",
+      "reasons": "Why they fit",
+      "concerns": "Worth checking"
+    },
+    "explain": {
+      "button": "Explain with AI",
+      "running": "AI reviewing…",
+      "title": "Explain matches with AI",
+      "body": "AI reads each candidate's skills and experience (no names, contacts or personal details), ranks how well they fit this job and explains why.",
+      "count": "{count, plural, one {# candidate} other {# candidates}} in this job. Anyone already explained and unchanged is skipped.",
+      "noAi": "No AI provider is set for this workspace. Add a key in Settings → AI.",
+      "never": "The AI never moves or rejects anyone: you decide. Scores update here as it finishes.",
+      "costTitle": "Cost (visible to the platform admin only)",
+      "cost": "Up to {cost} of AI use.",
+      "start": "Explain",
+      "queued": "AI is reviewing {count, plural, one {# candidate} other {# candidates}}",
+      "upToDate": "Everyone is already explained",
+      "error": "Couldn't start. Try again in a moment."
     }
   },
   "ai": {

@@ -4374,6 +4374,102 @@
         }
       }
     },
+    "/jobs/{job_id}/explain": {
+      "get": {
+        "tags": [
+          "sourcing"
+        ],
+        "summary": "Explain Estimate",
+        "description": "Before \"Explain with AI\": whether AI is set up and how many people it would read\n(the cost only for the platform admin).",
+        "operationId": "explain_estimate_jobs__job_id__explain_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Estimate"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "sourcing"
+        ],
+        "summary": "Explain",
+        "description": "AI ranks and explains people already in the job, in the background. 409 no_ai.",
+        "operationId": "explain_jobs__job_id__explain_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExplainIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplainOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/jobs/{job_id}/sourcing/runs": {
       "post": {
         "tags": [
@@ -6873,6 +6969,42 @@
         ],
         "title": "ExperienceRow"
       },
+      "ExplainIn": {
+        "properties": {
+          "candidate_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Ids"
+          }
+        },
+        "type": "object",
+        "title": "ExplainIn",
+        "description": "Who to explain; None = everyone in the job."
+      },
+      "ExplainOut": {
+        "properties": {
+          "queued": {
+            "type": "integer",
+            "title": "Queued"
+          }
+        },
+        "type": "object",
+        "required": [
+          "queued"
+        ],
+        "title": "ExplainOut"
+      },
       "FairnessFlag": {
         "properties": {
           "text": {
@@ -8304,6 +8436,32 @@
           "from_sourcing": {
             "type": "boolean",
             "title": "From Sourcing"
+          },
+          "ai": {
+            "type": "boolean",
+            "title": "Ai",
+            "default": false
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "default": []
+          },
+          "concerns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Concerns",
+            "default": []
+          },
+          "explaining": {
+            "type": "boolean",
+            "title": "Explaining",
+            "default": false
           }
         },
         "type": "object",
