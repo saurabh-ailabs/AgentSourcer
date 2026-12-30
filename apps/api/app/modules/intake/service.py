@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.tenant import tenant_session
 from app.modules.bank import service as bank
 from app.modules.bank.schemas import CandidateIn, Duplicate, DuplicateRules
+from app.modules.compliance import service as compliance
 from app.modules.identity import service as identity
 from app.modules.identity.service import Conflict, CurrentSession, Forbidden, NotFound
 from app.modules.intake import imports, resumes, talent
@@ -35,6 +36,7 @@ process_resume = resumes.process
 review_resume = resumes.review
 confirm_resume = resumes.confirm
 dismiss_resume = resumes.set_dismissed
+forget_candidate = resumes.forget
 
 # Excel / CSV import, kept in imports.py.
 start_import = imports.start
@@ -115,6 +117,7 @@ def add_to_job(current: CurrentSession, job_id: UUID, body: AddCandidate) -> Job
             source = "bank"
         else:
             assert body.candidate
+            compliance.check(s, body.candidate)
             found = bank.find_duplicates(s, body.candidate)
             # Same email, phone or profile link is the same person: add them, don't copy.
             if found and (not body.keep_separate or any(d.reason != "name" for d in found)):

@@ -2,13 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { BriefcaseIcon, DownloadIcon, FileTextIcon, LinkIcon, LockIcon, MailIcon, PhoneIcon, SparklesIcon } from "lucide-react";
+import { BriefcaseIcon, DownloadIcon, FileTextIcon, LinkIcon, LockIcon, MailIcon, PhoneIcon, ShieldCheckIcon, SparklesIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { placeLabel } from "@/components/location-fields";
+import { FormSheet } from "@/components/form-sheet";
 import { CoverageChips, MatchScore } from "@/components/match-score";
 import { PageHeader } from "@/components/page-header";
+import { RowMenu } from "@/components/row-menu";
 import { StageChip } from "@/components/stage-chip";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -18,9 +21,15 @@ import { api } from "@/lib/api";
 type Candidate = Schemas["CandidateDetail"];
 
 // A candidate's profile (PRD §6.5): who they are, how to reach them (when allowed), their
-// work history and resumes, their jobs and the team's notes. AI summary and activity come later.
-export function CandidateView({ candidate, canNote, timezone }: { candidate: Candidate; canNote: boolean; timezone: string }) {
+// work history and resumes, their jobs and the team's notes, where the profile came from, and
+// the privacy actions (export, permanent delete). AI summary and activity come later.
+export function CandidateView({ candidate, canNote, canPrivacy, timezone }: { candidate: Candidate; canNote: boolean; canPrivacy: boolean; timezone: string }) {
   const t = useTranslations("candidates");
+  const p = useTranslations("candidates.privacy");
+  const src = useTranslations("sourcing.source");
+  const router = useRouter();
+  const [deleting, setDeleting] = useState(false);
+  const [deletePending, setDeletePending] = useState(false);
   const nav = useTranslations("nav");
   const m = useTranslations("candidates.match");
   const locale = useLocale();
@@ -48,6 +57,30 @@ export function CandidateView({ candidate, canNote, timezone }: { candidate: Can
     window.location.assign(data.url);
   }
 
+  // A subject access request: everything held on them, as a JSON file.
+  async function exportData() {
+    const { data } = await api.GET("/candidates/{candidate_id}/export", { params: { path: { candidate_id: candidate.id } } });
+    if (!data) return toast.error(t("errors.generic"));
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: `candidate-${candidate.id}.json` });
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(p("exported"));
+  }
+
+  async function remove(e: React.FormEvent) {
+    e.preventDefault();
+    setDeletePending(true);
+    const { response } = await api.DELETE("/candidates/{candidate_id}", { params: { path: { candidate_id: candidate.id } } });
+    setDeletePending(false);
+    if (!response.ok) return toast.error(response.status === 403 ? p("forbidden") : t("errors.generic"));
+    toast.success(p("deleted", { name: candidate.full_name }));
+    router.push("/candidates");
+  }
+
+  // Legal basis follows how they reached the workspace (PRD §9.5).
+  const basis = ["sourcing", "bank"].includes(candidate.origin) ? "public" : ["careers", "job_board"].includes(candidate.origin) ? "applied" : "team";
+
   async function addNote(e: React.FormEvent) {
     e.preventDefault();
     if (!note.trim()) return;
@@ -61,7 +94,28 @@ export function CandidateView({ candidate, canNote, timezone }: { candidate: Can
 
   return (
     <>
-      <PageHeader title={candidate.full_name} parent={{ href: "/candidates", label: nav("candidates") }} />
+      <PageHeader
+        title={candidate.full_name}
+        parent={{ href: "/candidates", label: nav("candidates") }}
+        action={
+          canPrivacy && (
+            <RowMenu
+              name={candidate.full_name}
+              items={[
+                { label: p("export"), onSelect: () => void exportData() },
+                { label: p("delete"), onSelect: () => setDeleting(true), destructive: true },
+              ]}
+            />
+          )
+        }
+      />
+      <FormSheet open={deleting} onOpenChange={setDeleting} title={p("deleteTitle", { name: candidate.full_name })} description={p("deleteBody")} submitLabel={p("deleteConfirm")} pending={deletePending} destructive onSubmit={remove}>
+        <ul className="grid list-disc gap-1 ps-5 text-sm">
+          <li>{p("deleteWhat")}</li>
+          <li>{p("deleteBlock")}</li>
+          <li>{p("deleteExport")}</li>
+        </ul>
+      </FormSheet>
       <div className="grid gap-4 p-4 md:p-5 xl:p-6">
         <p className="flex flex-wrap gap-x-1.5 text-sm text-muted-foreground">
           {[...meta, t(`origin.${candidate.origin}`)].map((part, i) => (
@@ -285,6 +339,30 @@ export function CandidateView({ candidate, canNote, timezone }: { candidate: Can
                 </ul>
               ) : (
                 <p className="text-sm text-muted-foreground">{t("noLinks")}</p>
+              )}
+            </Card>
+            <Card title={p("sourceTitle")}>
+              <p className="flex items-start gap-2 text-sm">
+                <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span>
+                  <span className="font-medium">{t(`origin.${candidate.origin}`)}</span> · {p(`basis.${basis}`)}
+                </span>
+              </p>
+              {candidate.sources.length > 0 && (
+                <ul className="grid gap-1">
+                  {candidate.sources.map((s, i) => (
+                    <li key={i} className="text-sm text-muted-foreground">
+                      {s.url ? (
+                        <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground hover:underline">
+                          {src.has(s.connector_key) ? src(s.connector_key as "github") : s.connector_key}
+                        </a>
+                      ) : (
+                        <span className="font-medium text-foreground">{src.has(s.connector_key) ? src(s.connector_key as "github") : s.connector_key}</span>
+                      )}{" "}
+                      · {p("foundOn", { date: day.format(new Date(s.fetched_at)) })}
+                    </li>
+                  ))}
+                </ul>
               )}
             </Card>
           </div>

@@ -28,6 +28,7 @@ from app.core import crypto, files
 from app.core.tenant import tenant_session
 from app.modules.bank import service as bank
 from app.modules.bank.schemas import CandidateIn
+from app.modules.compliance import service as compliance
 from app.modules.identity import service as identity
 from app.modules.identity.service import Conflict, CurrentSession, Forbidden, NotFound
 from app.modules.intake.resumes import _place_id
@@ -453,6 +454,7 @@ def run(current: CurrentSession, import_id: UUID) -> ImportJob:
 _MESSAGES = {"required": "missing", "invalid": "not valid", "unknown_job": "no such job in the"
              " event", "ambiguous_job": "two jobs in the event have this title",
              "job_closed": "the job is closed", "already_in_job": "already in the job"}
+_BLOCKED = "blocked: this person asked to be removed"
 
 
 def _error_file(row: Any, headers: list[str], failed: list[tuple[list[str], list[str]]]) -> bytes:
@@ -501,6 +503,11 @@ def _import(tenant_id: UUID, import_id: UUID, row: Any, rows: list[tuple[int, li
                 if errs or candidate is None:
                     failed.append((cells, [f"{e.field}: {_MESSAGES.get(e.code, e.code)}"
                                            for e in errs]))
+                    if i >= start_at:
+                        done_here["failed"] += 1
+                    continue
+                if compliance.blocked(s, candidate):  # one blocked row mustn't stop the rest
+                    failed.append((cells, [_BLOCKED]))
                     if i >= start_at:
                         done_here["failed"] += 1
                     continue

@@ -835,6 +835,12 @@ def in_any_pipeline(s: Session, candidate_id: UUID) -> bool:
                                " WHERE candidate_id = :c)"), {"c": candidate_id}).scalar())
 
 
+def forget_candidate(s: Session, candidate_id: UUID) -> None:
+    """Permanent delete (PRD §9.5): their pipeline entries, with stage moves and notes."""
+    s.execute(text("DELETE FROM workspace.pipeline_entries WHERE candidate_id = :c"),
+              {"c": candidate_id})
+
+
 def add_note(s: Session, current: CurrentSession, candidate_id: UUID, body: str) -> Note:
     note_id = uuid7()
     s.execute(text("INSERT INTO workspace.notes (id, tenant_id, candidate_id, author_id, body)"

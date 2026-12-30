@@ -27,6 +27,7 @@ from app.modules.bank.schemas import (
     History,
     SkillRow,
 )
+from app.modules.compliance import service as compliance
 from app.modules.identity import service as identity
 from app.modules.identity.service import Conflict, CurrentSession, Forbidden, NotFound
 from app.modules.intake import parse
@@ -289,6 +290,12 @@ def process(tenant_id: UUID, parse_id: UUID) -> None:
             return
 
 
+def forget(s: Session, candidate_id: UUID) -> list[UUID]:
+    """Permanent delete (PRD §9.5): the candidate's parse results; returns their files."""
+    return list(s.execute(text("DELETE FROM intake.resume_parses WHERE candidate_id = :c"
+                               " RETURNING file_id"), {"c": candidate_id}).scalars())
+
+
 def _candidate_in(x: dict[str, Any], contacts: dict[str, str | None]) -> CandidateIn:
     return CandidateIn(full_name=x["full_name"] or "", email=contacts["email"],
                        phone=contacts["phone"], current_title=x["current_title"],
@@ -298,6 +305,7 @@ def _candidate_in(x: dict[str, Any], contacts: dict[str, str | None]) -> Candida
 
 def _create(s: Session, current: CurrentSession, row: Any, candidate: CandidateIn,
             extracted: dict[str, Any], reviewed: bool) -> PipelineEntry:
+    compliance.check(s, candidate)  # the auto path catches the Conflict and leaves it for review
     candidate_id = bank.create_candidate(s, current, candidate, "resume")
     bank.add_history(s, row.tenant_id, candidate_id,
                      History.model_validate(extracted.get("history", {})))

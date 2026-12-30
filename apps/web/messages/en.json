@@ -155,7 +155,8 @@
     "roles": "Roles",
     "ai": "AI",
     "duplicates": "Duplicates",
-    "sources": "Sources"
+    "sources": "Sources",
+    "privacy": "Privacy"
   },
   "people": {
     "invite": "Invite people",
@@ -846,7 +847,8 @@
       "job_closed": "This job is closed, so no one new can join it.",
       "invalid_stage": "That stage isn't part of this job's process. Reload and try again.",
       "duplicate": "This person may already be in your candidates.",
-      "not_reviewable": "This resume was already handled."
+      "not_reviewable": "This resume was already handled.",
+      "suppressed": "This person asked to be removed, so they can't be added again. An admin can lift the block in Settings → Privacy."
     },
     "years": "{count, plural, one {# year} other {# years}}",
     "at": " at ",
@@ -993,6 +995,26 @@
       "queued": "AI is reviewing {count, plural, one {# candidate} other {# candidates}}",
       "upToDate": "Everyone is already explained",
       "error": "Couldn't start. Try again in a moment."
+    },
+    "privacy": {
+      "export": "Export data",
+      "delete": "Delete permanently",
+      "exported": "Data exported. Send the file to the person who asked.",
+      "deleteTitle": "Delete {name} permanently?",
+      "deleteBody": "Use this when the person asks to be deleted. It can't be undone.",
+      "deleteWhat": "Their profile, contact details, resumes, jobs, notes and matches are removed for good.",
+      "deleteBlock": "Their email, phone and profile links are blocked, so no upload, import or sourcing run adds them again.",
+      "deleteExport": "If they also asked for a copy of their data, export it first.",
+      "deleteConfirm": "Delete permanently",
+      "deleted": "{name} was deleted and blocked from being added again.",
+      "forbidden": "Only an admin with access to the whole workspace can do this.",
+      "sourceTitle": "Source",
+      "foundOn": "found {date}",
+      "basis": {
+        "public": "public professional profile (legitimate interest). Say where you found them when you first contact them.",
+        "applied": "they applied (consent).",
+        "team": "shared with your team, who is responsible for the legal basis."
+      }
     }
   },
   "ai": {
@@ -1577,5 +1599,63 @@
     "errors": {
       "generic": "Something went wrong. Try again in a moment."
     }
+  },
+  "privacy": {
+    "title": "Privacy",
+    "body": "People can ask to see, export or delete their data. Export and delete from a candidate's profile; each request is logged here.",
+    "noAccessTitle": "Only admins can see this",
+    "noAccessBody": "You need data export access to the whole workspace. Ask a Tenant admin.",
+    "blocksTitle": "Block list",
+    "blocksBody": "Blocked people can't be added by hand, upload, import or sourcing. Only a secure fingerprint is kept, so the value itself isn't shown.",
+    "kindLabel": "Block by",
+    "kind": {
+      "email": "Email",
+      "phone": "Phone",
+      "url": "Profile link"
+    },
+    "valueLabel": "Value",
+    "valuePlaceholder": {
+      "email": "name@example.com",
+      "phone": "+91 98765 43210",
+      "url": "linkedin.com/in/…"
+    },
+    "add": "Block",
+    "added": "Blocked. They can't be added from now on.",
+    "remove": "Unblock",
+    "removed": "Unblocked. They can be added again.",
+    "reason": {
+      "deleted": "Deleted on request",
+      "requested": "Blocked by hand"
+    },
+    "platform": "Platform-wide",
+    "byOn": "{name} · {date}",
+    "noBlocks": "No one is blocked.",
+    "requestsTitle": "Request log",
+    "requestsBody": "Each export and delete, with who did it and when. It holds no personal details.",
+    "noRequests": "No requests yet.",
+    "type": {
+      "access": "Access",
+      "export": "Export",
+      "delete": "Delete"
+    },
+    "status": {
+      "received": "Received",
+      "verifying": "Verifying",
+      "in_progress": "In progress",
+      "completed": "Done",
+      "rejected": "Rejected"
+    },
+    "col": {
+      "type": "Request",
+      "status": "Status",
+      "when": "Done",
+      "by": "By"
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again in a moment.",
+      "invalid": "Enter a valid value."
+    },
+    "unblockTitle": "Unblock this person?",
+    "unblockBody": "They could be added again by hand, upload, import or sourcing. Only a fingerprint is kept, so you'd need their details to block them again."
   }
 }

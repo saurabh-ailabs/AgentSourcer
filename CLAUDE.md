@@ -55,6 +55,7 @@ uv run --directory apps/api python -m app.modules.taxonomy.load_onet    # job ti
 uv run --directory apps/api python -m app.modules.taxonomy.load_esco <folder>  # skills + occupations from unzipped ESCO CSVs (en, ar, fr, de, es; ESCO emails the download link)
 uv run --directory apps/api uvicorn app.main:app --reload
 uv run --directory apps/api celery -A app.workers worker -l info   # add --pool=solo on Windows; parses uploaded resumes
+uv run --directory apps/api celery -A app.workers beat -l info     # nightly jobs (retention purge, 03:00)
 uv run --directory apps/api pytest -q                # needs docker compose up; rebuilds the app_test database
 uv run --directory apps/api ruff check . && uv run --directory apps/api mypy
 pnpm install

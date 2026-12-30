@@ -24,6 +24,7 @@ from uuid_utils.compat import uuid7
 from app.core.tenant import tenant_session
 from app.modules.bank import service as bank
 from app.modules.bank.schemas import BankFilter, PoolProfile
+from app.modules.compliance import service as compliance
 from app.modules.connectors import service as connectors
 from app.modules.connectors.schemas import QuerySkill, SearchQuery
 from app.modules.identity import service as identity
@@ -480,6 +481,8 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
         pool = bank.sourcing_pool(s, skill_ids=skill_ids + related, terms=terms,
                                   exclude=workspace.job_candidate_ids(s, r.job_id) + seen,
                                   shared=shares)
+        ok = compliance.allowed_profiles(s, [p.profile_id for p in pool if not p.candidate_id])
+        pool = [p for p in pool if p.candidate_id or p.profile_id in ok]  # blocked people
         skip = set(workspace.job_candidate_ids(s, r.job_id)) | set(seen)
     counts = {"bank_found": len(pool)}
     _step(tenant_id, run_id, "bank_searched", counts)
@@ -508,6 +511,7 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
         counts["external_found"] = len(found)
         counts |= {f"from_{k}": v for k, v in per.items()}
         with tenant_session(tenant_id) as s:
+            found = compliance.allowed_external(s, found)
             stored = bank.store_external(s, tenant_id, r.started_by, found, shares)
             extra = bank.pool_of(s, list({x.candidate_id for x in stored if x.candidate_id
                                           not in skip and x.candidate_id not in

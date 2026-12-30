@@ -33,6 +33,7 @@ export function FormSheet({
   disabled = false,
   hideCancel = false,
   wide = false,
+  destructive = false,
   onSubmit,
   children,
 }: {
@@ -45,6 +46,7 @@ export function FormSheet({
   disabled?: boolean;
   hideCancel?: boolean;
   wide?: boolean; // for side-by-side content such as comparing two records
+  destructive?: boolean; // the submit can't be undone (a permanent delete)
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
   children: React.ReactNode;
 }) {
@@ -68,7 +70,7 @@ export function FormSheet({
                 {t("cancel")}
               </Button>
             )}
-            <Button type="submit" disabled={pending || disabled}>
+            <Button type="submit" variant={destructive ? "destructive" : "primary"} disabled={pending || disabled}>
               {pending && <Loader2Icon className="animate-spin" aria-hidden />}
               {submitLabel}
             </Button>

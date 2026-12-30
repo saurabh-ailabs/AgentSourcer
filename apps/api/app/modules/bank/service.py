@@ -34,6 +34,7 @@ from app.modules.bank.schemas import (
     EducationRow,
     ExperienceRow,
     ExternalProfile,
+    Forgotten,
     History,
     Link,
     LinkKind,
@@ -44,6 +45,7 @@ from app.modules.bank.schemas import (
     ResumeFile,
     RuleField,
     SkillRow,
+    SourceRecord,
     Stored,
     Tag,
     TagChange,
@@ -419,7 +421,10 @@ def get_candidate(s: Session, candidate_id: UUID, reveal_contacts: bool) -> Cand
         origin=r.origin, created_at=r.created_at, has_contact=bool(points),
         contacts=[Contact(kind=p.kind, value=crypto.decrypt(p.kind, p.value_encrypted, p.key_id))
                   for p in points] if reveal_contacts else None,
-        links=[Link(kind=x.kind, url=x.url) for x in links])
+        links=[Link(kind=x.kind, url=x.url) for x in links],
+        sources=[SourceRecord(**x._mapping) for x in s.execute(text(
+            "SELECT connector_key, url, fetched_at FROM bank.source_records WHERE profile_id = :p"
+            " ORDER BY fetched_at DESC"), {"p": r.profile_id})])
 
 
 # --- Work history and resume files ---------------------------------------------------------
@@ -865,3 +870,74 @@ def pool_of(s: Session, candidate_ids: list[UUID]) -> list[PoolProfile]:
     rows = s.execute(text("SELECT id, profile_id, notice_period_days FROM bank.candidates"
                           " WHERE id = ANY(:ids)"), {"ids": candidate_ids}).all()
     return _pool.profiles(s, {r.profile_id: (r.id, r.notice_period_days) for r in rows})
+
+
+# --- Privacy requests and clean-up (PRD §9.5, DATA_MODEL §15) -------------------------------
+
+def url_key(url: str) -> tuple[str, bytes]:
+    return "url", crypto.lookup_hash("url", normalize_url(url)[1])
+
+
+def lookup_key(s: Session, kind: str, value: str) -> tuple[str, bytes]:
+    """(kind, HMAC) of one email, phone or profile link, normalised like stored ones."""
+    if kind == "url":
+        return url_key(value)
+    v = normalize_email(value) if kind == "email" else \
+        normalize_phone(value, identity.tenant_region(s))
+    return kind, crypto.lookup_hash(kind, v)
+
+
+def person_keys(s: Session, body: CandidateIn) -> list[tuple[str, bytes]]:
+    """(kind, HMAC) of the email, phone and profile links: what the block list holds."""
+    return [(k, crypto.lookup_hash(k, v)) for k, v in _contacts(s, body)] + \
+        [url_key(u) for u in body.links]
+
+
+def link_keys(s: Session, profile_ids: list[UUID]) -> dict[UUID, list[tuple[str, bytes]]]:
+    out: dict[UUID, list[tuple[str, bytes]]] = {}
+    for r in s.execute(text("SELECT profile_id, url_normalized FROM bank.profile_links"
+                            " WHERE profile_id = ANY(:ids)"), {"ids": profile_ids}):
+        out.setdefault(r.profile_id, []).append(
+            ("url", crypto.lookup_hash("url", r.url_normalized)))
+    return out
+
+
+def forget_candidate(s: Session, candidate_id: UUID) -> Forgotten:
+    """Delete the candidate and, when the workspace owns it, the profile with its contacts,
+    history, links and source records (all cascade). A common-bank profile stays: only this
+    workspace's link to it goes. Callers delete the files and pipeline rows first/after."""
+    r = s.execute(text("SELECT c.profile_id, p.tenant_id FROM bank.candidates c"
+                       " JOIN bank.profiles p ON p.id = c.profile_id WHERE c.id = :id"),
+                  {"id": candidate_id}).first()
+    if r is None:
+        raise NotFound
+    keys = [(x.kind, x.value_hmac) for x in s.execute(text(
+        "SELECT kind, value_hmac FROM bank.contact_points WHERE profile_id = :p"),
+        {"p": r.profile_id})] + link_keys(s, [r.profile_id]).get(r.profile_id, [])
+    file_ids = list(s.execute(text("SELECT file_id FROM bank.candidate_files"
+                                   " WHERE candidate_id = :c"), {"c": candidate_id}).scalars())
+    s.execute(text("DELETE FROM bank.candidates WHERE id = :id"), {"id": candidate_id})
+    if r.tenant_id is not None:  # shortcut: removing a common-bank profile is platform work
+        s.execute(text("DELETE FROM bank.profiles WHERE id = :p"), {"p": r.profile_id})
+    return Forgotten(keys=keys, file_ids=file_ids)
+
+
+def expired_sourced(s: Session) -> list[UUID]:
+    """Candidates found on public sources whose every source record is past its retention
+    date, with a profile the workspace owns and in no talent pool. The caller drops the
+    ones in a pipeline."""
+    return list(s.execute(text(
+        "SELECT c.id FROM bank.candidates c JOIN bank.profiles p ON p.id = c.profile_id"
+        " WHERE c.origin = 'sourcing' AND p.tenant_id IS NOT NULL"
+        " AND EXISTS (SELECT 1 FROM bank.source_records r WHERE r.profile_id = p.id)"
+        " AND NOT EXISTS (SELECT 1 FROM bank.source_records r WHERE r.profile_id = p.id"
+        "   AND r.retention_until >= current_date)"
+        " AND NOT EXISTS (SELECT 1 FROM bank.talent_pool_members m"
+        "   WHERE m.candidate_id = c.id)")).scalars())
+
+
+def clear_expired_raw(s: Session) -> None:
+    """Drop raw source payloads past their retention date; the source, link and date stay as
+    the record of where the profile came from. Runs in a tenant or the shared session."""
+    s.execute(text("UPDATE bank.source_records SET raw = '{}'"
+                   " WHERE retention_until < current_date AND raw <> '{}'"))

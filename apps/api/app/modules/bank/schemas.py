@@ -144,6 +144,13 @@ class ResumeFile(BaseModel):
     created_at: datetime
 
 
+class SourceRecord(BaseModel):
+    """Where a sourced profile came from (PRD §9.5: source and legal basis on the profile)."""
+    connector_key: str
+    url: str | None
+    fetched_at: datetime
+
+
 class Candidate(CandidateCard):
     owner_id: UUID
     origin: Origin
@@ -156,6 +163,7 @@ class Candidate(CandidateCard):
     history: History
     resumes: list[ResumeFile]  # newest first
     changes: list[Change]  # newest first
+    sources: list[SourceRecord] = []
 
 
 # --- Talent bank search (PRD §8.5, §6.6) ---------------------------------------------------
@@ -291,3 +299,9 @@ class Stored(BaseModel):
     candidate_id: UUID
     connector_key: str
     new: bool  # a profile created now (not one already in the bank)
+
+
+class Forgotten(BaseModel):
+    """What a permanent delete removed that callers still act on."""
+    keys: list[tuple[str, bytes]]  # (kind, HMAC) for the block list
+    file_ids: list[UUID]
