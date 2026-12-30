@@ -4,12 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { AlertTriangleIcon, BookmarkIcon, CheckCheckIcon, CheckIcon, CircleDashedIcon, CircleHelpIcon, LoaderIcon, SlidersHorizontalIcon, SparklesIcon, XIcon } from "lucide-react";
+import { AlertTriangleIcon, BookmarkIcon, CheckCheckIcon, CheckIcon, CircleDashedIcon, LoaderIcon, SlidersHorizontalIcon, SparklesIcon, XIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { cn } from "cn";
 import { EmptyState } from "@/components/empty-state";
 import { FormSheet } from "@/components/form-sheet";
 import { placeLabel } from "@/components/location-fields";
+import { CoverageChips } from "@/components/match-score";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -416,12 +417,6 @@ function BulkSheet({ pending, onClose, onAccept }: { pending: number; onClose: (
   );
 }
 
-const COVERAGE = {
-  present: { icon: CheckIcon, className: "border-success text-success" },
-  partial: { icon: CircleDashedIcon, className: "border-warning text-warning" },
-  missing: { icon: XIcon, className: "border-danger text-danger" },
-  unverified: { icon: CircleHelpIcon, className: "border-border text-muted-foreground" },
-} as const;
 
 function MatchCard({ m, onDecide }: { m: Match; onDecide: (d: Match["decision"]) => void }) {
   const t = useTranslations("sourcing");
@@ -446,20 +441,7 @@ function MatchCard({ m, onDecide }: { m: Match; onDecide: (d: Match["decision"])
           <span className="text-xs text-muted-foreground">{t("score")}</span>
         </p>
       </div>
-      {m.coverage.length > 0 && (
-        <ul aria-label={t("coverage")} className="flex flex-wrap gap-1.5">
-          {m.coverage.map((c) => {
-            const { icon: Icon, className } = COVERAGE[c.status];
-            return (
-              <li key={c.skill} title={c.evidence ?? undefined} className={cn("inline-flex items-center gap-1 rounded-md border bg-surface px-2 py-0.5 text-sm", className)}>
-                <Icon className="size-3.5 shrink-0" aria-hidden />
-                <span className="text-foreground">{c.skill}</span>
-                <span className="text-xs">{t(`status.${c.status}`)}</span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <CoverageChips coverage={m.coverage} label={t("coverage")} />
       {m.llm_score === null ? (
         <p className="text-xs text-muted-foreground">{t("noExplanation")}</p>
       ) : (

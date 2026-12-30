@@ -5881,7 +5881,7 @@
           },
           "entries": {
             "items": {
-              "$ref": "#/components/schemas/CandidateEntry"
+              "$ref": "#/components/schemas/ScoredEntry"
             },
             "type": "array",
             "title": "Entries"
@@ -5915,74 +5915,6 @@
           "notes"
         ],
         "title": "CandidateDetail"
-      },
-      "CandidateEntry": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "job_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Job Id"
-          },
-          "job_title": {
-            "type": "string",
-            "title": "Job Title"
-          },
-          "stage_name": {
-            "type": "string",
-            "title": "Stage Name"
-          },
-          "stage_color": {
-            "type": "string",
-            "enum": [
-              "slate",
-              "indigo",
-              "teal",
-              "sky",
-              "violet",
-              "pink",
-              "orange",
-              "lime"
-            ],
-            "title": "Stage Color"
-          },
-          "status_name": {
-            "type": "string",
-            "title": "Status Name"
-          },
-          "outcome": {
-            "type": "string",
-            "enum": [
-              "active",
-              "hired",
-              "rejected",
-              "withdrawn"
-            ],
-            "title": "Outcome"
-          },
-          "added_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Added At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "job_id",
-          "job_title",
-          "stage_name",
-          "stage_color",
-          "status_name",
-          "outcome",
-          "added_at"
-        ],
-        "title": "CandidateEntry",
-        "description": "One of a candidate's jobs, for their profile page."
       },
       "CandidateIn": {
         "properties": {
@@ -7955,6 +7887,16 @@
           },
           "candidate": {
             "$ref": "#/components/schemas/CandidateCard"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -7968,7 +7910,8 @@
           "source",
           "added_at",
           "stage_entered_at",
-          "candidate"
+          "candidate",
+          "match"
         ],
         "title": "JobCandidate"
       },
@@ -8341,6 +8284,37 @@
           "stages"
         ],
         "title": "JobProcess"
+      },
+      "JobScore": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageItem"
+            },
+            "type": "array",
+            "title": "Coverage"
+          },
+          "features": {
+            "$ref": "#/components/schemas/Features"
+          },
+          "from_sourcing": {
+            "type": "boolean",
+            "title": "From Sourcing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "coverage",
+          "features",
+          "from_sourcing"
+        ],
+        "title": "JobScore",
+        "description": "How well someone in a job's pipeline fits it (PRD \u00a76.5 Match insight). The rules score\n(free, always current), or the sourcing run's score for someone accepted from one."
       },
       "KeyIn": {
         "properties": {
@@ -10315,6 +10289,84 @@
         "type": "object",
         "title": "SavedSearchUpdate",
         "description": "Only the fields sent change."
+      },
+      "ScoredEntry": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "job_title": {
+            "type": "string",
+            "title": "Job Title"
+          },
+          "stage_name": {
+            "type": "string",
+            "title": "Stage Name"
+          },
+          "stage_color": {
+            "type": "string",
+            "enum": [
+              "slate",
+              "indigo",
+              "teal",
+              "sky",
+              "violet",
+              "pink",
+              "orange",
+              "lime"
+            ],
+            "title": "Stage Color"
+          },
+          "status_name": {
+            "type": "string",
+            "title": "Status Name"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "active",
+              "hired",
+              "rejected",
+              "withdrawn"
+            ],
+            "title": "Outcome"
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Added At"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "job_id",
+          "job_title",
+          "stage_name",
+          "stage_color",
+          "status_name",
+          "outcome",
+          "added_at",
+          "match"
+        ],
+        "title": "ScoredEntry"
       },
       "SharedBankAccess": {
         "properties": {

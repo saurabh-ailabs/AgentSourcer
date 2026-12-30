@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { BriefcaseIcon, DownloadIcon, FileTextIcon, LinkIcon, LockIcon, MailIcon, PhoneIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { placeLabel } from "@/components/location-fields";
+import { CoverageChips, MatchScore } from "@/components/match-score";
 import { PageHeader } from "@/components/page-header";
 import { StageChip } from "@/components/stage-chip";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ type Candidate = Schemas["CandidateDetail"];
 export function CandidateView({ candidate, canNote, timezone }: { candidate: Candidate; canNote: boolean; timezone: string }) {
   const t = useTranslations("candidates");
   const nav = useTranslations("nav");
+  const m = useTranslations("candidates.match");
   const locale = useLocale();
   const [notes, setNotes] = useState(candidate.notes);
   const [note, setNote] = useState("");
@@ -88,6 +90,17 @@ export function CandidateView({ candidate, canNote, timezone }: { candidate: Can
                         <span aria-hidden>·</span>
                         {t("addedOn", { date: day.format(new Date(e.added_at)) })}
                       </span>
+                      {e.match && (
+                        // Match insight (PRD §6.5): the fit for this job and the must-haves found.
+                        <div className="grid w-full gap-1.5">
+                          <p className="flex flex-wrap items-baseline gap-2 text-sm">
+                            <span className="text-muted-foreground">{m("label")}</span>
+                            <MatchScore match={e.match} />
+                            <span className="text-xs text-muted-foreground">{e.match.from_sourcing ? m("fromSourcing") : m("fromRules")}</span>
+                          </p>
+                          <CoverageChips coverage={e.match.coverage} label={m("coverage", { job: e.job_title })} />
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>
