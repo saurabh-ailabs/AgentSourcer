@@ -21,6 +21,9 @@ jobs:
       - run: uv run ruff check .
       - run: uv run mypy
       - run: uv run pytest -q
+      - name: Eval gates (rules only; the AI gates run by hand with --ai)
+        working-directory: .
+        run: uv run --project apps/api python -m evals.run
 
   web:
     runs-on: ubuntu-latest
