@@ -15,6 +15,8 @@ from app.modules.sourcing.schemas import (
     Estimate,
     ExplainIn,
     ExplainOut,
+    JdIn,
+    JdSuggestions,
     Match,
     MatchIds,
     Run,
@@ -26,6 +28,12 @@ from app.workers import explain_candidates, sourcing_run
 
 router = APIRouter(tags=["sourcing"])
 _DONE = {"completed", "cancelled", "failed"}
+
+
+@router.post("/jobs/parse-description")
+def parse_description(body: JdIn, current: Current) -> JdSuggestions:
+    """Suggestions for the job form from its description; nothing is saved."""
+    return sourcing.parse_description(current, body)
 
 
 @router.get("/jobs/{job_id}/sourcing")

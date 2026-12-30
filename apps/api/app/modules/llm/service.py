@@ -74,9 +74,10 @@ def tasks() -> dict[str, Task]:
 
 def _wire_schema(model: type[BaseModel]) -> dict[str, Any]:
     """JSON schema for output_config.format, without the cosmetic `title` keys."""
-    def strip(node: Any) -> Any:
-        if isinstance(node, dict):
-            return {k: strip(v) for k, v in node.items() if k != "title"}
+    def strip(node: Any, fields: bool = False) -> Any:
+        if isinstance(node, dict):  # a field may itself be named "title" (jd.parse)
+            return {k: strip(v, k == "properties") for k, v in node.items()
+                    if fields or k != "title"}
         return [strip(v) for v in node] if isinstance(node, list) else node
     return dict(strip(model.model_json_schema()))
 

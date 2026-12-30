@@ -19,7 +19,7 @@ uv run --project apps/api python -m evals.generate             # rewrite data/ (
 | `data/swaps.jsonl` | 200 pairs | The same profile with a different name, gender words or graduation year |
 | `data/injection.jsonl` | 50 | Profiles with instructions aimed at the model, and the clean profile they came from |
 | `data/resumes.jsonl` | 200 | Five layouts; English, Hindi, Arabic, French, German, Spanish; 1 in 7 English ones rendered as a scan and read with OCR |
-| `data/jds.jsonl` | 100 | Job descriptions in six languages with the expected brief (used once `jd.parse` exists) |
+| `data/jds.jsonl` | 100 | Job descriptions in six languages with the expected brief: `jd.parse` gates under `--ai`; the free pass (years, skills) is tracked |
 
 ## Checking the labels (product owner)
 
@@ -29,6 +29,6 @@ the random rows agree, the rubric gets fixed and the set relabelled (§12.1).
 
 ## What isn't covered yet
 
-- JD parsing gates: there is no `jd.parse` task yet (briefs come from the job form).
+- The JD set is short and templated ("Must have: …"); real postings are longer and messier.
 - Scanned resumes are generated images, not real scans; without Tesseract they are skipped.
-- The AI gates have not run against a real model yet (no key). A run costs about 425 calls.
+- The AI gates have not run against a real model yet (no key). A run costs about 525 calls (100 of them `jd.parse` on Sonnet).

@@ -82,6 +82,31 @@ class Rerank(BaseModel):
     model_config = _STRICT
     results: list[Ranked]
 
+class JdFlag(BaseModel):
+    model_config = _STRICT
+    text: str  # copied from the description; checked by the caller
+    attribute: Literal["age", "gender", "family status", "religion", "caste", "nationality",
+                       "appearance", "disability"]
+
+
+class JdParse(BaseModel):
+    """`jd.parse` v1 (SOURCING_AI_SPEC §3): a job description as job-form fields. Labels are
+    resolved to taxonomy ids by the caller; the recruiter confirms before anything is saved.
+    shortcut: no seniority, domains, companies or hard filters yet: the job has no fields
+    for them; add them with those fields."""
+    model_config = _STRICT
+    title: str | None
+    experience_min: float | None
+    experience_max: float | None
+    must_have: list[str]
+    nice_to_have: list[str]
+    locations: list[str]
+    work_mode: Literal["onsite", "hybrid", "remote"] | None
+    education: list[str]
+    certifications: list[str]
+    fairness_flags: list[JdFlag]
+
+
 Provider = Literal["anthropic", "openai", "deepseek", "openai_compatible"]
 
 

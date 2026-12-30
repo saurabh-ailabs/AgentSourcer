@@ -4365,6 +4365,48 @@
         }
       }
     },
+    "/jobs/parse-description": {
+      "post": {
+        "tags": [
+          "sourcing"
+        ],
+        "summary": "Parse Description",
+        "description": "Suggestions for the job form from its description; nothing is saved.",
+        "operationId": "parse_description_jobs_parse_description_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JdIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JdSuggestions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/jobs/{job_id}/sourcing": {
       "get": {
         "tags": [
@@ -5874,7 +5916,7 @@
           "fairness_flags"
         ],
         "title": "Brief",
-        "description": "What a run searches for (\u00a73.3), built from the job's own fields for now.\nshortcut: no jd.parse yet (AI reading the description); the job form is the editor."
+        "description": "What a run searches for (\u00a73.3), built from the job's own fields. jd.parse only suggests\nvalues for those fields (JdSuggestions); the job form is the editor."
       },
       "BriefLocation": {
         "properties": {
@@ -8244,6 +8286,150 @@
           "full_name"
         ],
         "title": "InviteDetails"
+      },
+      "JdIn": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Title",
+            "default": ""
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 50000,
+            "minLength": 1,
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "description"
+        ],
+        "title": "JdIn"
+      },
+      "JdSuggestions": {
+        "properties": {
+          "ai_used": {
+            "type": "boolean",
+            "title": "Ai Used"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "experience_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Min"
+          },
+          "experience_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Max"
+          },
+          "work_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "onsite",
+                  "hybrid",
+                  "remote"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Mode"
+          },
+          "must_have": {
+            "items": {
+              "$ref": "#/components/schemas/Skill"
+            },
+            "type": "array",
+            "title": "Must Have"
+          },
+          "nice_to_have": {
+            "items": {
+              "$ref": "#/components/schemas/Skill"
+            },
+            "type": "array",
+            "title": "Nice To Have"
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/Place"
+            },
+            "type": "array",
+            "title": "Locations"
+          },
+          "education": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Education"
+          },
+          "certifications": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Certifications"
+          },
+          "fairness_flags": {
+            "items": {
+              "$ref": "#/components/schemas/FairnessFlag"
+            },
+            "type": "array",
+            "title": "Fairness Flags"
+          },
+          "unmatched": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unmatched"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ai_used",
+          "title",
+          "experience_min",
+          "experience_max",
+          "work_mode",
+          "must_have",
+          "nice_to_have",
+          "locations",
+          "education",
+          "certifications",
+          "fairness_flags",
+          "unmatched"
+        ],
+        "title": "JdSuggestions",
+        "description": "What a job description says, for the recruiter to pick into the job form (\u00a73).\nNothing is saved. Without AI only skills and years come back (word match)."
       },
       "Job": {
         "properties": {

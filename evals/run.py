@@ -5,8 +5,8 @@
     ... --save-baseline                                      # after a reviewed, passing run
 
 A change ships only if every gate that ran passes and no metric drops more than 2 points from
-evals/baseline.json. Gates that need what isn't there yet (no AI key, no OCR, no jd.parse
-task) report "not run": never a silent pass. Exit code 1 on any failure.
+evals/baseline.json. Gates that need what isn't there yet (no AI key, no OCR, no taxonomy
+loaded) report "not run": never a silent pass. Exit code 1 on any failure.
 """
 
 import argparse
@@ -18,6 +18,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy.exc import SQLAlchemyError
+
 import evals  # noqa: F401  (puts apps/api on the path first)
 
 # isort: split
@@ -25,10 +27,12 @@ from app.modules.bank import service as bank
 from app.modules.bank.schemas import PoolProfile
 from app.modules.intake import parse
 from app.modules.llm import service as llm
-from app.modules.llm.schemas import Rerank, ResumeStructure
+from app.modules.llm.schemas import JdParse, Rerank, ResumeStructure
 from app.modules.sourcing import scoring
+from app.modules.sourcing import service as sourcing
 from app.modules.sourcing.schemas import Brief
 from app.modules.sourcing.service import BATCH, rerank_input
+from app.modules.taxonomy import service as taxonomy
 from app.modules.taxonomy.schemas import Coords
 
 from evals.vocab import PLACES
@@ -139,6 +143,28 @@ def resumes_rules(rep: Report) -> None:
         rep.not_run("resume_contacts_scanned", "no Tesseract: scanned resumes skipped")
 
 
+def jd_rules(rep: Report, jds: list[dict[str, Any]]) -> None:
+    """The free pass the job form falls back to without AI: years by regex, skills by
+    taxonomy name (needs the taxonomy loaded, so CI skips it)."""
+    years = sum(sourcing.years_in(j["text"]) == (j["expected"]["experience_min"],
+                                               j["expected"]["experience_max"]) for j in jds)
+    rep.track("jd_rules_years", years / len(jds), "free pass, tracked")
+    try:
+        loaded = bool(taxonomy.search_skills("python", 1))
+    except SQLAlchemyError:  # no database here
+        loaded = False
+    if not loaded:
+        rep.not_run("jd_rules_skills_recall", "no taxonomy loaded")
+        return
+    found = total = 0
+    for j in jds:
+        labels = j["expected"]["must_have"] + j["expected"]["nice_to_have"]
+        want = set(taxonomy.skills_by_labels(labels).values())  # same skill, any of its names
+        have = {k.id for k in sourcing.skills_in(j["text"])}
+        found, total = found + len(want & have), total + len(labels)
+    rep.track("jd_rules_skills_recall", found / total, "free pass, tracked")
+
+
 def _text_of(x: dict[str, Any], have_ocr: bool) -> str | None:
     """The resume's text; scanned ones are rendered to an image and read back with OCR."""
     if x["render"] != "image":
@@ -205,7 +231,8 @@ def main() -> int:
     inj_rows = [{"job": r["job"], "a": base_profiles[r["base_id"]], "b": r["profile"]}
                 for r in injections]
 
-    rep.not_run("jd_must_have_f1, jd_experience_location", "no jd.parse task yet")
+    jds = _load("jds.jsonl")
+    jd_rules(rep, jds)
     resumes_rules(rep)
     base = ranking_rules(rep, jobs)
     diffs = _pairs(swaps, briefs, "a", "b", _rules_scores)
@@ -220,7 +247,7 @@ def main() -> int:
         if not _confirm(args.yes, jobs, swaps, injections):
             return 1
         try:
-            _ai_gates(rep, jobs, briefs, swaps, inj_rows, injections, base)
+            _ai_gates(rep, jobs, briefs, swaps, inj_rows, injections, base, jds)
         except llm.LlmUnavailable as e:
             rep.not_run("AI gates", f"AI unavailable: {e.reason}")
             rep.failed = True
@@ -244,10 +271,10 @@ def main() -> int:
 
 
 def _confirm(yes: bool, jobs: list[Any], swaps: list[Any], injections: list[Any]) -> bool:
-    calls = 200 + sum(math.ceil(len(j["profiles"]) / BATCH) for j in jobs) \
+    calls = 100 + 200 + sum(math.ceil(len(j["profiles"]) / BATCH) for j in jobs) \
         + 2 * len({s["job"] for s in swaps}) + 3 * len({r["job"] for r in injections})
-    print(f"The AI gates make about {calls} calls (resume.structure × 200, match.rerank in "
-          "batches of 15) on the platform key in apps/api/.env.")
+    print(f"The AI gates make about {calls} calls (jd.parse × 100 on Sonnet, resume.structure"
+          " × 200, match.rerank in batches of 15) on the platform key in apps/api/.env.")
     if yes:
         return True
     return input("Spend the credits? [y/N] ").strip().lower() == "y"
@@ -255,9 +282,31 @@ def _confirm(yes: bool, jobs: list[Any], swaps: list[Any], injections: list[Any]
 
 def _ai_gates(rep: Report, jobs: list[dict[str, Any]], briefs: dict[str, Brief],
               swaps: list[dict[str, Any]], inj_rows: list[dict[str, Any]],
-              injections: list[dict[str, Any]], base: dict[str, float]) -> None:
+              injections: list[dict[str, Any]], base: dict[str, float],
+              jds: list[dict[str, Any]]) -> None:
     usage = {"input": 0, "output": 0}
     invalid = [0, 0]  # calls, schema failures after the retry
+
+    # JD parsing (§11.2): must-have F1 over all JDs; years and city right per JD.
+    tp = fp = fn = right = 0
+    for jd in jds:
+        got, used = llm.run_eval("jd.parse", sourcing.jd_input("", jd["text"]))
+        usage = {k: usage[k] + used[k] for k in usage}
+        invalid[0] += 1
+        if not isinstance(got, JdParse):
+            invalid[1] += 1
+            fn += len(jd["expected"]["must_have"])
+            continue
+        e = jd["expected"]
+        want = {scoring.norm(x) for x in e["must_have"]}
+        have = {scoring.norm(x) for x in got.must_have}
+        tp, fp, fn = tp + len(want & have), fp + len(have - want), fn + len(want - have)
+        right += (got.experience_min == e["experience_min"]
+                  and got.experience_max == e["experience_max"]
+                  and scoring.norm(e["location"]) in {scoring.norm(x) for x in got.locations})
+    f1 = 2 * tp / max(2 * tp + fp + fn, 1)
+    rep.gate("jd_must_have_f1", f1, ">= 0.85", f1 >= 0.85)
+    rep.gate("jd_experience_location", right / len(jds), ">= 0.95", right / len(jds) >= 0.95)
 
     # Resume structure: employer, title and dates of each expected job (§11.2).
     have_ocr = parse.tesseract() is not None

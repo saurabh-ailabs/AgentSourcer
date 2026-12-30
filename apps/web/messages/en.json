@@ -656,6 +656,25 @@
       "openings": "Openings",
       "owner": "Owner",
       "updated": "Updated"
+    },
+    "fromDescription": {
+      "run": "Fill from description",
+      "hint": "Reads the description and suggests skills, experience and places. You choose what goes in.",
+      "needText": "Write or paste the description first.",
+      "title": "Suggestions from the description",
+      "byAi": "Suggested by AI. Tick what to add; nothing is saved until you save the job.",
+      "noAi": "AI isn't available, so only words were matched: skills (listed as nice to have) and years of experience. Move any must-haves yourself.",
+      "experience": "Experience",
+      "yearsRange": "{min} to {max} years",
+      "yearsMin": "{min}+ years",
+      "yearsMax": "Up to {max} years",
+      "replaces": "Replaces {value}",
+      "nothing": "Nothing new found in the description.",
+      "unmatched": "Not in the skill or city lists, so not added: {list}",
+      "apply": "Add to form",
+      "dismiss": "Dismiss",
+      "applied": "{count, plural, one {# suggestion added} other {# suggestions added}}. Check them and save the job.",
+      "failed": "Couldn't read the description. Try again."
     }
   },
   "events": {
