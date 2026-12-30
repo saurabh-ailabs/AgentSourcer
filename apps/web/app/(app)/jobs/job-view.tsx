@@ -4,10 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { CalendarDaysIcon, ChartColumnIcon, ChevronDownIcon, PencilIcon, SparklesIcon } from "lucide-react";
+import { CalendarDaysIcon, ChevronDownIcon, PencilIcon, SparklesIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { cn } from "cn";
-import { EmptyState } from "@/components/empty-state";
 import { placeLabel } from "@/components/location-fields";
 import { PageHeader } from "@/components/page-header";
 import { SearchBox } from "@/components/search-picker";
@@ -17,6 +16,7 @@ import { api } from "@/lib/api";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { JobCandidates } from "./job-candidates";
 import { JobCareers } from "./job-careers";
+import { JobDashboard } from "./job-dashboard";
 import { JobForm } from "./job-form";
 import { JobSourcing } from "./job-sourcing";
 import { JobStatusBadge } from "./job-list";
@@ -269,7 +269,7 @@ export function JobView({ job: initial, history, updated, events, candidates, ca
         )}
         {tab === "candidates" && <JobCandidates job={job} entries={entries} setEntries={updateEntries} canMove={canMove} canExplain={canExplain} view={view} setView={setView} />}
         {tab === "sourcing" && <JobSourcing jobId={job.id} runOpen={runOpen} setRunOpen={setRunOpen} onAccepted={() => void reloadEntries()} />}
-        {tab === "dashboard" && <EmptyState icon={ChartColumnIcon} title={v("dashboardTitle")} body={v("dashboardBody")} />}
+        {tab === "dashboard" && <JobDashboard jobId={job.id} />}
         {tab === "activity" && <Activity items={history} />}
       </div>
     </>

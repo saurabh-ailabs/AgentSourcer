@@ -206,3 +206,11 @@ class BulkAcceptIn(BaseModel):
 
 class MatchIds(BaseModel):
     match_ids: list[UUID] = Field(max_length=200)
+
+
+class RunStats(BaseModel):
+    """A job's sourcing runs in a date range, for its dashboard (PRD §11.1). No cost: the
+    platform owner's business only."""
+    runs: int
+    found: int
+    accepted: int

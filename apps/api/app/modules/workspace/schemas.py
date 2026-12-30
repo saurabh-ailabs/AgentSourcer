@@ -360,3 +360,43 @@ class JobBasics(BaseModel):
     status: JobStatus
     owner_id: UUID
     updated_at: datetime
+
+
+class EntryHistory(BaseModel):
+    """One pipeline entry and the stages it went through, for dashboards (PRD §11)."""
+    id: UUID
+    candidate_id: UUID
+    source: Source
+    outcome: Literal["active", "hired", "rejected", "withdrawn"]
+    added_at: datetime
+    stage_id: UUID
+    stage_entered_at: datetime
+    moves: list[tuple[UUID, datetime]]  # (to stage, when), oldest first; the first is the add
+
+
+class MyJob(BaseModel):
+    id: UUID
+    title: str
+    status: JobStatus
+    active: int  # candidates still in play
+    new_this_week: int
+    overdue: int  # past a stage's time limit
+
+
+class DueEntry(BaseModel):
+    """A candidate in one of my jobs at or near a stage's time limit."""
+    job_id: UUID
+    job_title: str
+    candidate_id: UUID
+    stage_name: str
+    due_at: datetime
+    overdue: bool
+
+
+class MyEvent(BaseModel):
+    id: UUID
+    name: str
+    status: Literal["planned", "active", "closed"]
+    start_date: date | None
+    end_date: date | None
+    jobs: int
