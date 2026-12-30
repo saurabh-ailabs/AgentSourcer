@@ -1006,6 +1006,12 @@ def _platform_audit(tenant_id: UUID, user_id: UUID, action: str,
                   {"t": tenant_id, "u": user_id, "a": action, "m": json.dumps(metadata or {})})
 
 
+def tenant_ids() -> list[UUID]:
+    """Every active workspace, for nightly jobs (workers only; no tenant is set)."""
+    with Session(engine) as s:
+        return list(s.execute(text("SELECT identity.tenant_ids()")).scalars())
+
+
 def shares_bank(s: Session) -> bool:
     """The current workspace shares with the common bank (the platform admin's switch)."""
     return bool(s.execute(text("SELECT shared_bank_access FROM identity.tenants"

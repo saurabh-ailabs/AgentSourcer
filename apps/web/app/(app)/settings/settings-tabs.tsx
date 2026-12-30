@@ -13,6 +13,7 @@ const TABS = [
   { href: "/settings/duplicates", key: "duplicates" },
   { href: "/settings/ai", key: "ai" },
   { href: "/settings/sources", key: "sources" },
+  { href: "/settings/privacy", key: "privacy" },
 ] as const;
 
 // Underline tabs with an indigo indicator, scrollable on phone (DESIGN_SYSTEM §9).

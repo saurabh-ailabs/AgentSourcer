@@ -137,3 +137,12 @@ def download_url(f: StoredFile, inline: bool = False) -> str:
         Params={"Bucket": settings.s3_bucket, "Key": f.storage_key,
                 "ResponseContentDisposition":
                     f'{"inline" if inline else "attachment"}; filename="{name}"'})
+
+
+def delete(s: Session, file_ids: list[UUID]) -> None:
+    """Remove the rows, then the objects (a privacy delete). Callers drop the rows that
+    point at these files first."""
+    keys = list(s.execute(text("DELETE FROM core.files WHERE id = ANY(:ids) RETURNING storage_key"),
+                          {"ids": file_ids}).scalars())
+    for key in keys:
+        _s3().delete_object(Bucket=settings.s3_bucket, Key=key)

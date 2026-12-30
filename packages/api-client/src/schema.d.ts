@@ -743,7 +743,11 @@ export interface paths {
         get: operations["candidate_candidates__candidate_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Candidate
+         * @description Permanent, and blocks them from being added again (a deletion request).
+         */
+        delete: operations["delete_candidate_candidates__candidate_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1565,6 +1569,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{job_id}/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Explain Estimate
+         * @description Before "Explain with AI": whether AI is set up and how many people it would read
+         *     (the cost only for the platform admin).
+         */
+        get: operations["explain_estimate_jobs__job_id__explain_get"];
+        put?: never;
+        /**
+         * Explain
+         * @description AI ranks and explains people already in the job, in the background. 409 no_ai.
+         */
+        post: operations["explain_jobs__job_id__explain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/{job_id}/sourcing/runs": {
         parameters: {
             query?: never;
@@ -1733,6 +1762,80 @@ export interface paths {
          * @description GitHub goes back to its free limits; X-ray stops running.
          */
         delete: operations["remove_token_settings_sources__key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/privacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Privacy
+         * @description The block list and the log of delete and export requests.
+         */
+        get: operations["privacy_settings_privacy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/privacy/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Block */
+        post: operations["add_block_settings_privacy_blocks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/privacy/blocks/{block_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Block */
+        delete: operations["remove_block_settings_privacy_blocks__block_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidates/{candidate_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Candidate
+         * @description Everything held on this person, for a subject access request.
+         */
+        get: operations["export_candidate_candidates__candidate_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1960,6 +2063,46 @@ export interface components {
             filter?: components["schemas"]["BankFilter"] | null;
         };
         /**
+         * Block
+         * @description A blocked person. Only a keyed hash is kept, so the value itself can't be shown.
+         */
+        Block: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "email" | "phone" | "url";
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "deleted" | "requested";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By Name */
+            created_by_name: string | null;
+            /** Platform */
+            platform: boolean;
+        };
+        /** BlockIn */
+        BlockIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "email" | "phone" | "url";
+            /** Value */
+            value: string;
+        };
+        /**
          * Brief
          * @description What a run searches for (§3.3), built from the job's own fields for now.
          *     shortcut: no jd.parse yet (AI reading the description); the job form is the editor.
@@ -2049,6 +2192,54 @@ export interface components {
             /** Parent Id */
             parent_id?: string | null;
         };
+        /** Candidate */
+        Candidate: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Current Title */
+            current_title: string | null;
+            /** Current Company */
+            current_company: string | null;
+            location: components["schemas"]["Place"] | null;
+            /** Total Experience Months */
+            total_experience_months: number | null;
+            /**
+             * Owner Id
+             * Format: uuid
+             */
+            owner_id: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "manual" | "resume" | "excel" | "sourcing" | "bank" | "careers" | "job_board" | "referral" | "api" | "ats_import";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Contacts */
+            contacts: components["schemas"]["Contact"][] | null;
+            /** Has Contact */
+            has_contact: boolean;
+            /** Links */
+            links: components["schemas"]["Link"][];
+            history: components["schemas"]["History"];
+            /** Resumes */
+            resumes: components["schemas"]["ResumeFile"][];
+            /** Changes */
+            changes: components["schemas"]["Change"][];
+            /**
+             * Sources
+             * @default []
+             */
+            sources: components["schemas"]["SourceRecord"][];
+        };
         /**
          * CandidateCard
          * @description A candidate in a list: no contacts.
@@ -2111,8 +2302,13 @@ export interface components {
             resumes: components["schemas"]["ResumeFile"][];
             /** Changes */
             changes: components["schemas"]["Change"][];
+            /**
+             * Sources
+             * @default []
+             */
+            sources: components["schemas"]["SourceRecord"][];
             /** Entries */
-            entries: components["schemas"]["CandidateEntry"][];
+            entries: components["schemas"]["ScoredEntry"][];
             /** Notes */
             notes: components["schemas"]["Note"][];
         };
@@ -2152,6 +2348,22 @@ export interface components {
              * Format: date-time
              */
             added_at: string;
+        };
+        /**
+         * CandidateExport
+         * @description Everything the workspace holds on one person (a subject access request).
+         */
+        CandidateExport: {
+            /**
+             * Exported At
+             * Format: date-time
+             */
+            exported_at: string;
+            candidate: components["schemas"]["Candidate"];
+            /** Jobs */
+            jobs: components["schemas"]["CandidateEntry"][];
+            /** Notes */
+            notes: components["schemas"]["Note"][];
         };
         /**
          * CandidateIn
@@ -2236,6 +2448,30 @@ export interface components {
             status: "present" | "partial" | "missing" | "unverified";
             /** Evidence */
             evidence: string | null;
+        };
+        /** DataRequest */
+        DataRequest: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "access" | "export" | "delete";
+            /** Status */
+            status: string;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /** Completed At */
+            completed_at: string | null;
+            /** Handled By Name */
+            handled_by_name: string | null;
         };
         /**
          * Draft
@@ -2454,6 +2690,19 @@ export interface components {
             end_date: string | null;
             /** Is Current */
             is_current: boolean;
+        };
+        /**
+         * ExplainIn
+         * @description Who to explain; None = everyone in the job.
+         */
+        ExplainIn: {
+            /** Candidate Ids */
+            candidate_ids?: string[] | null;
+        };
+        /** ExplainOut */
+        ExplainOut: {
+            /** Queued */
+            queued: number;
         };
         /**
          * FairnessFlag
@@ -2806,6 +3055,7 @@ export interface components {
              */
             stage_entered_at: string;
             candidate: components["schemas"]["CandidateCard"];
+            match: components["schemas"]["JobScore"] | null;
         };
         /** JobHistoryEntry */
         JobHistoryEntry: {
@@ -2921,6 +3171,40 @@ export interface components {
             latest_version: number;
             /** Stages */
             stages: components["schemas"]["Stage"][];
+        };
+        /**
+         * JobScore
+         * @description How well someone in a job's pipeline fits it (PRD §6.5 Match insight). The rules score
+         *     (free, always current), or the sourcing run's score for someone accepted from one.
+         */
+        JobScore: {
+            /** Score */
+            score: number;
+            /** Coverage */
+            coverage: components["schemas"]["CoverageItem"][];
+            features: components["schemas"]["Features"];
+            /** From Sourcing */
+            from_sourcing: boolean;
+            /**
+             * Ai
+             * @default false
+             */
+            ai: boolean;
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: string[];
+            /**
+             * Concerns
+             * @default []
+             */
+            concerns: string[];
+            /**
+             * Explaining
+             * @default false
+             */
+            explaining: boolean;
         };
         /**
          * KeyIn
@@ -3309,6 +3593,13 @@ export interface components {
             /** Ids */
             ids: string[];
         };
+        /** Privacy */
+        Privacy: {
+            /** Blocks */
+            blocks: components["schemas"]["Block"][];
+            /** Requests */
+            requests: components["schemas"]["DataRequest"][];
+        };
         /** Process */
         Process: {
             /**
@@ -3613,6 +3904,41 @@ export interface components {
             /** Shared Team Id */
             shared_team_id?: string | null;
         };
+        /** ScoredEntry */
+        ScoredEntry: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /** Stage Name */
+            stage_name: string;
+            /**
+             * Stage Color
+             * @enum {string}
+             */
+            stage_color: "slate" | "indigo" | "teal" | "sky" | "violet" | "pink" | "orange" | "lime";
+            /** Status Name */
+            status_name: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "active" | "hired" | "rejected" | "withdrawn";
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            match: components["schemas"]["JobScore"] | null;
+        };
         /** SharedBankAccess */
         SharedBankAccess: {
             /** Shared Bank Access */
@@ -3670,6 +3996,21 @@ export interface components {
             raw_label: string;
             /** Evidence */
             evidence: string | null;
+        };
+        /**
+         * SourceRecord
+         * @description Where a sourced profile came from (PRD §9.5: source and legal basis on the profile).
+         */
+        SourceRecord: {
+            /** Connector Key */
+            connector_key: string;
+            /** Url */
+            url: string | null;
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
         };
         /** SourcesStatus */
         SourcesStatus: {
@@ -5738,6 +6079,35 @@ export interface operations {
             };
         };
     };
+    delete_candidate_candidates__candidate_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_note_candidates__candidate_id__notes_post: {
         parameters: {
             query?: never;
@@ -7319,6 +7689,72 @@ export interface operations {
             };
         };
     };
+    explain_estimate_jobs__job_id__explain_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Estimate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explain_jobs__job_id__explain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplainIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplainOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_jobs__job_id__sourcing_runs_post: {
         parameters: {
             query?: never;
@@ -7625,6 +8061,117 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourcesStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    privacy_settings_privacy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Privacy"];
+                };
+            };
+        };
+    };
+    add_block_settings_privacy_blocks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_block_settings_privacy_blocks__block_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_candidate_candidates__candidate_id__export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateExport"];
                 };
             };
             /** @description Validation Error */

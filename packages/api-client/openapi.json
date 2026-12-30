@@ -2231,6 +2231,41 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Delete Candidate",
+        "description": "Permanent, and blocks them from being added again (a deletion request).",
+        "operationId": "delete_candidate_candidates__candidate_id__delete",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/candidates/{candidate_id}/notes": {
@@ -4374,6 +4409,102 @@
         }
       }
     },
+    "/jobs/{job_id}/explain": {
+      "get": {
+        "tags": [
+          "sourcing"
+        ],
+        "summary": "Explain Estimate",
+        "description": "Before \"Explain with AI\": whether AI is set up and how many people it would read\n(the cost only for the platform admin).",
+        "operationId": "explain_estimate_jobs__job_id__explain_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Estimate"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "sourcing"
+        ],
+        "summary": "Explain",
+        "description": "AI ranks and explains people already in the job, in the background. 409 no_ai.",
+        "operationId": "explain_jobs__job_id__explain_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExplainIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplainOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/jobs/{job_id}/sourcing/runs": {
       "post": {
         "tags": [
@@ -4821,6 +4952,142 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SourcesStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/privacy": {
+      "get": {
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Privacy",
+        "description": "The block list and the log of delete and export requests.",
+        "operationId": "privacy_settings_privacy_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Privacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/privacy/blocks": {
+      "post": {
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Add Block",
+        "operationId": "add_block_settings_privacy_blocks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/privacy/blocks/{block_id}": {
+      "delete": {
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Remove Block",
+        "operationId": "remove_block_settings_privacy_blocks__block_id__delete",
+        "parameters": [
+          {
+            "name": "block_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Block Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{candidate_id}/export": {
+      "get": {
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Export Candidate",
+        "description": "Everything held on this person, for a subject access request.",
+        "operationId": "export_candidate_candidates__candidate_id__export_get",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateExport"
                 }
               }
             }
@@ -5395,6 +5662,88 @@
         "title": "BankSelection",
         "description": "Candidates picked in the list, or every one matching a filter (up to a cap)."
       },
+      "Block": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "email",
+              "phone",
+              "url"
+            ],
+            "title": "Kind"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "deleted",
+              "requested"
+            ],
+            "title": "Reason"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "platform": {
+            "type": "boolean",
+            "title": "Platform"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "reason",
+          "created_at",
+          "created_by_name",
+          "platform"
+        ],
+        "title": "Block",
+        "description": "A blocked person. Only a keyed hash is kept, so the value itself can't be shown."
+      },
+      "BlockIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "email",
+              "phone",
+              "url"
+            ],
+            "title": "Kind"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "BlockIn"
+      },
       "Brief": {
         "properties": {
           "title": {
@@ -5690,6 +6039,157 @@
         ],
         "title": "BusinessUnitIn"
       },
+      "Candidate": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "current_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Title"
+          },
+          "current_company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Company"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total_experience_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Experience Months"
+          },
+          "owner_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Owner Id"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "resume",
+              "excel",
+              "sourcing",
+              "bank",
+              "careers",
+              "job_board",
+              "referral",
+              "api",
+              "ats_import"
+            ],
+            "title": "Origin"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "contacts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Contact"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contacts"
+          },
+          "has_contact": {
+            "type": "boolean",
+            "title": "Has Contact"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "type": "array",
+            "title": "Links"
+          },
+          "history": {
+            "$ref": "#/components/schemas/History"
+          },
+          "resumes": {
+            "items": {
+              "$ref": "#/components/schemas/ResumeFile"
+            },
+            "type": "array",
+            "title": "Resumes"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRecord"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "current_title",
+          "current_company",
+          "location",
+          "total_experience_months",
+          "owner_id",
+          "origin",
+          "created_at",
+          "contacts",
+          "has_contact",
+          "links",
+          "history",
+          "resumes",
+          "changes"
+        ],
+        "title": "Candidate"
+      },
       "CandidateCard": {
         "properties": {
           "id": {
@@ -5879,9 +6379,17 @@
             "type": "array",
             "title": "Changes"
           },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRecord"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
           "entries": {
             "items": {
-              "$ref": "#/components/schemas/CandidateEntry"
+              "$ref": "#/components/schemas/ScoredEntry"
             },
             "type": "array",
             "title": "Entries"
@@ -5983,6 +6491,41 @@
         ],
         "title": "CandidateEntry",
         "description": "One of a candidate's jobs, for their profile page."
+      },
+      "CandidateExport": {
+        "properties": {
+          "exported_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Exported At"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/Candidate"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateEntry"
+            },
+            "type": "array",
+            "title": "Jobs"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/Note"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "exported_at",
+          "candidate",
+          "jobs",
+          "notes"
+        ],
+        "title": "CandidateExport",
+        "description": "Everything the workspace holds on one person (a subject access request)."
       },
       "CandidateIn": {
         "properties": {
@@ -6223,6 +6766,66 @@
           "evidence"
         ],
         "title": "CoverageItem"
+      },
+      "DataRequest": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "access",
+              "export",
+              "delete"
+            ],
+            "title": "Type"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "handled_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handled By Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "status",
+          "received_at",
+          "completed_at",
+          "handled_by_name"
+        ],
+        "title": "DataRequest"
       },
       "Draft": {
         "properties": {
@@ -6940,6 +7543,42 @@
           "is_current"
         ],
         "title": "ExperienceRow"
+      },
+      "ExplainIn": {
+        "properties": {
+          "candidate_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Ids"
+          }
+        },
+        "type": "object",
+        "title": "ExplainIn",
+        "description": "Who to explain; None = everyone in the job."
+      },
+      "ExplainOut": {
+        "properties": {
+          "queued": {
+            "type": "integer",
+            "title": "Queued"
+          }
+        },
+        "type": "object",
+        "required": [
+          "queued"
+        ],
+        "title": "ExplainOut"
       },
       "FairnessFlag": {
         "properties": {
@@ -7955,6 +8594,16 @@
           },
           "candidate": {
             "$ref": "#/components/schemas/CandidateCard"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -7968,7 +8617,8 @@
           "source",
           "added_at",
           "stage_entered_at",
-          "candidate"
+          "candidate",
+          "match"
         ],
         "title": "JobCandidate"
       },
@@ -8341,6 +8991,63 @@
           "stages"
         ],
         "title": "JobProcess"
+      },
+      "JobScore": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageItem"
+            },
+            "type": "array",
+            "title": "Coverage"
+          },
+          "features": {
+            "$ref": "#/components/schemas/Features"
+          },
+          "from_sourcing": {
+            "type": "boolean",
+            "title": "From Sourcing"
+          },
+          "ai": {
+            "type": "boolean",
+            "title": "Ai",
+            "default": false
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "default": []
+          },
+          "concerns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Concerns",
+            "default": []
+          },
+          "explaining": {
+            "type": "boolean",
+            "title": "Explaining",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "coverage",
+          "features",
+          "from_sourcing"
+        ],
+        "title": "JobScore",
+        "description": "How well someone in a job's pipeline fits it (PRD \u00a76.5 Match insight). The rules score\n(free, always current), or the sourcing run's score for someone accepted from one."
       },
       "KeyIn": {
         "properties": {
@@ -9445,6 +10152,30 @@
         ],
         "title": "PoolRemoveIn"
       },
+      "Privacy": {
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/Block"
+            },
+            "type": "array",
+            "title": "Blocks"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/DataRequest"
+            },
+            "type": "array",
+            "title": "Requests"
+          }
+        },
+        "type": "object",
+        "required": [
+          "blocks",
+          "requests"
+        ],
+        "title": "Privacy"
+      },
       "Process": {
         "properties": {
           "id": {
@@ -10316,6 +11047,84 @@
         "title": "SavedSearchUpdate",
         "description": "Only the fields sent change."
       },
+      "ScoredEntry": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "job_title": {
+            "type": "string",
+            "title": "Job Title"
+          },
+          "stage_name": {
+            "type": "string",
+            "title": "Stage Name"
+          },
+          "stage_color": {
+            "type": "string",
+            "enum": [
+              "slate",
+              "indigo",
+              "teal",
+              "sky",
+              "violet",
+              "pink",
+              "orange",
+              "lime"
+            ],
+            "title": "Stage Color"
+          },
+          "status_name": {
+            "type": "string",
+            "title": "Status Name"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "active",
+              "hired",
+              "rejected",
+              "withdrawn"
+            ],
+            "title": "Outcome"
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Added At"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "job_id",
+          "job_title",
+          "stage_name",
+          "stage_color",
+          "status_name",
+          "outcome",
+          "added_at",
+          "match"
+        ],
+        "title": "ScoredEntry"
+      },
       "SharedBankAccess": {
         "properties": {
           "shared_bank_access": {
@@ -10505,6 +11314,38 @@
           "evidence"
         ],
         "title": "SkillRow"
+      },
+      "SourceRecord": {
+        "properties": {
+          "connector_key": {
+            "type": "string",
+            "title": "Connector Key"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fetched At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "connector_key",
+          "url",
+          "fetched_at"
+        ],
+        "title": "SourceRecord",
+        "description": "Where a sourced profile came from (PRD \u00a79.5: source and legal basis on the profile)."
       },
       "SourcesStatus": {
         "properties": {

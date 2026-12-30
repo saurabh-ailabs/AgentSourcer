@@ -1,15 +1,19 @@
 """Celery app (ARCHITECTURE §3). Start: celery -A app.workers worker -l info
-(on Windows add --pool=solo). Tasks get the tenant from their payload, never from a request."""
+(on Windows add --pool=solo); nightly jobs also need: celery -A app.workers beat.
+Tasks get the tenant from their payload, never from a request."""
 
 from uuid import UUID
 
 from celery import Celery
+from celery.schedules import crontab
 
 from app.core.config import settings
 
 celery = Celery("app", broker=settings.redis_url)
 celery.conf.update(task_acks_late=True, worker_prefetch_multiplier=1,
-                   task_serializer="json", accept_content=["json"])
+                   task_serializer="json", accept_content=["json"],
+                   beat_schedule={"retention-purge": {"task": "compliance.purge",
+                                                      "schedule": crontab(hour=3, minute=0)}})
 
 
 @celery.task(name="intake.parse_resume", autoretry_for=(ConnectionError,), max_retries=3,
@@ -50,3 +54,19 @@ def sourcing_run(tenant_id: str, run_id: str) -> None:
     from app.modules.sourcing import service as sourcing
 
     sourcing.execute(UUID(tenant_id), UUID(run_id))
+
+
+@celery.task(name="sourcing.explain", autoretry_for=(ConnectionError,), max_retries=3,
+             retry_backoff=True)
+def explain_candidates(tenant_id: str, job_id: str) -> None:
+    from app.modules.sourcing import service as sourcing
+
+    sourcing.run_explanations(UUID(tenant_id), UUID(job_id))
+
+
+@celery.task(name="compliance.purge")
+def retention_purge() -> None:
+    """Nightly: sourced people past their source's retention (PRD §9.5)."""
+    from app.modules.compliance import service as compliance
+
+    compliance.purge_all()

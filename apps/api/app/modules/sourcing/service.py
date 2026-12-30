@@ -24,6 +24,7 @@ from uuid_utils.compat import uuid7
 from app.core.tenant import tenant_session
 from app.modules.bank import service as bank
 from app.modules.bank.schemas import BankFilter, PoolProfile
+from app.modules.compliance import service as compliance
 from app.modules.connectors import service as connectors
 from app.modules.connectors.schemas import QuerySkill, SearchQuery
 from app.modules.identity import service as identity
@@ -39,8 +40,11 @@ from app.modules.sourcing.schemas import (
     CoverageItem,
     DecisionIn,
     Estimate,
+    ExplainIn,
+    ExplainOut,
     FairnessFlag,
     Features,
+    JobScore,
     Match,
     MatchIds,
     Progress,
@@ -180,23 +184,7 @@ def start_run(current: CurrentSession, job_id: UUID, body: RunIn,
         if s.execute(text("SELECT 1 FROM sourcing.runs WHERE job_id = :j"
                           " AND status IN ('queued', 'running')"), {"j": job_id}).first():
             raise Conflict("run_active")
-        brief = brief_of(job)
-        content = brief.model_dump_json()
-        digest = hashlib.sha256(content.encode()).digest()
-        last = s.execute(text("SELECT id, version, content_hash FROM sourcing.briefs"
-                              " WHERE job_id = :j ORDER BY version DESC LIMIT 1"),
-                         {"j": job_id}).first()
-        brief_id = last.id if last is not None and bytes(last.content_hash) == digest else None
-        if brief_id is None:
-            brief_id = uuid7()
-            s.execute(text(
-                "INSERT INTO sourcing.briefs (id, tenant_id, job_id, version, content_hash,"
-                " content, fairness_flags, edited_by) VALUES (:id, :t, :j, :v, :h,"
-                " CAST(:c AS jsonb), CAST(:f AS jsonb), :u)"),
-                {"id": brief_id, "t": tenant_id, "j": job_id,
-                 "v": (last.version if last is not None else 0) + 1, "h": digest, "c": content,
-                 "f": _json([f.model_dump() for f in brief.fairness_flags]),
-                 "u": current.user_id})
+        brief_id, _ = _save_brief(s, current, job)
         run_id = uuid7()
         s.execute(text(
             "INSERT INTO sourcing.runs (id, tenant_id, job_id, brief_id, depth, requested_count,"
@@ -210,6 +198,31 @@ def start_run(current: CurrentSession, job_id: UUID, body: RunIn,
                        {"run_id": str(run_id), "requested": str(body.requested_count),
                         "continues": str(parent) if parent else ""})
         return _runs(s, " WHERE r.id = :id", {"id": run_id})[0]
+
+
+def _digest(b: Brief) -> bytes:
+    return hashlib.sha256(b.model_dump_json().encode()).digest()
+
+
+def _save_brief(s: Session, current: CurrentSession, job: Job) -> tuple[UUID, bytes]:
+    """The job's current brief as a stored version (a new one only when it changed)."""
+    brief = brief_of(job)
+    digest = _digest(brief)
+    last = s.execute(text("SELECT id, version, content_hash FROM sourcing.briefs"
+                          " WHERE job_id = :j ORDER BY version DESC LIMIT 1"),
+                     {"j": job.id}).first()
+    if last is not None and bytes(last.content_hash) == digest:
+        return last.id, digest
+    brief_id = uuid7()
+    s.execute(text(
+        "INSERT INTO sourcing.briefs (id, tenant_id, job_id, version, content_hash,"
+        " content, fairness_flags, edited_by) VALUES (:id, :t, :j, :v, :h,"
+        " CAST(:c AS jsonb), CAST(:f AS jsonb), :u)"),
+        {"id": brief_id, "t": current.tenant_id, "j": job.id,
+         "v": (last.version if last is not None else 0) + 1, "h": digest,
+         "c": brief.model_dump_json(),
+         "f": _json([f.model_dump() for f in brief.fairness_flags]), "u": current.user_id})
+    return brief_id, digest
 
 
 def find_more(current: CurrentSession, run_id: UUID) -> Run:
@@ -237,6 +250,140 @@ def _weights(s: Session, job_id: UUID) -> dict[str, float]:
     w = s.execute(text("SELECT weights FROM sourcing.score_weights WHERE job_id = :j"),
                   {"j": job_id}).scalar()
     return dict(w) if w else dict(scoring.WEIGHTS)
+
+
+def job_scores(s: Session, job: Job, candidate_ids: list[UUID]) -> dict[UUID, JobScore]:
+    """A score for each of these candidates against the job (PRD §6.4–6.6): the same rules as
+    sourcing (Stage E), blended with an AI explanation when one was asked for and the job and
+    profile haven't changed since; else the score of the sourcing match they were accepted from.
+    shortcut: worked out on each read, so it's always current; stored on the pipeline entry
+    (DATA_MODEL match_score) once jobs hold thousands or the list is filtered in SQL."""
+    if not candidate_ids:
+        return {}
+    b = brief_of(job)
+    digest = _digest(b)
+    weights = _weights(s, job.id)
+    pool = {p.candidate_id: p for p in bank.pool_of(s, candidate_ids)}
+    coords = taxonomy.place_coords(list({p.place_id for p in pool.values() if p.place_id}
+                                        | {x.place_id for x in b.locations}))
+    accepted = {r.candidate_id: r for r in s.execute(text(
+        "SELECT DISTINCT ON (m.candidate_id) m.candidate_id, m.final_score, m.features,"
+        " m.coverage, m.reasons, m.concerns, m.llm_score FROM sourcing.matches m"
+        " JOIN sourcing.runs r ON r.id = m.run_id WHERE r.job_id = :j"
+        " AND m.decision = 'accepted' AND m.candidate_id = ANY(:ids)"
+        " ORDER BY m.candidate_id, m.decided_at DESC"), {"j": job.id, "ids": candidate_ids})}
+    explained = {r.candidate_id: r for r in s.execute(text(
+        "SELECT candidate_id, status, brief_hash, llm_score, coverage, reasons, concerns,"
+        " done_at FROM sourcing.explanations WHERE job_id = :j AND candidate_id = ANY(:ids)"),
+        {"j": job.id, "ids": candidate_ids})}
+    out: dict[UUID, JobScore] = {}
+    for c, p in pool.items():
+        assert c
+        f = scoring.features(b, p, coords)
+        feature = scoring.feature_score(f, weights)
+        e = explained.get(c)
+        pending = e is not None and e.status == "pending"
+        if (e is not None and e.status == "done" and bytes(e.brief_hash) == digest
+                and e.done_at >= p.updated_at):
+            out[c] = JobScore(score=scoring.final(feature, e.llm_score), features=f,
+                              coverage=[CoverageItem.model_validate(x) for x in e.coverage],
+                              from_sourcing=False, ai=True, reasons=e.reasons,
+                              concerns=e.concerns)
+        elif c in accepted:
+            m = accepted[c]
+            out[c] = JobScore(score=m.final_score, features=Features.model_validate(m.features),
+                              coverage=[CoverageItem.model_validate(x) for x in m.coverage],
+                              from_sourcing=True, ai=m.llm_score is not None,
+                              reasons=m.reasons, concerns=m.concerns, explaining=pending)
+        else:
+            out[c] = JobScore(score=round(100 * feature), features=f,
+                              coverage=scoring.rule_coverage(b, p), from_sourcing=False,
+                              explaining=pending)
+    return out
+
+
+def explain_estimate(current: CurrentSession, job_id: UUID) -> Estimate:
+    """What explaining everyone in the job would use (the cost only for the platform admin)."""
+    tenant_id = _tenant(current, "sourcing.run")
+    with tenant_session(tenant_id) as s:
+        workspace.visible_job(s, current, job_id)
+        n = len(workspace.job_candidate_ids(s, job_id))
+    if not llm.available(tenant_id):
+        return Estimate(requested_count=n, ai=False, cost_usd=0, tokens=0)
+    tokens_in = math.ceil(n / BATCH) * (2000 + 250 * BATCH)
+    est = Estimate(requested_count=n, ai=True, tokens=tokens_in + 120 * n,
+                   cost_usd=round(tokens_in * PRICE_IN + 120 * n * PRICE_OUT, 4))
+    if not identity.is_platform_admin(current.user_id):
+        est = est.model_copy(update={"cost_usd": None, "tokens": None})
+    return est
+
+
+def explain(current: CurrentSession, job_id: UUID, body: ExplainIn) -> ExplainOut:
+    """Ask the AI to rank and explain people already in the job (the caller enqueues the
+    worker). It never moves or rejects anyone. Asked again only when stale or failed."""
+    tenant_id = _tenant(current, "sourcing.run")
+    if not llm.available(tenant_id):
+        raise Conflict("no_ai")
+    with tenant_session(tenant_id) as s:
+        job = workspace.visible_job(s, current, job_id)
+        _, digest = _save_brief(s, current, job)
+        inside = set(workspace.job_candidate_ids(s, job_id))
+        wanted = [c for c in (body.candidate_ids or list(inside)) if c in inside][:200]
+        fresh = {c for c, sc in job_scores(s, job, wanted).items() if sc.ai and not
+                 sc.from_sourcing}
+        todo = [c for c in wanted if c not in fresh]
+        for c in todo:
+            s.execute(text(
+                "INSERT INTO sourcing.explanations (id, tenant_id, job_id, candidate_id, status,"
+                " brief_hash, requested_by) VALUES (:id, :t, :j, :c, 'pending', :h, :u)"
+                " ON CONFLICT (job_id, candidate_id) DO UPDATE SET status = 'pending',"
+                " brief_hash = EXCLUDED.brief_hash, requested_by = EXCLUDED.requested_by,"
+                " created_at = now(), done_at = NULL"),
+                {"id": uuid7(), "t": tenant_id, "j": job_id, "c": c, "h": digest,
+                 "u": current.user_id})
+        if todo:
+            identity.audit(s, current, "sourcing.explain_requested", "job", job_id,
+                           {"count": str(len(todo))})
+    return ExplainOut(queued=len(todo))
+
+
+def run_explanations(tenant_id: UUID, job_id: UUID) -> None:
+    """The worker side: the same AI rerank as sourcing (§7.2), on summary_compact only, with
+    every evidence quote checked (§7.4). Failures leave the rules score in place."""
+    with tenant_session(tenant_id) as s:
+        rows = s.execute(text(
+            "SELECT e.candidate_id, b.content FROM sourcing.explanations e"
+            " JOIN sourcing.briefs b ON b.job_id = e.job_id AND b.content_hash = e.brief_hash"
+            " WHERE e.job_id = :j AND e.status = 'pending'"), {"j": job_id}).all()
+        if not rows:
+            return
+        b = Brief.model_validate(rows[0].content)
+        pool = bank.pool_of(s, [r.candidate_id for r in rows])
+    status = "done"
+    for i in range(0, len(pool), BATCH):
+        batch = pool[i:i + BATCH]
+        try:
+            ranked = _rerank(tenant_id, b, batch) if status == "done" else {}
+        except llm.LlmUnavailable:
+            status, ranked = "failed", {}
+        with tenant_session(tenant_id) as s:
+            for p in batch:
+                r = ranked.get(p.profile_id)
+                if r is None:
+                    s.execute(text("UPDATE sourcing.explanations SET status = 'failed',"
+                                   " done_at = now() WHERE job_id = :j AND candidate_id = :c"),
+                              {"j": job_id, "c": p.candidate_id})
+                    continue
+                llm_score, coverage, reasons, concerns = scoring.checked(
+                    r, b, bank.profile_text(p))
+                s.execute(text(
+                    "UPDATE sourcing.explanations SET status = 'done', llm_score = :ls,"
+                    " coverage = CAST(:cov AS jsonb), reasons = CAST(:rea AS jsonb),"
+                    " concerns = CAST(:con AS jsonb), done_at = now()"
+                    " WHERE job_id = :j AND candidate_id = :c"),
+                    {"ls": llm_score, "cov": _json([c.model_dump() for c in coverage]),
+                     "rea": _json(reasons), "con": _json(concerns), "j": job_id,
+                     "c": p.candidate_id})
 
 
 def _json(value: Any) -> str:
@@ -334,6 +481,8 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
         pool = bank.sourcing_pool(s, skill_ids=skill_ids + related, terms=terms,
                                   exclude=workspace.job_candidate_ids(s, r.job_id) + seen,
                                   shared=shares)
+        ok = compliance.allowed_profiles(s, [p.profile_id for p in pool if not p.candidate_id])
+        pool = [p for p in pool if p.candidate_id or p.profile_id in ok]  # blocked people
         skip = set(workspace.job_candidate_ids(s, r.job_id)) | set(seen)
     counts = {"bank_found": len(pool)}
     _step(tenant_id, run_id, "bank_searched", counts)
@@ -362,6 +511,7 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
         counts["external_found"] = len(found)
         counts |= {f"from_{k}": v for k, v in per.items()}
         with tenant_session(tenant_id) as s:
+            found = compliance.allowed_external(s, found)
             stored = bank.store_external(s, tenant_id, r.started_by, found, shares)
             extra = bank.pool_of(s, list({x.candidate_id for x in stored if x.candidate_id
                                           not in skip and x.candidate_id not in

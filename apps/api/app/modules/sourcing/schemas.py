@@ -70,6 +70,28 @@ class CoverageItem(BaseModel):
     evidence: str | None
 
 
+class JobScore(BaseModel):
+    """How well someone in a job's pipeline fits it (PRD §6.5 Match insight). The rules score
+    (free, always current), or the sourcing run's score for someone accepted from one."""
+    score: int  # 0–100
+    coverage: list[CoverageItem]
+    features: Features
+    from_sourcing: bool  # the score of the run they were accepted from (may include AI)
+    ai: bool = False  # the AI ranked and explained it (evidence checked, §7.4)
+    reasons: list[str] = []
+    concerns: list[str] = []
+    explaining: bool = False  # an AI explanation was asked for and isn't back yet
+
+
+class ExplainIn(BaseModel):
+    """Who to explain; None = everyone in the job."""
+    candidate_ids: list[UUID] | None = Field(None, max_length=200)
+
+
+class ExplainOut(BaseModel):
+    queued: int
+
+
 class RunIn(BaseModel):
     requested_count: int = Field(50, ge=10, le=100)
     # bank: the talent bank only. standard: also the free public sources when the bank has

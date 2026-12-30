@@ -9,5 +9,5 @@ export default async function CandidatePage({ params }: PageProps<"/candidates/[
   const api = await serverApi();
   const candidate = await api.GET("/candidates/{candidate_id}", { params: { path: { candidate_id: id } }, cache: "no-store" });
   if (!candidate.data) notFound();
-  return <CandidateView candidate={candidate.data} canNote={me.permissions.includes("feedback.give")} timezone={me.profile?.timezone ?? "UTC"} />;
+  return <CandidateView candidate={candidate.data} canNote={me.permissions.includes("feedback.give")} canPrivacy={me.permissions.includes("data.export")} timezone={me.profile?.timezone ?? "UTC"} />;
 }

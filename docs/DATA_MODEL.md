@@ -513,6 +513,12 @@ sourcing.score_weights                          -- §7.6 feedback learning
   id PK · tenant_id · job_id? (NULL = tenant default, nightly learning: not built yet) · weights jsonb
   · decisions int (accepts + rejects counted; every 5th compares the two groups) · updated_at
   U (tenant_id, job_id) NULLS NOT DISTINCT
+
+sourcing.explanations                           -- "Explain with AI" for people already in a job (PRD §6.5)
+  id PK · tenant_id · job_id (FK tenant) · candidate_id (FK tenant) · status CHECK(pending, done, failed)
+  brief_hash? (the brief it was made for; stale when it differs or the profile changed after done_at)
+  llm_score? · coverage jsonb · reasons jsonb · concerns jsonb · requested_by? · created_at · done_at?
+  U (job_id, candidate_id)
 ```
 
 ---
@@ -640,16 +646,21 @@ comms.assessments                               -- external assessment tools (§
 
 ### 14.3 `compliance` (§9.5, §7.8)
 ```
-compliance.suppression_list                     -- never re-add these people
+compliance.suppression_list                     -- never re-add these people (shared_table RLS)
   id PK · tenant_id? (NULL = platform-wide) · kind CHECK(email, phone, url) · value_hmac bytea
-  reason · created_at · U (tenant_id, kind, value_hmac) NULLS NOT DISTINCT
+  reason CHECK(deleted, requested) · created_by? · created_at
+  U (tenant_id, kind, value_hmac) NULLS NOT DISTINCT
+  -- checked before every manual add, resume, import row and sourcing result (url keys)
 
-compliance.data_requests
-  id PK · tenant_id? · type CHECK(access, export, delete) · subject_hmac bytea
+compliance.data_requests                        -- the request log; holds no subject details
+  id PK · tenant_id · type CHECK(access, export, delete)
   status CHECK(received, verifying, in_progress, completed, rejected)
-  export_file_id? · received_at · due_at · completed_at? · handled_by?
+  received_at · due_at · completed_at? · handled_by?
+  -- today an export or delete is logged as completed when an admin runs it from the profile;
+  -- subject_hmac and export_file_id come with a request inbox (requests received first)
 
-compliance.retention_policies
+compliance.retention_policies                   -- not built yet: the nightly purge uses each
+                                                -- source's retention_until (see §15)
   tenant_id · target CHECK(non_pipeline_profiles, rejected_candidates, contact_points, files, applications)
   days int · PK (tenant_id, target)
 
@@ -714,7 +725,9 @@ Event and tenant dashboards add these up over `workspace.event_jobs` and BU/team
 | Workspace AI key | `llm.provider_keys` | Encrypted (AES-256-GCM); last 4 characters shown; admins can reveal it, each reveal audited | Delete with the workspace |
 | LLM cache and call log | `llm.llm_calls`, `llm.llm_cache` | No personal data in the call log; cache entries expire | Delete cache entries keyed to the profile's inputs |
 
-The `compliance` module runs each delete through the owning module's service (Arch §9), then clears the search indexes and Redis keys.
+The `compliance` module runs each delete through the owning module's service (Arch §9), then clears the search indexes and Redis keys. A common-bank profile is not deleted by a workspace: only its link to the workspace goes, and the person's links are blocked for that workspace.
+
+**Retention purge (nightly, Celery beat):** sourced candidates (origin `sourcing`) whose profile the workspace owns, whose every source record is past `retention_until`, and who are in no pipeline or talent pool are deleted (not blocked). For everyone else, `source_records.raw` past `retention_until` is cleared; the connector, URL and date stay as the record of source and legal basis.
 
 ---
 
