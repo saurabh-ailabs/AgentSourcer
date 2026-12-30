@@ -3,8 +3,9 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from app.modules.bank.schemas import BankGrowth
 from app.modules.sourcing.schemas import Run, RunStats
-from app.modules.workspace.schemas import DueEntry, JobStatus, MyEvent, MyJob, Source
+from app.modules.workspace.schemas import DueEntry, Health, JobStatus, MyEvent, MyJob, Source
 
 # --- Job dashboard (PRD §11.1) -------------------------------------------------------------
 
@@ -71,3 +72,36 @@ class MyWork(BaseModel):
     events: list[MyEvent]
     can_create_job: bool
     generated_at: datetime
+
+
+# --- Workspace and leadership dashboard (PRD §11.3) ----------------------------------------
+
+
+class MemberActivity(BaseModel):
+    user_id: UUID
+    name: str
+    added: int  # candidates put into a pipeline
+    moved: int  # stage moves
+    hired: int  # moves into a hired stage
+
+
+class SourceHires(BaseModel):
+    source: Source
+    hired: int
+
+
+class WorkspaceDashboard(BaseModel):
+    """Jobs the member can see, narrowed by the filters; times and counts in the range."""
+    open_jobs: int
+    on_hold_jobs: int
+    filled_jobs: int  # closed as filled in the range
+    time_to_fill_days: float | None  # job opened → closed as filled
+    hires: int
+    time_to_hire_days: float | None  # added to the job → moved to a hired stage
+    offers: int  # reached an offer stage in the range
+    offer_acceptance: float | None  # hired / (hired + dropped after an offer)
+    health: Health
+    people: list[MemberActivity]
+    hires_by_source: list[SourceHires]
+    sourcing: RunStats
+    bank: BankGrowth

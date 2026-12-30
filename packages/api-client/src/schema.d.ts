@@ -1938,6 +1938,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboards/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Workspace Dashboard
+         * @description Leadership numbers over the jobs the member can see, narrowed by the filters.
+         */
+        get: operations["workspace_dashboard_dashboards_workspace_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/careers": {
         parameters: {
             query?: never;
@@ -2415,6 +2435,18 @@ export interface components {
             added_from?: string | null;
             /** Added To */
             added_to?: string | null;
+        };
+        /**
+         * BankGrowth
+         * @description The workspace's Talent Bank size and freshness (PRD §11.3).
+         */
+        BankGrowth: {
+            /** Total */
+            total: number;
+            /** Added */
+            added: number;
+            /** Fresh */
+            fresh: number;
         };
         /** BankOptions */
         BankOptions: {
@@ -3260,6 +3292,13 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** Health */
+        Health: {
+            /** Active */
+            active: number;
+            /** Overdue */
+            overdue: number;
+        };
         /**
          * History
          * @description Work history from a resume: shown on the profile, scored later by sourcing.
@@ -3988,6 +4027,22 @@ export interface components {
              * @default false
              */
             via_platform: boolean;
+        };
+        /** MemberActivity */
+        MemberActivity: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Name */
+            name: string;
+            /** Added */
+            added: number;
+            /** Moved */
+            moved: number;
+            /** Hired */
+            hired: number;
         };
         /**
          * MemberUpdate
@@ -4897,6 +4952,16 @@ export interface components {
             /** Evidence */
             evidence: string | null;
         };
+        /** SourceHires */
+        SourceHires: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "resume" | "excel" | "bank" | "sourcing" | "careers" | "job_board" | "referral" | "api" | "ats_import";
+            /** Hired */
+            hired: number;
+        };
         /**
          * SourceRecord
          * @description Where a sourced profile came from (PRD §9.5: source and legal basis on the profile).
@@ -5320,6 +5385,35 @@ export interface components {
              * @default false
              */
             via_platform: boolean;
+        };
+        /**
+         * WorkspaceDashboard
+         * @description Jobs the member can see, narrowed by the filters; times and counts in the range.
+         */
+        WorkspaceDashboard: {
+            /** Open Jobs */
+            open_jobs: number;
+            /** On Hold Jobs */
+            on_hold_jobs: number;
+            /** Filled Jobs */
+            filled_jobs: number;
+            /** Time To Fill Days */
+            time_to_fill_days: number | null;
+            /** Hires */
+            hires: number;
+            /** Time To Hire Days */
+            time_to_hire_days: number | null;
+            /** Offers */
+            offers: number;
+            /** Offer Acceptance */
+            offer_acceptance: number | null;
+            health: components["schemas"]["Health"];
+            /** People */
+            people: components["schemas"]["MemberActivity"][];
+            /** Hires By Source */
+            hires_by_source: components["schemas"]["SourceHires"][];
+            sourcing: components["schemas"]["RunStats"];
+            bank: components["schemas"]["BankGrowth"];
         };
         /**
          * DecisionIn
@@ -9303,6 +9397,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobDashboard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    workspace_dashboard_dashboards_workspace_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+                until?: string | null;
+                bu_id?: string | null;
+                team_id?: string | null;
+                owner_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceDashboard"];
                 };
             };
             /** @description Validation Error */

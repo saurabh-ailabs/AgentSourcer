@@ -13,11 +13,14 @@ from app.modules.analytics.schemas import (
     DueCandidate,
     FunnelStage,
     JobDashboard,
+    MemberActivity,
     MyRun,
     MyWork,
     Openings,
+    SourceHires,
     SourceRow,
     StageTime,
+    WorkspaceDashboard,
 )
 from app.modules.bank import service as bank
 from app.modules.identity import service as identity
@@ -90,7 +93,7 @@ def job_dashboard(current: CurrentSession, job_id: UUID, since: datetime | None,
     with tenant_session(_tenant(current, "dashboards.view")) as s:
         job = workspace.visible_job(s, current, job_id)
         entries = workspace.entry_histories(s, job_id, since, until)
-        runs = sourcing.run_stats(s, job_id, since, until)
+        runs = sourcing.run_stats(s, [job_id], since, until)
         scored = sourcing.job_scores(s, job, [e.candidate_id for e in entries])
     stages = job.process.stages
     funnel, furthest = _funnel(stages, entries)
@@ -129,3 +132,67 @@ def my_work(current: CurrentSession) -> MyWork:
         runs=[MyRun(**r.model_dump(), job_title=titles.get(r.job_id, "")) for r in runs],
         can_create_job=identity.has_permission(current, "jobs.edit"),
         generated_at=datetime.now(UTC))
+
+
+def _in(at: datetime | None, since: datetime | None, until: datetime | None) -> bool:
+    return at is not None and (since is None or at >= since) and (until is None or at < until)
+
+
+def _avg_days(spans: list[float]) -> float | None:
+    return round(statistics.fmean(spans) / DAY, 1) if spans else None
+
+
+def workspace_dashboard(current: CurrentSession, since: datetime | None, until: datetime | None,
+                        bu_id: UUID | None = None, team_id: UUID | None = None,
+                        owner_id: UUID | None = None) -> WorkspaceDashboard:
+    """Open jobs, time to fill and hire, offers, pipeline health, who did what, and the
+    Talent Bank (PRD §11.3), over the jobs the member can see."""
+    with tenant_session(_tenant(current, "dashboards.view")) as s:
+        jobs = workspace.scoped_jobs(s, current, bu_id, team_id, owner_id)
+        ids = [j.id for j in jobs]
+        moves = workspace.pipeline_moves(s, ids)
+        health = workspace.health(s, ids)
+        runs = sourcing.run_stats(s, ids, since, until)
+        growth = bank.growth(s, since, until)
+        names = identity.names(s, list({m.moved_by for m in moves if m.moved_by}))
+
+    hired_at: dict[UUID, datetime] = {}
+    offered: set[UUID] = set()
+    outcome = {m.entry_id: m for m in moves}
+    people: dict[UUID, MemberActivity] = {}
+    for m in moves:
+        if m.to_type == "hired":
+            hired_at.setdefault(m.entry_id, m.moved_at)
+        if m.to_type == "offer" and _in(m.moved_at, since, until):
+            offered.add(m.entry_id)
+        if m.moved_by and _in(m.moved_at, since, until):
+            p = people.setdefault(m.moved_by, MemberActivity(
+                user_id=m.moved_by, name=names.get(m.moved_by, ""), added=0, moved=0, hired=0))
+            p.added += m.is_add
+            p.moved += not m.is_add
+            p.hired += m.to_type == "hired" and hired_at[m.entry_id] == m.moved_at
+    hires = [e for e, at in hired_at.items() if _in(at, since, until)]
+    declined = [e for e in offered
+                if e not in hired_at and outcome[e].outcome in ("rejected", "withdrawn")]
+    accepted = [e for e in offered if e in hired_at]
+    by_source: dict[str, int] = {}
+    for e in hires:
+        by_source[outcome[e].source] = by_source.get(outcome[e].source, 0) + 1
+    filled = [j for j in jobs if j.status == "closed_filled" and _in(j.closed_at, since, until)]
+    return WorkspaceDashboard(
+        open_jobs=sum(j.status == "open" for j in jobs),
+        on_hold_jobs=sum(j.status == "on_hold" for j in jobs),
+        filled_jobs=len(filled),
+        time_to_fill_days=_avg_days([(j.closed_at - j.created_at).total_seconds()
+                                     for j in filled if j.closed_at]),
+        hires=len(hires),
+        time_to_hire_days=_avg_days([(hired_at[e] - outcome[e].added_at).total_seconds()
+                                     for e in hires]),
+        offers=len(offered),
+        offer_acceptance=(len(accepted) / (len(accepted) + len(declined))
+                          if accepted or declined else None),
+        health=health,
+        people=sorted(people.values(), key=lambda p: (-p.moved - p.added, p.name)),
+        hires_by_source=[SourceHires(source=k, hired=v)  # type: ignore[arg-type]
+                         for k, v in sorted(by_source.items(), key=lambda kv: -kv[1])],
+        sourcing=runs, bank=growth)
