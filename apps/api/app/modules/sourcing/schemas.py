@@ -70,6 +70,15 @@ class CoverageItem(BaseModel):
     evidence: str | None
 
 
+class JobScore(BaseModel):
+    """How well someone in a job's pipeline fits it (PRD §6.5 Match insight). The rules score
+    (free, always current), or the sourcing run's score for someone accepted from one."""
+    score: int  # 0–100
+    coverage: list[CoverageItem]
+    features: Features
+    from_sourcing: bool  # the score of the run they were accepted from (may include AI)
+
+
 class RunIn(BaseModel):
     requested_count: int = Field(50, ge=10, le=100)
     # bank: the talent bank only. standard: also the free public sources when the bank has

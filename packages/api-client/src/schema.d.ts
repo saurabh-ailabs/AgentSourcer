@@ -2112,46 +2112,9 @@ export interface components {
             /** Changes */
             changes: components["schemas"]["Change"][];
             /** Entries */
-            entries: components["schemas"]["CandidateEntry"][];
+            entries: components["schemas"]["ScoredEntry"][];
             /** Notes */
             notes: components["schemas"]["Note"][];
-        };
-        /**
-         * CandidateEntry
-         * @description One of a candidate's jobs, for their profile page.
-         */
-        CandidateEntry: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Job Id
-             * Format: uuid
-             */
-            job_id: string;
-            /** Job Title */
-            job_title: string;
-            /** Stage Name */
-            stage_name: string;
-            /**
-             * Stage Color
-             * @enum {string}
-             */
-            stage_color: "slate" | "indigo" | "teal" | "sky" | "violet" | "pink" | "orange" | "lime";
-            /** Status Name */
-            status_name: string;
-            /**
-             * Outcome
-             * @enum {string}
-             */
-            outcome: "active" | "hired" | "rejected" | "withdrawn";
-            /**
-             * Added At
-             * Format: date-time
-             */
-            added_at: string;
         };
         /**
          * CandidateIn
@@ -2806,6 +2769,7 @@ export interface components {
              */
             stage_entered_at: string;
             candidate: components["schemas"]["CandidateCard"];
+            match: components["schemas"]["JobScore"] | null;
         };
         /** JobHistoryEntry */
         JobHistoryEntry: {
@@ -2921,6 +2885,20 @@ export interface components {
             latest_version: number;
             /** Stages */
             stages: components["schemas"]["Stage"][];
+        };
+        /**
+         * JobScore
+         * @description How well someone in a job's pipeline fits it (PRD §6.5 Match insight). The rules score
+         *     (free, always current), or the sourcing run's score for someone accepted from one.
+         */
+        JobScore: {
+            /** Score */
+            score: number;
+            /** Coverage */
+            coverage: components["schemas"]["CoverageItem"][];
+            features: components["schemas"]["Features"];
+            /** From Sourcing */
+            from_sourcing: boolean;
         };
         /**
          * KeyIn
@@ -3612,6 +3590,41 @@ export interface components {
             alert_enabled?: boolean | null;
             /** Shared Team Id */
             shared_team_id?: string | null;
+        };
+        /** ScoredEntry */
+        ScoredEntry: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /** Stage Name */
+            stage_name: string;
+            /**
+             * Stage Color
+             * @enum {string}
+             */
+            stage_color: "slate" | "indigo" | "teal" | "sky" | "violet" | "pink" | "orange" | "lime";
+            /** Status Name */
+            status_name: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "active" | "hired" | "rejected" | "withdrawn";
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            match: components["schemas"]["JobScore"] | null;
         };
         /** SharedBankAccess */
         SharedBankAccess: {

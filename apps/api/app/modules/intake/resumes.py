@@ -42,6 +42,7 @@ from app.modules.intake.schemas import (
 )
 from app.modules.llm import service as llm
 from app.modules.llm.schemas import ResumeStructure
+from app.modules.sourcing import service as sourcing
 from app.modules.taxonomy import service as taxonomy
 from app.modules.workspace import service as workspace
 from app.modules.workspace.schemas import PipelineEntry
@@ -377,8 +378,11 @@ def confirm(current: CurrentSession, parse_id: UUID, body: AddCandidate) -> JobC
             bank.keep_separate(s, current, candidate_id, [d.candidate_id for d in found])
         if body.note:
             workspace.add_note(s, current, candidate_id, body.note)
+        score = sourcing.job_scores(s, workspace.visible_job(s, current, entry.job_id),
+                                    [candidate_id])
         return JobCandidate(**entry.model_dump(),
-                            candidate=bank.cards(s, [candidate_id])[candidate_id])
+                            candidate=bank.cards(s, [candidate_id])[candidate_id],
+                            match=score.get(candidate_id))
 
 
 def set_dismissed(current: CurrentSession, parse_id: UUID, dismissed: bool) -> None:

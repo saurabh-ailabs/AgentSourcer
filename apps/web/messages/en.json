@@ -787,7 +787,8 @@
       "stage": "Stage",
       "status": "Status",
       "source": "Source",
-      "added": "Added"
+      "added": "Added",
+      "match": "Match"
     },
     "source": {
       "manual": "Added by hand",
@@ -954,7 +955,25 @@
       "board": "Board"
     },
     "addOne": "Add one person",
-    "importSheet": "Import a sheet (Excel or CSV)"
+    "importSheet": "Import a sheet (Excel or CSV)",
+    "countOf": "{count} of {total} candidates",
+    "sort": {
+      "label": "Sort",
+      "newest": "Newest first",
+      "best": "Best match first"
+    },
+    "match": {
+      "label": "Match",
+      "none": "Not scored",
+      "aria": "Match score {score} of 100",
+      "must": "{have} of {total} must-haves",
+      "fromSourcing": "Score from the sourcing run",
+      "fromRules": "Scored on skills, title, experience and location",
+      "coverage": "Must-have skills for {job}",
+      "min": "Match score",
+      "any": "Any",
+      "atLeast": "{score} or higher"
+    }
   },
   "ai": {
     "title": "AI provider",

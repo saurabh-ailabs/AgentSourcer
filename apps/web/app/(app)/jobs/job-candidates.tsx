@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/empty-state";
 import { FormSheet } from "@/components/form-sheet";
 import { Cell, DataTable, Row, RowLink } from "@/components/list-view";
 import { placeLabel } from "@/components/location-fields";
+import { MatchScore } from "@/components/match-score";
 import { StageChip } from "@/components/stage-chip";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -47,6 +48,8 @@ export function JobCandidates({
   const [adding, setAdding] = useState(false);
   const [moving, setMoving] = useState<Entry | null>(null);
   const [over, setOver] = useState(false);
+  const [sort, setSort] = useState<"newest" | "best">("newest");
+  const [minScore, setMinScore] = useState(0);
   const resumes = useRef<UploadHandle>(null);
   const sheetImport = useRef<{ start: () => void }>(null);
   const stages = job.process.stages;
@@ -156,28 +159,56 @@ export function JobCandidates({
       </Button>
     );
 
+  // shortcut: sorted and filtered in the browser (the whole pipeline is loaded); move to the
+  // API with a stored score when jobs hold thousands.
+  const shown = entries
+    .filter((e) => (e.match?.score ?? 0) >= minScore)
+    .sort((a, b) => (sort === "best" ? (b.match?.score ?? -1) - (a.match?.score ?? -1) : 0));
+
   return (
     <section className="relative grid gap-3" {...drop}>
       {dropHint}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <p className="text-sm text-muted-foreground">{t("count", { count: entries.length })}</p>
+          <p className="text-sm text-muted-foreground">
+            {shown.length === entries.length ? t("count", { count: entries.length }) : t("countOf", { count: shown.length, total: entries.length })}
+          </p>
           <ViewSwitch view={view} onChange={setView} />
         </div>
         {addButton}
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="grid gap-1.5">
+          <Label htmlFor="cand-sort">{t("sort.label")}</Label>
+          <Select id="cand-sort" value={sort} onChange={(ev) => setSort(ev.target.value as "newest" | "best")}>
+            <option value="newest">{t("sort.newest")}</option>
+            <option value="best">{t("sort.best")}</option>
+          </Select>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="cand-min">{t("match.min")}</Label>
+          <Select id="cand-min" value={minScore} onChange={(ev) => setMinScore(Number(ev.target.value))}>
+            {[0, 50, 70, 85].map((n) => (
+              <option key={n} value={n}>
+                {n ? t("match.atLeast", { score: n }) : t("match.any")}
+              </option>
+            ))}
+          </Select>
+        </div>
       </div>
       {uploads}
       {view === "table" ? (
         <DataTable
           columns={[
             { label: t("col.candidate") },
+            { label: t("col.match"), className: "hidden sm:table-cell w-36" },
             { label: t("col.stage"), className: "hidden sm:table-cell w-56" },
             { label: t("col.source"), className: "hidden lg:table-cell w-36" },
             { label: t("col.added"), className: "hidden xl:table-cell w-32" },
             { label: "", className: "w-12 sm:w-28" },
           ]}
         >
-          {entries.map((e) => {
+          {shown.map((e) => {
             const st = stage(e.stage_id);
             return (
               <Row key={e.id}>
@@ -188,7 +219,11 @@ export function JobCandidates({
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-2 sm:hidden">
                     {st && <StageChip name={st.name} color={st.color} />}
                     <span className="text-sm text-muted-foreground">{statusName(e)}</span>
+                    <MatchScore match={e.match} />
                   </div>
+                </Cell>
+                <Cell className="hidden sm:table-cell">
+                  <MatchScore match={e.match} />
                 </Cell>
                 <Cell className="hidden sm:table-cell">
                   {st && <StageChip name={st.name} color={st.color} />}
@@ -205,7 +240,7 @@ export function JobCandidates({
         // Columns scroll sideways on narrow screens; Move on each card is the tap way to change stage.
         <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
           {stages.map((s) => {
-            const here = entries.filter((e) => e.stage_id === s.id);
+            const here = shown.filter((e) => e.stage_id === s.id);
             return (
               <section key={s.id} aria-label={s.name} className="flex w-72 shrink-0 snap-start flex-col gap-2 rounded-lg bg-surface-subtle p-2">
                 <h3 className="flex items-center justify-between gap-2 px-1 py-1 text-sm font-medium">
@@ -215,9 +250,12 @@ export function JobCandidates({
                 <ul className="grid gap-2">
                   {here.map((e) => (
                     <li key={e.id} className="relative grid gap-2 rounded-md border bg-surface p-3">
-                      <div className="min-w-0">
-                        <RowLink href={`/candidates/${e.candidate_id}`}>{e.candidate.full_name}</RowLink>
-                        {where(e) && <p className="mt-0.5 text-sm break-words text-muted-foreground">{where(e)}</p>}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <RowLink href={`/candidates/${e.candidate_id}`}>{e.candidate.full_name}</RowLink>
+                          {where(e) && <p className="mt-0.5 text-sm break-words text-muted-foreground">{where(e)}</p>}
+                        </div>
+                        <MatchScore match={e.match} className="shrink-0" />
                       </div>
                       <div className="relative z-1 flex items-center justify-between gap-2">
                         <span className="text-sm text-muted-foreground">{statusName(e)}</span>

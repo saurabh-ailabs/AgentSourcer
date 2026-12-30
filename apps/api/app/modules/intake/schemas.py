@@ -14,6 +14,7 @@ from app.modules.bank.schemas import (
     Pool,
     TagCount,
 )
+from app.modules.sourcing.schemas import JobScore
 from app.modules.taxonomy.schemas import Place, Skill
 from app.modules.workspace.schemas import CandidateEntry, Note, PipelineEntry
 
@@ -41,10 +42,15 @@ class AddCandidate(BaseModel):
 
 class JobCandidate(PipelineEntry):
     candidate: CandidateCard
+    match: JobScore | None  # how well they fit this job (None: no profile to score yet)
+
+
+class ScoredEntry(CandidateEntry):
+    match: JobScore | None
 
 
 class CandidateDetail(Candidate):
-    entries: list[CandidateEntry]
+    entries: list[ScoredEntry]
     notes: list[Note]
 
 

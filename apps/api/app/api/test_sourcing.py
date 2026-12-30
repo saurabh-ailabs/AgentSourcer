@@ -291,3 +291,34 @@ def test_learning_find_more_and_bulk_accept(client: TestClient) -> None:
     assert client.post(f"/sourcing/runs/{child}/accept", json={"top": 1}).status_code == 404
     assert client.post(f"/sourcing/runs/{child}/accept/undo",
                        json={"match_ids": accepted}).status_code == 404
+
+
+def test_everyone_in_a_job_gets_a_score(client: TestClient) -> None:
+    """Added by hand: the rules score against this job (PRD §6.4–6.6). Accepted from a
+    sourcing run: that run's score."""
+    ws = setup(client, PERMS)
+    _, ids = people(client, ws)
+    b = sourcing_job(client, ws)
+    asha = add(client, b, existing_id=ids["Asha Rao"]).json()
+    assert asha["match"]["score"] > 50 and not asha["match"]["from_sourcing"]
+    assert asha["match"]["coverage"] == [{"skill": "SQL", "status": "present", "evidence": "SQL"}]
+    ravi = add(client, b, existing_id=ids["Ravi Kumar"]).json()
+    assert ravi["match"]["score"] < asha["match"]["score"]
+    assert ravi["match"]["coverage"][0]["status"] == "missing"
+
+    listed = {e["candidate"]["full_name"]: e["match"]
+              for e in client.get(f"/jobs/{b}/candidates").json()}
+    assert listed["Asha Rao"] == asha["match"]
+
+    # Meena comes in through sourcing: the pipeline shows the run's score.
+    meena = by_name(run(client, b))["=Meena Shah"]
+    client.post(f"/sourcing/matches/{meena['id']}/decision", json={"decision": "accepted"})
+    listed = {e["candidate"]["full_name"]: e["match"]
+              for e in client.get(f"/jobs/{b}/candidates").json()}
+    assert listed["=Meena Shah"]["from_sourcing"]
+    assert listed["=Meena Shah"]["score"] == meena["final_score"]
+
+    # The profile shows the score for each of their jobs.
+    detail = client.get(f"/candidates/{ids['Asha Rao']}").json()
+    scores = {e["job_id"]: e["match"]["score"] for e in detail["entries"]}
+    assert scores[b] == asha["match"]["score"]

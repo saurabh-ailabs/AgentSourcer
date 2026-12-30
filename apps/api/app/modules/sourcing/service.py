@@ -41,6 +41,7 @@ from app.modules.sourcing.schemas import (
     Estimate,
     FairnessFlag,
     Features,
+    JobScore,
     Match,
     MatchIds,
     Progress,
@@ -237,6 +238,37 @@ def _weights(s: Session, job_id: UUID) -> dict[str, float]:
     w = s.execute(text("SELECT weights FROM sourcing.score_weights WHERE job_id = :j"),
                   {"j": job_id}).scalar()
     return dict(w) if w else dict(scoring.WEIGHTS)
+
+
+def job_scores(s: Session, job: Job, candidate_ids: list[UUID]) -> dict[UUID, JobScore]:
+    """A score for each of these candidates against the job (PRD §6.4–6.6): the same rules as
+    sourcing (Stage E, no AI), or the score of the sourcing match they were accepted from.
+    shortcut: worked out on each read, so it's always current; stored on the pipeline entry
+    (DATA_MODEL match_score) once jobs hold thousands or the list is filtered in SQL."""
+    if not candidate_ids:
+        return {}
+    accepted = {r.candidate_id: r for r in s.execute(text(
+        "SELECT DISTINCT ON (m.candidate_id) m.candidate_id, m.final_score, m.features,"
+        " m.coverage FROM sourcing.matches m JOIN sourcing.runs r ON r.id = m.run_id"
+        " WHERE r.job_id = :j AND m.decision = 'accepted' AND m.candidate_id = ANY(:ids)"
+        " ORDER BY m.candidate_id, m.decided_at DESC"), {"j": job.id, "ids": candidate_ids})}
+    out = {c: JobScore(score=r.final_score, features=Features.model_validate(r.features),
+                       coverage=[CoverageItem.model_validate(x) for x in r.coverage],
+                       from_sourcing=True) for c, r in accepted.items()}
+    rest = [c for c in candidate_ids if c not in out]
+    if rest:
+        b = brief_of(job)
+        weights = _weights(s, job.id)
+        pool = bank.pool_of(s, rest)
+        coords = taxonomy.place_coords(list({p.place_id for p in pool if p.place_id}
+                                            | {x.place_id for x in b.locations}))
+        for p in pool:
+            assert p.candidate_id
+            f = scoring.features(b, p, coords)
+            out[p.candidate_id] = JobScore(
+                score=round(100 * scoring.feature_score(f, weights)), features=f,
+                coverage=scoring.rule_coverage(b, p), from_sourcing=False)
+    return out
 
 
 def _json(value: Any) -> str:

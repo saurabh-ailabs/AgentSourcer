@@ -15,7 +15,8 @@ from app.modules.bank.schemas import CandidateIn, Duplicate, DuplicateRules
 from app.modules.identity import service as identity
 from app.modules.identity.service import Conflict, CurrentSession, Forbidden, NotFound
 from app.modules.intake import imports, resumes, talent
-from app.modules.intake.schemas import AddCandidate, CandidateDetail, JobCandidate
+from app.modules.intake.schemas import AddCandidate, CandidateDetail, JobCandidate, ScoredEntry
+from app.modules.sourcing import service as sourcing
 from app.modules.workspace import service as workspace
 from app.modules.workspace.schemas import (
     CandidateEntry,
@@ -93,8 +94,10 @@ def _tenant(current: CurrentSession, permission: str) -> UUID:
     return current.tenant_id
 
 
-def _with_card(s: Session, e: PipelineEntry) -> JobCandidate:
-    return JobCandidate(**e.model_dump(), candidate=bank.cards(s, [e.candidate_id])[e.candidate_id])
+def _with_card(s: Session, current: CurrentSession, e: PipelineEntry) -> JobCandidate:
+    score = sourcing.job_scores(s, workspace.visible_job(s, current, e.job_id), [e.candidate_id])
+    return JobCandidate(**e.model_dump(), candidate=bank.cards(s, [e.candidate_id])[e.candidate_id],
+                        match=score.get(e.candidate_id))
 
 
 def duplicates(current: CurrentSession, body: CandidateIn) -> list[Duplicate]:
@@ -124,19 +127,22 @@ def add_to_job(current: CurrentSession, job_id: UUID, body: AddCandidate) -> Job
         entry = workspace.add_to_pipeline(s, current, job_id, candidate_id, source)
         if body.note:
             workspace.add_note(s, current, candidate_id, body.note)
-        return _with_card(s, entry)
+        return _with_card(s, current, entry)
 
 
 def job_candidates(current: CurrentSession, job_id: UUID) -> list[JobCandidate]:
     with tenant_session(_tenant(current, "candidates.view")) as s:
         entries = workspace.pipeline(s, current, job_id)
-        cards = bank.cards(s, [e.candidate_id for e in entries])
-        return [JobCandidate(**e.model_dump(), candidate=cards[e.candidate_id]) for e in entries]
+        ids = [e.candidate_id for e in entries]
+        cards = bank.cards(s, ids)
+        scores = sourcing.job_scores(s, workspace.visible_job(s, current, job_id), ids)
+        return [JobCandidate(**e.model_dump(), candidate=cards[e.candidate_id],
+                             match=scores.get(e.candidate_id)) for e in entries]
 
 
 def move(current: CurrentSession, entry_id: UUID, body: MoveIn) -> JobCandidate:
     with tenant_session(_tenant(current, "pipeline.move")) as s:
-        return _with_card(s, workspace.move(s, current, entry_id, body))
+        return _with_card(s, current, workspace.move(s, current, entry_id, body))
 
 
 def _visible(s: Session, current: CurrentSession, candidate_id: UUID) -> list[CandidateEntry]:
@@ -156,7 +162,10 @@ def get_candidate(current: CurrentSession, candidate_id: UUID) -> CandidateDetai
         reveal = (identity.has_permission(current, "contacts.view")
                   and workspace.in_any_pipeline(s, candidate_id))
         c = bank.get_candidate(s, candidate_id, reveal)
-        return CandidateDetail(**c.model_dump(), entries=entries,
+        scored = [ScoredEntry(**e.model_dump(), match=sourcing.job_scores(
+            s, workspace.visible_job(s, current, e.job_id), [candidate_id]).get(candidate_id))
+            for e in entries]
+        return CandidateDetail(**c.model_dump(), entries=scored,
                                notes=workspace.notes(s, candidate_id))
 
 
