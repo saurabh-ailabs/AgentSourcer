@@ -392,6 +392,19 @@ def job_basics(s: Session, job_ids: list[UUID]) -> list[JobBasics]:
                       locations=[places[x.place_id] for x in locs if x.job_id == r.id])
             for r in rows]
 
+_NAMED = {"job": "SELECT id, title AS name FROM workspace.jobs",
+          "process": "SELECT id, name FROM workspace.processes",
+          "event": "SELECT id, name FROM workspace.events"}
+
+
+def object_names(s: Session, kind: str, ids: list[UUID]) -> dict[UUID, str]:
+    """Names of this module's items (job, process, event) for the audit log, whoever asks."""
+    if kind not in _NAMED or not ids:
+        return {}
+    rows = s.execute(text(_NAMED[kind] + " WHERE id = ANY(:ids)"), {"ids": ids}).all()
+    return {r.id: r.name for r in rows}
+
+
 def get_job(current: CurrentSession, job_id: UUID) -> Job:
     with tenant_session(_tenant(current)) as s:
         return _job(s, current, job_id)

@@ -190,6 +190,9 @@ identity.audit_log                              -- §5.6; insert-only; partition
   actor_id? · action · object_type? · object_id? · metadata jsonb (no personal data) · ip inet?
   created_at · PK (id, created_at)
   IX (tenant_id, created_at desc) · IX (tenant_id, actor_id, created_at) · IX (tenant_id, object_type, object_id)
+  -- read by Settings → Audit log (audit.view + whole-workspace reach), through the compliance module;
+  -- names are looked up when shown. Showing a candidate's contacts writes candidate.contacts_viewed.
+  -- Nothing deletes rows (the app role has no UPDATE/DELETE), so entries outlive the 1-year minimum.
 
 identity.quotas                                 -- limits per tenant (§5.2, §7.7, §9.4)
   tenant_id · metric CHECK(seats, sourcing_runs, search_queries, llm_tokens, contact_lookups, external_credits)

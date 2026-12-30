@@ -47,3 +47,35 @@ class CandidateExport(BaseModel):
     jobs: list[CandidateEntry]
     notes: list[Note]
     applications: list[ApplicationRecord]
+
+
+ActorType = Literal["user", "system", "platform_support", "api_key"]
+
+
+class AuditEntry(BaseModel):
+    """One audit log line. Names are looked up when shown; the log itself holds ids only."""
+    id: int
+    created_at: datetime
+    actor_type: ActorType
+    actor_id: UUID | None
+    actor_name: str | None
+    action: str
+    object_type: str | None
+    object_id: UUID | None
+    object_name: str | None  # None: a kind we don't name, or the item was deleted
+    metadata: dict[str, str]
+    ip: str | None
+
+
+class AuditPage(BaseModel):
+    items: list[AuditEntry]
+    next_cursor: str | None  # pass back as `cursor` for older entries
+
+
+class AuditFilter(BaseModel):
+    actor_id: UUID | None = None
+    action: str | None = Field(default=None, max_length=64)
+    object_type: str | None = Field(default=None, max_length=32)
+    object_id: UUID | None = None
+    since: datetime | None = None
+    until: datetime | None = None
