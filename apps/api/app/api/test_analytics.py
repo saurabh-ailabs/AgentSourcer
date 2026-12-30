@@ -74,11 +74,23 @@ def test_funnel_times_sources_and_home(client: TestClient) -> None:
     assert [x["candidate_name"] for x in home["due"]] == ["Dev Sample"]
     assert home["can_create_job"] is True
 
+    w = client.get("/dashboards/workspace").json()
+    assert (w["open_jobs"], w["hires"], w["offers"], w["offer_acceptance"]) == (1, 1, 1, 1.0)
+    assert w["health"] == {"active": 2, "overdue": 1}
+    assert [(p["added"], p["moved"], p["hired"]) for p in w["people"]] == [(4, 7, 1)]
+    assert w["hires_by_source"] == [{"source": "manual", "hired": 1}]
+    assert (w["bank"]["total"], w["bank"]["added"]) == (4, 4)
+    assert w["time_to_hire_days"] is not None
+    nobody = client.get("/dashboards/workspace", params={"owner_id": a["candidate_id"]}).json()
+    assert (nobody["open_jobs"], nobody["hires"], nobody["people"]) == (0, 0, [])
+
     set_role(ws["tenant"], ws["user"], "tenant", ["candidates.view"])  # no dashboards.view
     assert client.get(f"/jobs/{j}/dashboard").status_code == 403
+    assert client.get("/dashboards/workspace").status_code == 403
 
     other_ws = full_setup(client)  # someone in another workspace
     set_role(other_ws["tenant"], other_ws["user"], "tenant", [*PERMS, "dashboards.view"])
     assert client.get(f"/jobs/{j}/dashboard").status_code == 404
+    assert client.get("/dashboards/workspace").json()["hires"] == 0
     other = client.get("/home").json()
     assert other["jobs"] == [] and other["due"] == []

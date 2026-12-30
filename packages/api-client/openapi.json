@@ -5436,6 +5436,125 @@
         }
       }
     },
+    "/dashboards/workspace": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Workspace Dashboard",
+        "description": "Leadership numbers over the jobs the member can see, narrowed by the filters.",
+        "operationId": "workspace_dashboard_dashboards_workspace_get",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "name": "bu_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bu Id"
+            }
+          },
+          {
+            "name": "team_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Team Id"
+            }
+          },
+          {
+            "name": "owner_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceDashboard"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/settings/careers": {
       "get": {
         "tags": [
@@ -6715,6 +6834,30 @@
         "type": "object",
         "title": "BankFilter",
         "description": "The talent bank's filters. Empty = no limit. Lists inside one filter are OR, except\nskills, whose mode says whether a candidate needs all or any of them."
+      },
+      "BankGrowth": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "fresh": {
+            "type": "integer",
+            "title": "Fresh"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "added",
+          "fresh"
+        ],
+        "title": "BankGrowth",
+        "description": "The workspace's Talent Bank size and freshness (PRD \u00a711.3)."
       },
       "BankOptions": {
         "properties": {
@@ -9160,6 +9303,24 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "Health": {
+        "properties": {
+          "active": {
+            "type": "integer",
+            "title": "Active"
+          },
+          "overdue": {
+            "type": "integer",
+            "title": "Overdue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "active",
+          "overdue"
+        ],
+        "title": "Health"
+      },
       "History": {
         "properties": {
           "experiences": {
@@ -11331,6 +11492,40 @@
           "bu_id"
         ],
         "title": "Member"
+      },
+      "MemberActivity": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "moved": {
+            "type": "integer",
+            "title": "Moved"
+          },
+          "hired": {
+            "type": "integer",
+            "title": "Hired"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "added",
+          "moved",
+          "hired"
+        ],
+        "title": "MemberActivity"
       },
       "MemberUpdate": {
         "properties": {
@@ -13964,6 +14159,36 @@
         ],
         "title": "SkillRow"
       },
+      "SourceHires": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "resume",
+              "excel",
+              "bank",
+              "sourcing",
+              "careers",
+              "job_board",
+              "referral",
+              "api",
+              "ats_import"
+            ],
+            "title": "Source"
+          },
+          "hired": {
+            "type": "integer",
+            "title": "Hired"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "hired"
+        ],
+        "title": "SourceHires"
+      },
       "SourceRecord": {
         "properties": {
           "connector_key": {
@@ -15121,6 +15346,104 @@
           "theme_key"
         ],
         "title": "Workspace"
+      },
+      "WorkspaceDashboard": {
+        "properties": {
+          "open_jobs": {
+            "type": "integer",
+            "title": "Open Jobs"
+          },
+          "on_hold_jobs": {
+            "type": "integer",
+            "title": "On Hold Jobs"
+          },
+          "filled_jobs": {
+            "type": "integer",
+            "title": "Filled Jobs"
+          },
+          "time_to_fill_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To Fill Days"
+          },
+          "hires": {
+            "type": "integer",
+            "title": "Hires"
+          },
+          "time_to_hire_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To Hire Days"
+          },
+          "offers": {
+            "type": "integer",
+            "title": "Offers"
+          },
+          "offer_acceptance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Acceptance"
+          },
+          "health": {
+            "$ref": "#/components/schemas/Health"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/MemberActivity"
+            },
+            "type": "array",
+            "title": "People"
+          },
+          "hires_by_source": {
+            "items": {
+              "$ref": "#/components/schemas/SourceHires"
+            },
+            "type": "array",
+            "title": "Hires By Source"
+          },
+          "sourcing": {
+            "$ref": "#/components/schemas/RunStats"
+          },
+          "bank": {
+            "$ref": "#/components/schemas/BankGrowth"
+          }
+        },
+        "type": "object",
+        "required": [
+          "open_jobs",
+          "on_hold_jobs",
+          "filled_jobs",
+          "time_to_fill_days",
+          "hires",
+          "time_to_hire_days",
+          "offers",
+          "offer_acceptance",
+          "health",
+          "people",
+          "hires_by_source",
+          "sourcing",
+          "bank"
+        ],
+        "title": "WorkspaceDashboard",
+        "description": "Jobs the member can see, narrowed by the filters; times and counts in the range."
       },
       "app__modules__intake__schemas__DecisionIn": {
         "properties": {

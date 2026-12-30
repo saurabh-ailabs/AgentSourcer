@@ -400,3 +400,32 @@ class MyEvent(BaseModel):
     start_date: date | None
     end_date: date | None
     jobs: int
+
+
+class ScopedJob(BaseModel):
+    """A job counted in the workspace dashboard."""
+    id: UUID
+    title: str
+    status: JobStatus
+    owner_id: UUID
+    openings: int
+    created_at: datetime
+    closed_at: datetime | None
+
+
+class PipelineMove(BaseModel):
+    """One stage move (the first is the add), with the stage's type, for dashboards."""
+    entry_id: UUID
+    job_id: UUID
+    source: Source
+    outcome: Literal["active", "hired", "rejected", "withdrawn"]
+    added_at: datetime
+    to_type: str
+    moved_at: datetime
+    moved_by: UUID | None
+    is_add: bool
+
+
+class Health(BaseModel):
+    active: int
+    overdue: int

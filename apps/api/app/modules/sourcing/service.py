@@ -275,17 +275,17 @@ def _runs(s: Session, where: str, params: dict[str, Any]) -> list[Run]:
                 finished_at=r.finished_at) for r in rows]
 
 
-def run_stats(s: Session, job_id: UUID, since: datetime | None,
+def run_stats(s: Session, job_ids: list[UUID], since: datetime | None,
               until: datetime | None) -> RunStats:
-    """Sourcing runs on the job started in the range (the caller checked the job is visible)."""
+    """Sourcing runs on these jobs started in the range (the caller checked they are visible)."""
     r = s.execute(text(
         "SELECT count(DISTINCT r.id) AS runs, count(m.id) AS found,"
         " count(m.id) FILTER (WHERE m.decision = 'accepted') AS accepted"
         " FROM sourcing.runs r LEFT JOIN sourcing.matches m ON m.run_id = r.id"
-        " WHERE r.job_id = :j AND r.kind = 'sourcing'"
+        " WHERE r.job_id = ANY(:ids) AND r.kind = 'sourcing'"
         "  AND (CAST(:since AS timestamptz) IS NULL OR r.created_at >= :since)"
         "  AND (CAST(:until AS timestamptz) IS NULL OR r.created_at < :until)"),
-        {"j": job_id, "since": since, "until": until}).one()
+        {"ids": job_ids, "since": since, "until": until}).one()
     return RunStats(**r._mapping)
 
 

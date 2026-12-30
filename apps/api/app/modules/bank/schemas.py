@@ -305,3 +305,10 @@ class Forgotten(BaseModel):
     """What a permanent delete removed that callers still act on."""
     keys: list[tuple[str, bytes]]  # (kind, HMAC) for the block list
     file_ids: list[UUID]
+
+
+class BankGrowth(BaseModel):
+    """The workspace's Talent Bank size and freshness (PRD §11.3)."""
+    total: int
+    added: int  # in the range
+    fresh: int  # profile refreshed in the last 180 days

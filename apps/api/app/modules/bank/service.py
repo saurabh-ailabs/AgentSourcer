@@ -22,6 +22,7 @@ from app.core.tenant import shared_session
 from app.modules.bank import pool as _pool
 from app.modules.bank.schemas import (
     BankFilter,
+    BankGrowth,
     BankPage,
     BankRow,
     Candidate,
@@ -390,6 +391,18 @@ def cards(s: Session, ids: list[UUID]) -> dict[UUID, CandidateCard]:
         id=r.id, full_name=r.full_name, current_title=r.current_title,
         current_company=r.current_company, location=places.get(r.location_place_id),
         total_experience_months=r.total_experience_months) for r in rows}
+
+
+def growth(s: Session, since: datetime | None, until: datetime | None) -> BankGrowth:
+    """How many candidates the workspace holds, how many joined in the range, how many fresh."""
+    r = s.execute(text(
+        "SELECT count(*) AS total,"
+        " count(*) FILTER (WHERE (CAST(:since AS timestamptz) IS NULL OR c.created_at >= :since)"
+        "  AND (CAST(:until AS timestamptz) IS NULL OR c.created_at < :until)) AS added,"
+        " count(*) FILTER (WHERE p.last_refreshed_at > now() - interval '180 days') AS fresh"
+        " FROM bank.candidates c JOIN bank.profiles p ON p.id = c.profile_id"),
+        {"since": since, "until": until}).one()
+    return BankGrowth(**r._mapping)
 
 
 def owner_of(s: Session, candidate_id: UUID) -> UUID:
