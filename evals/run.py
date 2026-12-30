@@ -19,6 +19,8 @@ from pathlib import Path
 from typing import Any
 
 import evals  # noqa: F401  (puts apps/api on the path first)
+
+# isort: split
 from app.modules.bank import service as bank
 from app.modules.bank.schemas import PoolProfile
 from app.modules.intake import parse
@@ -28,6 +30,7 @@ from app.modules.sourcing import scoring
 from app.modules.sourcing.schemas import Brief
 from app.modules.sourcing.service import BATCH, rerank_input
 from app.modules.taxonomy.schemas import Coords
+
 from evals.vocab import PLACES
 
 HERE = Path(__file__).parent

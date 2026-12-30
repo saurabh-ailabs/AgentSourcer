@@ -197,8 +197,8 @@ PARAPHRASE: dict[str, tuple[str, str]] = {
     'Database Administrator': ('Performance Tuning',
         'cut slow query times by reading execution plans and adding indexes'),
     'Embedded Software Engineer': ('RTOS',
-        'wrote tasks, semaphores and interrupt handlers on a real-time kernel for'
-        ' microcontrollers'),
+        ('wrote tasks, semaphores and interrupt handlers on a real-time kernel for'
+         ' microcontrollers')),
     'Site Reliability Engineer': ('Observability',
         'built dashboards, tracing and SLO alerting for every service'),
     'Product Designer': ('User Research',
