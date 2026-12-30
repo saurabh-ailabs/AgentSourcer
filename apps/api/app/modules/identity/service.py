@@ -694,6 +694,42 @@ def audit(s: Session, current: CurrentSession, action: str, object_type: str,
     )
 
 
+def audit_entries(s: Session, where: dict[str, Any], before: tuple[Any, int] | None,
+                  limit: int) -> list[Any]:
+    """Audit rows, newest first, for the audit log screen (the compliance module shapes them).
+    where: actor_id, action, object_type, object_id, since, until (each optional)."""
+    sql, p = [], dict(where)
+    for key, cond in (("actor_id", "actor_id = :actor_id"), ("action", "action = :action"),
+                      ("object_type", "object_type = :object_type"),
+                      ("object_id", "object_id = :object_id"),
+                      ("since", "created_at >= :since"), ("until", "created_at < :until")):
+        if where.get(key) is not None:
+            sql.append(cond)
+    if before:
+        sql.append("(created_at, id) < (:b_at, :b_id)")
+        p |= {"b_at": before[0], "b_id": before[1]}
+    return list(s.execute(text(
+        "SELECT id, created_at, actor_type, actor_id, action, object_type, object_id, metadata,"
+        " host(ip) AS ip FROM identity.audit_log"
+        + (" WHERE " + " AND ".join(sql) if sql else "")
+        + " ORDER BY created_at DESC, id DESC LIMIT :n"), p | {"n": limit}).all())
+
+
+_NAMED = {"role": "identity.roles", "team": "identity.teams",
+          "business_unit": "identity.business_units"}
+
+
+def object_names(s: Session, kind: str, ids: list[UUID]) -> dict[UUID, str]:
+    """Names of this module's items (role, team, business unit, user) for the audit log."""
+    if kind == "user":
+        return names(s, ids)
+    if kind not in _NAMED or not ids:
+        return {}
+    rows = s.execute(text(f"SELECT id, name FROM {_NAMED[kind]} WHERE id = ANY(:ids)"),
+                     {"ids": ids}).all()
+    return {r.id: r.name for r in rows}
+
+
 def list_roles(current: CurrentSession) -> list[Role]:
     with tenant_session(_tenant(current)) as s:
         rows = s.execute(text(

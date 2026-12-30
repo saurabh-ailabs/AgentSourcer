@@ -198,6 +198,8 @@ def get_candidate(current: CurrentSession, candidate_id: UUID) -> CandidateDetai
         reveal = (identity.has_permission(current, "contacts.view")
                   and workspace.in_any_pipeline(s, candidate_id))
         c = bank.get_candidate(s, candidate_id, reveal)
+        if c.contacts:  # viewing contact details is a sensitive action (PRD §13)
+            identity.audit(s, current, "candidate.contacts_viewed", "candidate", candidate_id)
         scored = [ScoredEntry(**e.model_dump(), match=sourcing.job_scores(
             s, workspace.visible_job(s, current, e.job_id), [candidate_id]).get(candidate_id))
             for e in entries]

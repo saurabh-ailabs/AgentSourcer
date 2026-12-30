@@ -7,6 +7,8 @@ gathers what the workspace holds on them. A nightly job removes sourced people w
 retention ran out and who never reached a pipeline.
 """
 
+import csv
+import io
 import logging
 from datetime import UTC, datetime
 from uuid import UUID
@@ -20,6 +22,9 @@ from app.core.tenant import shared_session, tenant_session
 from app.modules.bank import service as bank
 from app.modules.bank.schemas import CandidateIn, ExternalProfile
 from app.modules.compliance.schemas import (
+    AuditEntry,
+    AuditFilter,
+    AuditPage,
     Block,
     BlockIn,
     CandidateExport,
@@ -125,6 +130,79 @@ def privacy(current: CurrentSession) -> Privacy:
         requests=[DataRequest(id=r.id, type=r.type, status=r.status,
                               received_at=r.received_at, completed_at=r.completed_at,
                               handled_by_name=who.get(r.handled_by)) for r in reqs])
+
+
+# --- The audit log screen (PRD §5.6) -------------------------------------------------------
+
+AUDIT_PAGE = 50
+AUDIT_EXPORT_MAX = 50_000
+
+
+def _auditor(current: CurrentSession) -> UUID:
+    """The audit log covers the whole workspace: audit.view and whole-workspace reach."""
+    if (current.tenant_id is None or not identity.has_permission(current, "audit.view")
+            or identity.access(current).scope != "tenant"):
+        raise Forbidden
+    return current.tenant_id
+
+
+def _entries(s: Session, f: AuditFilter, before: tuple[datetime, int] | None,
+             limit: int) -> list[AuditEntry]:
+    rows = identity.audit_entries(s, f.model_dump(), before, limit)
+    by_kind: dict[str, set[UUID]] = {}
+    for r in rows:
+        if r.object_type and r.object_id:
+            by_kind.setdefault(r.object_type, set()).add(r.object_id)
+    named: dict[tuple[str, UUID], str] = {}
+    for kind, ids in by_kind.items():
+        if kind == "candidate":
+            found = {k: v.full_name for k, v in bank.cards(s, list(ids)).items()}
+        else:
+            found = (workspace.object_names(s, kind, list(ids))
+                     or identity.object_names(s, kind, list(ids)))
+        named |= {(kind, k): v for k, v in found.items()}
+    actors = identity.names(s, list({r.actor_id for r in rows if r.actor_id}))
+    return [AuditEntry(
+        id=r.id, created_at=r.created_at, actor_type=r.actor_type, actor_id=r.actor_id,
+        actor_name=actors.get(r.actor_id) if r.actor_id else None, action=r.action,
+        object_type=r.object_type, object_id=r.object_id,
+        object_name=named.get((r.object_type, r.object_id)) if r.object_id else None,
+        metadata={k: str(v) for k, v in r.metadata.items()}, ip=r.ip) for r in rows]
+
+
+def audit_log(current: CurrentSession, f: AuditFilter, cursor: str | None) -> AuditPage:
+    before = None
+    if cursor:
+        try:
+            at, _, row_id = cursor.rpartition("|")
+            before = (datetime.fromisoformat(at), int(row_id))
+        except ValueError:
+            raise NotFound from None
+    with tenant_session(_auditor(current)) as s:
+        items = _entries(s, f, before, AUDIT_PAGE + 1)
+    more = len(items) > AUDIT_PAGE
+    items = items[:AUDIT_PAGE]
+    last = items[-1] if more else None
+    return AuditPage(items=items,
+                     next_cursor=f"{last.created_at.isoformat()}|{last.id}" if last else None)
+
+
+def audit_csv(current: CurrentSession, f: AuditFilter) -> str:
+    """The filtered log as CSV (names as shown on screen). The export is itself logged."""
+    with tenant_session(_auditor(current)) as s:
+        # shortcut: one query of up to 50k rows; stream in pages if workspaces log more a year.
+        items = _entries(s, f, None, AUDIT_EXPORT_MAX)
+        identity.audit(s, current, "audit.exported", "tenant", current.tenant_id or UUID(int=0),
+                       {"rows": str(len(items))})
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["time_utc", "actor_type", "actor", "action", "object_type", "object",
+                "object_id", "details", "ip"])
+    for e in items:
+        w.writerow([e.created_at.astimezone(UTC).isoformat(), e.actor_type, e.actor_name or "",
+                    e.action, e.object_type or "", e.object_name or "", e.object_id or "",
+                    "; ".join(f"{k}={v}" for k, v in e.metadata.items()), e.ip or ""])
+    return out.getvalue()
 
 
 # --- Requests from a person ----------------------------------------------------------------
