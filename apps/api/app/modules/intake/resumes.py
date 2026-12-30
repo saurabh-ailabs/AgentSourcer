@@ -433,9 +433,10 @@ def confirm(current: CurrentSession, parse_id: UUID, body: AddCandidate) -> JobC
             workspace.add_note(s, current, candidate_id, body.note)
         score = sourcing.job_scores(s, workspace.visible_job(s, current, entry.job_id),
                                     [candidate_id])
+        clash = workspace.clashes(s, current, [candidate_id], exclude_job=entry.job_id)
         return JobCandidate(**entry.model_dump(),
                             candidate=bank.cards(s, [candidate_id])[candidate_id],
-                            match=score.get(candidate_id))
+                            match=score.get(candidate_id), clashes=clash.get(candidate_id, []))
 
 
 def set_dismissed(current: CurrentSession, parse_id: UUID, dismissed: bool) -> None:

@@ -99,8 +99,9 @@ def _tenant(current: CurrentSession, permission: str) -> UUID:
 
 def _with_card(s: Session, current: CurrentSession, e: PipelineEntry) -> JobCandidate:
     score = sourcing.job_scores(s, workspace.visible_job(s, current, e.job_id), [e.candidate_id])
+    clash = workspace.clashes(s, current, [e.candidate_id], exclude_job=e.job_id)
     return JobCandidate(**e.model_dump(), candidate=bank.cards(s, [e.candidate_id])[e.candidate_id],
-                        match=score.get(e.candidate_id))
+                        match=score.get(e.candidate_id), clashes=clash.get(e.candidate_id, []))
 
 
 def duplicates(current: CurrentSession, body: CandidateIn) -> list[Duplicate]:
@@ -169,8 +170,10 @@ def job_candidates(current: CurrentSession, job_id: UUID) -> list[JobCandidate]:
         ids = [e.candidate_id for e in entries]
         cards = bank.cards(s, ids)
         scores = sourcing.job_scores(s, workspace.visible_job(s, current, job_id), ids)
+        clash = workspace.clashes(s, current, ids, exclude_job=job_id)
         return [JobCandidate(**e.model_dump(), candidate=cards[e.candidate_id],
-                             match=scores.get(e.candidate_id)) for e in entries]
+                             match=scores.get(e.candidate_id),
+                             clashes=clash.get(e.candidate_id, [])) for e in entries]
 
 
 def move(current: CurrentSession, entry_id: UUID, body: MoveIn) -> JobCandidate:
@@ -199,7 +202,9 @@ def get_candidate(current: CurrentSession, candidate_id: UUID) -> CandidateDetai
             s, workspace.visible_job(s, current, e.job_id), [candidate_id]).get(candidate_id))
             for e in entries]
         return CandidateDetail(**c.model_dump(), entries=scored,
-                               notes=workspace.notes(s, candidate_id))
+                               notes=workspace.notes(s, candidate_id),
+                               clashes=workspace.clashes(s, current, [candidate_id])
+                               .get(candidate_id, []))
 
 
 def add_note(current: CurrentSession, candidate_id: UUID, body: str) -> Note:

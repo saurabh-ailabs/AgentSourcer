@@ -307,6 +307,15 @@ class CandidateEntry(BaseModel):
     added_at: datetime
 
 
+class Clash(BaseModel):
+    """Another job a candidate is active in, and who runs it (PRD §6.8)."""
+
+    job_id: UUID
+    job_title: str
+    stage_name: str
+    owner_name: str
+
+
 class NoteIn(BaseModel):
     body: Annotated[str, Field(min_length=1, max_length=5000)]
 

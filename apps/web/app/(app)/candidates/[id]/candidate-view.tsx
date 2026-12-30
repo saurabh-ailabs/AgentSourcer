@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { BriefcaseIcon, DownloadIcon, FileTextIcon, LinkIcon, LockIcon, MailIcon, PhoneIcon, ShieldCheckIcon, SparklesIcon } from "lucide-react";
 import type { Schemas } from "api-client";
+import { ClashNote } from "@/components/clash";
 import { placeLabel } from "@/components/location-fields";
 import { FormSheet } from "@/components/form-sheet";
 import { CoverageChips, MatchScore } from "@/components/match-score";
@@ -126,6 +127,7 @@ export function CandidateView({ candidate, applications, canNote, canPrivacy, ti
             </span>
           ))}
         </p>
+        <ClashNote clashes={candidate.clashes} />
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="grid min-w-0 gap-4">
             <Card title={t("jobs")}>

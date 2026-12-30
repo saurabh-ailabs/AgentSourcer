@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ArrowRightLeftIcon, ChevronDownIcon, FileSpreadsheetIcon, FileUpIcon, KanbanIcon, ListIcon, LockIcon, SparklesIcon, UserPlusIcon, UsersIcon } from "lucide-react";
 import type { Schemas } from "api-client";
+import { ClashBadge } from "@/components/clash";
 import { EmptyState } from "@/components/empty-state";
 import { FormSheet } from "@/components/form-sheet";
 import { Cell, DataTable, Row, RowLink } from "@/components/list-view";
@@ -233,6 +234,11 @@ export function JobCandidates({
                 <Cell className="py-3">
                   <RowLink href={`/candidates/${e.candidate_id}`}>{e.candidate.full_name}</RowLink>
                   {where(e) && <p className="mt-0.5 text-sm break-words text-muted-foreground">{where(e)}</p>}
+                  {e.clashes.length > 0 && (
+                    <span className="mt-1 flex">
+                      <ClashBadge clashes={e.clashes} />
+                    </span>
+                  )}
                   {/* Phone: the stage sits under the name so the name gets the full width. */}
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-2 sm:hidden">
                     {st && <StageChip name={st.name} color={st.color} />}
@@ -272,6 +278,11 @@ export function JobCandidates({
                         <div className="min-w-0">
                           <RowLink href={`/candidates/${e.candidate_id}`}>{e.candidate.full_name}</RowLink>
                           {where(e) && <p className="mt-0.5 text-sm break-words text-muted-foreground">{where(e)}</p>}
+                          {e.clashes.length > 0 && (
+                            <span className="mt-1 flex">
+                              <ClashBadge clashes={e.clashes} />
+                            </span>
+                          )}
                         </div>
                         <MatchScore match={e.match} className="shrink-0" />
                       </div>

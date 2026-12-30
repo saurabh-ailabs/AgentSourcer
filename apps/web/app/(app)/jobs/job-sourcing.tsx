@@ -10,6 +10,7 @@ import { cn } from "cn";
 import { EmptyState } from "@/components/empty-state";
 import { FormSheet } from "@/components/form-sheet";
 import { placeLabel } from "@/components/location-fields";
+import { ClashNote } from "@/components/clash";
 import { CoverageChips } from "@/components/match-score";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -442,6 +443,7 @@ function MatchCard({ m, onDecide }: { m: Match; onDecide: (d: Match["decision"])
         </p>
       </div>
       <CoverageChips coverage={m.coverage} label={t("coverage")} />
+      <ClashNote clashes={m.clashes} />
       {m.llm_score === null ? (
         <p className="text-xs text-muted-foreground">{t("noExplanation")}</p>
       ) : (

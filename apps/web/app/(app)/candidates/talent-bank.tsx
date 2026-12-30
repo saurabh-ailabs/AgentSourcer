@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { BookmarkIcon, BookmarkPlusIcon, BriefcaseIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, FolderIcon, FolderMinusIcon, FolderPlusIcon, Loader2Icon, SlidersHorizontalIcon, SparklesIcon, TagIcon, Trash2Icon, UsersIcon, XIcon } from "lucide-react";
 import type { Schemas } from "api-client";
+import { ClashBadge } from "@/components/clash";
 import { EmptyState } from "@/components/empty-state";
 import { FormSheet } from "@/components/form-sheet";
 import { Cell, DataTable, NoMatch, Row, RowLink, SearchField } from "@/components/list-view";
@@ -19,7 +20,7 @@ import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 
 type Filter = Schemas["BankFilter"];
-type Page = Schemas["BankPage"];
+type Page = Schemas["TalentPage"];
 type Options = Schemas["BankOptions"];
 type Origin = Filter["origins"][number];
 type Job = Schemas["Job"];
@@ -343,6 +344,11 @@ export function TalentBank({ options: initial, jobs, saved: initialSaved, userId
                         {where(r)}
                         {r.location && <span className="md:hidden">{where(r) ? " · " : ""}{placeLabel(r.location, locale)}</span>}
                       </p>
+                      {r.clashes.length > 0 && (
+                        <span className="mt-1 flex">
+                          <ClashBadge clashes={r.clashes} />
+                        </span>
+                      )}
                       {r.tags.length > 0 && <Tags tags={r.tags} className="mt-1 lg:hidden" />}
                     </Cell>
                     <Cell className="hidden md:table-cell">{r.location ? placeLabel(r.location, locale) : ""}</Cell>
@@ -627,6 +633,7 @@ type Selection = Schemas["BankSelection"];
 function AddToJobSheet({ jobs, selection, count, onClose, onDone }: { jobs: Job[]; selection: Selection; count: number; onClose: () => void; onDone: () => void }) {
   const t = useTranslations("bank");
   const c = useTranslations("common");
+  const k = useTranslations("clash");
   const open = jobs.filter((j) => !j.status.startsWith("closed"));
   const [jobId, setJobId] = useState(open[0]?.id ?? "");
   const [pending, setPending] = useState(false);
@@ -643,7 +650,7 @@ function AddToJobSheet({ jobs, selection, count, onClose, onDone }: { jobs: Job[
       return toast.error(t(code === "job_closed" ? "errors.jobClosed" : "errors.generic"));
     }
     onDone();
-    const msg = t("addedToJob", { count: data.added, job: title(jobId) }) + (data.already ? ` ${t("alreadyInJob", { count: data.already })}` : "");
+    const msg = t("addedToJob", { count: data.added, job: title(jobId) }) + (data.already ? ` ${t("alreadyInJob", { count: data.already })}` : "") + (data.clashed ? ` ${k("added", { count: data.clashed })}` : "");
     toast.success(msg, {
       duration: 10_000,
       action: data.added
