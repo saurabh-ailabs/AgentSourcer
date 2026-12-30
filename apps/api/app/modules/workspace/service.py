@@ -15,6 +15,7 @@ from app.modules.identity.service import Access, Conflict, CurrentSession, Forbi
 from app.modules.taxonomy import service as taxonomy
 from app.modules.workspace.schemas import (
     CandidateEntry,
+    Clash,
     DetailField,
     Event,
     EventField,
@@ -818,6 +819,31 @@ def visible_candidate_ids(s: Session, current: CurrentSession) -> list[UUID]:
         "SELECT DISTINCT e.candidate_id FROM workspace.pipeline_entries e"
         " JOIN workspace.jobs j ON j.id = e.job_id WHERE " + _JOB_SEES),
         _scope_params(identity.access(current))).scalars())
+
+
+def clashes(s: Session, current: CurrentSession, candidate_ids: list[UUID],
+            exclude_job: UUID | None = None) -> dict[UUID, list[Clash]]:
+    """Open jobs, owned by someone else, where each candidate is still active (not hired,
+    rejected or withdrawn): who else is working them (PRD §6.8). Whole workspace, on purpose:
+    the warning is about jobs the member may not see. Only this tenant (RLS)."""
+    if not candidate_ids:
+        return {}
+    rows = s.execute(text(
+        "SELECT e.candidate_id, e.job_id, j.title AS job_title, st.name AS stage_name, j.owner_id"
+        " FROM workspace.pipeline_entries e JOIN workspace.jobs j ON j.id = e.job_id"
+        " JOIN workspace.stages st ON st.id = e.stage_id"
+        " WHERE e.candidate_id = ANY(:ids) AND e.outcome = 'active'"
+        "  AND j.status NOT LIKE 'closed%' AND j.owner_id <> :me"
+        "  AND (CAST(:x AS uuid) IS NULL OR e.job_id <> :x)"
+        " ORDER BY e.last_activity_at DESC"),
+        {"ids": candidate_ids, "me": current.user_id, "x": exclude_job}).all()
+    owners = identity.names(s, list({r.owner_id for r in rows}))
+    out: dict[UUID, list[Clash]] = {}
+    for r in rows:
+        out.setdefault(r.candidate_id, []).append(Clash(
+            job_id=r.job_id, job_title=r.job_title, stage_name=r.stage_name,
+            owner_name=owners.get(r.owner_id, "")))
+    return out
 
 
 def in_pipelines(s: Session, candidate_ids: list[UUID]) -> set[UUID]:

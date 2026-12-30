@@ -734,6 +734,7 @@ def results(current: CurrentSession, run_id: UUID) -> RunResults:
         cards = {c.id: c for c in bank.search(s, BankFilter(), within=ids, limit=max(1, len(ids)),
                                               **_reach(s, current)).rows}
         piped = set(workspace.job_candidate_ids(s, run.job_id))
+        clash = workspace.clashes(s, current, list(cards), exclude_job=run.job_id)
         learned = s.execute(text("SELECT 1 FROM sourcing.score_weights WHERE job_id = :j"),
                             {"j": run.job_id}).first() is not None
     shown = [r for r in rows if r.candidate_id in cards]
@@ -746,7 +747,8 @@ def results(current: CurrentSession, run_id: UUID) -> RunResults:
         features=Features.model_validate(r.features),
         coverage=[CoverageItem.model_validate(c) for c in r.coverage], reasons=r.reasons,
         concerns=r.concerns, decision=r.decision, decision_reason=r.decision_reason,
-        in_pipeline=r.candidate_id in piped, sources=r.source_connectors)
+        in_pipeline=r.candidate_id in piped, clashes=clash.get(r.candidate_id, []),
+        sources=r.source_connectors)
         for rank, r in enumerate(shown, start=1)])
 
 

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.tenant import tenant_session
 from app.modules.bank import service as bank
-from app.modules.bank.schemas import BankFilter, BankPage, Pool, TagChange
+from app.modules.bank.schemas import BankFilter, Pool, TagChange
 from app.modules.identity import service as identity
 from app.modules.identity.service import Conflict, CurrentSession, Forbidden
 from app.modules.intake.schemas import (
@@ -29,6 +29,8 @@ from app.modules.intake.schemas import (
     SavedSearchIn,
     SavedSearchUpdate,
     TagsIn,
+    TalentPage,
+    TalentRow,
     TeamRef,
 )
 from app.modules.llm import service as llm
@@ -53,9 +55,12 @@ def _reach(s: Session, current: CurrentSession) -> dict[str, Any]:
     return {"only_owner": current.user_id, "only_ids": workspace.visible_candidate_ids(s, current)}
 
 
-def search(current: CurrentSession, f: BankFilter, offset: int) -> BankPage:
+def search(current: CurrentSession, f: BankFilter, offset: int) -> TalentPage:
     with tenant_session(_tenant(current, "candidates.view")) as s:
-        return bank.search(s, f, offset=offset, **_reach(s, current))
+        page = bank.search(s, f, offset=offset, **_reach(s, current))
+        clash = workspace.clashes(s, current, [r.id for r in page.rows])
+        return TalentPage(total=page.total, rows=[
+            TalentRow(**r.model_dump(), clashes=clash.get(r.id, [])) for r in page.rows])
 
 
 def options(current: CurrentSession) -> BankOptions:
@@ -102,17 +107,20 @@ def add_to_job(current: CurrentSession, body: AddToJobIn) -> AddToJobOut:
     workspace.get_job(current, body.job_id)  # 404 for a job out of reach, even with no one picked
     with tenant_session(t) as s:
         ids = _picked(s, current, body)
-        entries, already = [], 0
+        entries, added, already = [], [], 0
         for cid in ids:
             try:
                 entries.append(workspace.add_to_pipeline(s, current, body.job_id, cid, "bank").id)
+                added.append(cid)
             except Conflict as e:
                 if str(e) != "already_in_job":
                     raise
                 already += 1
         identity.audit(s, current, "pipeline.bulk_added", "job", body.job_id,
                        {"count": str(len(entries))})
-        return AddToJobOut(entry_ids=entries, added=len(entries), already=already)
+        clashed = len(workspace.clashes(s, current, added, exclude_job=body.job_id))
+        return AddToJobOut(entry_ids=entries, added=len(entries), already=already,
+                           clashed=clashed)
 
 
 def undo_add(current: CurrentSession, entry_ids: list[UUID]) -> int:

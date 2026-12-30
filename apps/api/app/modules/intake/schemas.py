@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.modules.bank.schemas import (
     BankFilter,
+    BankRow,
     Candidate,
     CandidateCard,
     CandidateIn,
@@ -16,7 +17,7 @@ from app.modules.bank.schemas import (
 )
 from app.modules.sourcing.schemas import JobScore
 from app.modules.taxonomy.schemas import Place, Skill
-from app.modules.workspace.schemas import CandidateEntry, Note, PipelineEntry
+from app.modules.workspace.schemas import CandidateEntry, Clash, Note, PipelineEntry
 
 
 class AddCandidate(BaseModel):
@@ -43,6 +44,7 @@ class AddCandidate(BaseModel):
 class JobCandidate(PipelineEntry):
     candidate: CandidateCard
     match: JobScore | None  # how well they fit this job (None: no profile to score yet)
+    clashes: list[Clash]  # other people's open jobs they're active in (PRD §6.8)
 
 
 class ScoredEntry(CandidateEntry):
@@ -52,6 +54,16 @@ class ScoredEntry(CandidateEntry):
 class CandidateDetail(Candidate):
     entries: list[ScoredEntry]
     notes: list[Note]
+    clashes: list[Clash]
+
+
+class TalentRow(BankRow):
+    clashes: list[Clash]
+
+
+class TalentPage(BaseModel):
+    total: int
+    rows: list[TalentRow]
 
 
 # --- Resume upload (PRD §6.4, §8.4) ---------------------------------------------------------
@@ -253,6 +265,7 @@ class AddToJobOut(BaseModel):
     entry_ids: list[UUID]
     added: int
     already: int  # already in that job
+    clashed: int  # of those added, how many are active in someone else's job (PRD §6.8)
 
 
 class UndoAddIn(BaseModel):

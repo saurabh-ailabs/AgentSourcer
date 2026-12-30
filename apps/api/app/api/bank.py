@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Response
 
 from app.api.deps import Current
-from app.modules.bank.schemas import BankPage, Pool, TagChange
+from app.modules.bank.schemas import Pool, TagChange
 from app.modules.intake import service as intake
 from app.modules.intake.schemas import (
     AddToJobIn,
@@ -21,6 +21,7 @@ from app.modules.intake.schemas import (
     SavedSearchIn,
     SavedSearchUpdate,
     TagsIn,
+    TalentPage,
     UndoAddIn,
 )
 
@@ -28,7 +29,7 @@ router = APIRouter(tags=["bank"])
 
 
 @router.post("/bank/search")
-def search(body: BankQuery, current: Current) -> BankPage:
+def search(body: BankQuery, current: Current) -> TalentPage:
     return intake.bank_search(current, body.filter, body.offset)
 
 

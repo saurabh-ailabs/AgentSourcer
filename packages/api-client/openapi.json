@@ -3544,7 +3544,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BankPage"
+                  "$ref": "#/components/schemas/TalentPage"
                 }
               }
             }
@@ -5721,13 +5721,18 @@
           "already": {
             "type": "integer",
             "title": "Already"
+          },
+          "clashed": {
+            "type": "integer",
+            "title": "Clashed"
           }
         },
         "type": "object",
         "required": [
           "entry_ids",
           "added",
-          "already"
+          "already",
+          "clashed"
         ],
         "title": "AddToJobOut"
       },
@@ -6071,27 +6076,6 @@
         ],
         "title": "BankOptions"
       },
-      "BankPage": {
-        "properties": {
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "rows": {
-            "items": {
-              "$ref": "#/components/schemas/BankRow"
-            },
-            "type": "array",
-            "title": "Rows"
-          }
-        },
-        "type": "object",
-        "required": [
-          "total",
-          "rows"
-        ],
-        "title": "BankPage"
-      },
       "BankQuery": {
         "properties": {
           "filter": {
@@ -6117,108 +6101,6 @@
         },
         "type": "object",
         "title": "BankQuery"
-      },
-      "BankRow": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "full_name": {
-            "type": "string",
-            "title": "Full Name"
-          },
-          "current_title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Current Title"
-          },
-          "current_company": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Current Company"
-          },
-          "location": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Place"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "total_experience_months": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Total Experience Months"
-          },
-          "origin": {
-            "type": "string",
-            "enum": [
-              "manual",
-              "resume",
-              "excel",
-              "sourcing",
-              "bank",
-              "careers",
-              "job_board",
-              "referral",
-              "api",
-              "ats_import"
-            ],
-            "title": "Origin"
-          },
-          "owner_name": {
-            "type": "string",
-            "title": "Owner Name"
-          },
-          "added_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Added At"
-          },
-          "tags": {
-            "items": {
-              "$ref": "#/components/schemas/Tag"
-            },
-            "type": "array",
-            "title": "Tags"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "full_name",
-          "current_title",
-          "current_company",
-          "location",
-          "total_experience_months",
-          "origin",
-          "owner_name",
-          "added_at",
-          "tags"
-        ],
-        "title": "BankRow"
       },
       "BankSelection": {
         "properties": {
@@ -7006,6 +6888,13 @@
             },
             "type": "array",
             "title": "Notes"
+          },
+          "clashes": {
+            "items": {
+              "$ref": "#/components/schemas/Clash"
+            },
+            "type": "array",
+            "title": "Clashes"
           }
         },
         "type": "object",
@@ -7026,7 +6915,8 @@
           "resumes",
           "changes",
           "entries",
-          "notes"
+          "notes",
+          "clashes"
         ],
         "title": "CandidateDetail"
       },
@@ -7408,6 +7298,36 @@
         ],
         "title": "Change",
         "description": "One field an update replaced. Email and phone values are None unless the viewer may\nsee contacts (hidden then says there was a value)."
+      },
+      "Clash": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "job_title": {
+            "type": "string",
+            "title": "Job Title"
+          },
+          "stage_name": {
+            "type": "string",
+            "title": "Stage Name"
+          },
+          "owner_name": {
+            "type": "string",
+            "title": "Owner Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "job_title",
+          "stage_name",
+          "owner_name"
+        ],
+        "title": "Clash",
+        "description": "Another job a candidate is active in, and who runs it (PRD \u00a76.8)."
       },
       "Contact": {
         "properties": {
@@ -9448,6 +9368,13 @@
                 "type": "null"
               }
             ]
+          },
+          "clashes": {
+            "items": {
+              "$ref": "#/components/schemas/Clash"
+            },
+            "type": "array",
+            "title": "Clashes"
           }
         },
         "type": "object",
@@ -9462,7 +9389,8 @@
           "added_at",
           "stage_entered_at",
           "candidate",
-          "match"
+          "match",
+          "clashes"
         ],
         "title": "JobCandidate"
       },
@@ -10287,6 +10215,13 @@
             "type": "boolean",
             "title": "In Pipeline"
           },
+          "clashes": {
+            "items": {
+              "$ref": "#/components/schemas/Clash"
+            },
+            "type": "array",
+            "title": "Clashes"
+          },
           "sources": {
             "items": {
               "type": "string"
@@ -10314,6 +10249,7 @@
           "decision",
           "decision_reason",
           "in_pipeline",
+          "clashes",
           "sources"
         ],
         "title": "Match"
@@ -13005,6 +12941,137 @@
         },
         "type": "object",
         "title": "TagsIn"
+      },
+      "TalentPage": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/TalentRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "rows"
+        ],
+        "title": "TalentPage"
+      },
+      "TalentRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "current_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Title"
+          },
+          "current_company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Company"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total_experience_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Experience Months"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "resume",
+              "excel",
+              "sourcing",
+              "bank",
+              "careers",
+              "job_board",
+              "referral",
+              "api",
+              "ats_import"
+            ],
+            "title": "Origin"
+          },
+          "owner_name": {
+            "type": "string",
+            "title": "Owner Name"
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Added At"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "clashes": {
+            "items": {
+              "$ref": "#/components/schemas/Clash"
+            },
+            "type": "array",
+            "title": "Clashes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "current_title",
+          "current_company",
+          "location",
+          "total_experience_months",
+          "origin",
+          "owner_name",
+          "added_at",
+          "tags",
+          "clashes"
+        ],
+        "title": "TalentRow"
       },
       "Team": {
         "properties": {

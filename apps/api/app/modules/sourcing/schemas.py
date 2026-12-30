@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, model_validator
 
 from app.modules.taxonomy.schemas import Place, Skill
+from app.modules.workspace.schemas import Clash
 
 Status = Literal["queued", "running", "paused", "completed", "cancelled", "failed"]
 Decision = Literal["pending", "accepted", "rejected", "saved"]
@@ -170,6 +171,7 @@ class Match(BaseModel):
     decision: Decision
     decision_reason: RejectReason | None
     in_pipeline: bool
+    clashes: list[Clash]  # other people's open jobs they're active in (PRD §6.8)
     sources: list[str]  # where the person was found: bank, github, stackexchange, orcid
 
 

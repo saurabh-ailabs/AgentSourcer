@@ -2056,6 +2056,8 @@ export interface components {
             added: number;
             /** Already */
             already: number;
+            /** Clashed */
+            clashed: number;
         };
         /** Alerts */
         Alerts: {
@@ -2204,13 +2206,6 @@ export interface components {
             /** Can Edit */
             can_edit: boolean;
         };
-        /** BankPage */
-        BankPage: {
-            /** Total */
-            total: number;
-            /** Rows */
-            rows: components["schemas"]["BankRow"][];
-        };
         /** BankQuery */
         BankQuery: {
             /**
@@ -2231,37 +2226,6 @@ export interface components {
              * @default 0
              */
             offset: number;
-        };
-        /** BankRow */
-        BankRow: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Full Name */
-            full_name: string;
-            /** Current Title */
-            current_title: string | null;
-            /** Current Company */
-            current_company: string | null;
-            location: components["schemas"]["Place"] | null;
-            /** Total Experience Months */
-            total_experience_months: number | null;
-            /**
-             * Origin
-             * @enum {string}
-             */
-            origin: "manual" | "resume" | "excel" | "sourcing" | "bank" | "careers" | "job_board" | "referral" | "api" | "ats_import";
-            /** Owner Name */
-            owner_name: string;
-            /**
-             * Added At
-             * Format: date-time
-             */
-            added_at: string;
-            /** Tags */
-            tags: components["schemas"]["Tag"][];
         };
         /**
          * BankSelection
@@ -2537,6 +2501,8 @@ export interface components {
             entries: components["schemas"]["ScoredEntry"][];
             /** Notes */
             notes: components["schemas"]["Note"][];
+            /** Clashes */
+            clashes: components["schemas"]["Clash"][];
         };
         /**
          * CandidateEntry
@@ -2676,6 +2642,23 @@ export interface components {
             changed_at: string;
             /** Reverted */
             reverted: boolean;
+        };
+        /**
+         * Clash
+         * @description Another job a candidate is active in, and who runs it (PRD §6.8).
+         */
+        Clash: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /** Stage Name */
+            stage_name: string;
+            /** Owner Name */
+            owner_name: string;
         };
         /** Contact */
         Contact: {
@@ -3347,6 +3330,8 @@ export interface components {
             stage_entered_at: string;
             candidate: components["schemas"]["CandidateCard"];
             match: components["schemas"]["JobScore"] | null;
+            /** Clashes */
+            clashes: components["schemas"]["Clash"][];
         };
         /** JobHistoryEntry */
         JobHistoryEntry: {
@@ -3628,6 +3613,8 @@ export interface components {
             decision_reason: ("too_junior" | "too_senior" | "missing_skill" | "wrong_location" | "wrong_background" | "other") | null;
             /** In Pipeline */
             in_pipeline: boolean;
+            /** Clashes */
+            clashes: components["schemas"]["Clash"][];
             /** Sources */
             sources: string[];
         };
@@ -4584,6 +4571,46 @@ export interface components {
              * @default []
              */
             remove: string[];
+        };
+        /** TalentPage */
+        TalentPage: {
+            /** Total */
+            total: number;
+            /** Rows */
+            rows: components["schemas"]["TalentRow"][];
+        };
+        /** TalentRow */
+        TalentRow: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Current Title */
+            current_title: string | null;
+            /** Current Company */
+            current_company: string | null;
+            location: components["schemas"]["Place"] | null;
+            /** Total Experience Months */
+            total_experience_months: number | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "manual" | "resume" | "excel" | "sourcing" | "bank" | "careers" | "job_board" | "referral" | "api" | "ats_import";
+            /** Owner Name */
+            owner_name: string;
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /** Tags */
+            tags: components["schemas"]["Tag"][];
+            /** Clashes */
+            clashes: components["schemas"]["Clash"][];
         };
         /** Team */
         Team: {
@@ -7409,7 +7436,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BankPage"];
+                    "application/json": components["schemas"]["TalentPage"];
                 };
             };
             /** @description Validation Error */

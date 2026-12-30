@@ -1778,5 +1778,11 @@
         "generic": "Something went wrong. Try again in a moment."
       }
     }
+  },
+  "clash": {
+    "badge": "{count, plural, one {In # other job} other {In # other jobs}}",
+    "note": "{count, plural, one {Active in # other job} other {Active in # other jobs}}: {jobs}. Check with them before you reach out.",
+    "job": "{job} ({stage}, owner {owner})",
+    "added": "{count, plural, one {# is active in someone else's job.} other {# are active in someone else's jobs.}}"
   }
 }
