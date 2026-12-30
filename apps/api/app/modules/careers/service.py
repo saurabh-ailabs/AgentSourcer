@@ -22,7 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from uuid_utils.compat import uuid7
 
-from app.core import crypto, files
+from app.core import crypto, events, files
 from app.core.config import settings
 from app.core.db import engine
 from app.core.tenant import tenant_session
@@ -370,6 +370,7 @@ def apply(slug: str, job_slug: str, body: ApplyIn, resume: tuple[str, str, bytes
              "at": datetime.now(UTC)})
         identity.audit(s, actor, "application.received", "job", job.id,
                        {"source": "referral" if link else "careers"}, system=True)
+        events.emit(s, "application.received", job_id=job.id, candidate_id=candidate_id)
     return Applied(t, job.owner_id, candidate_id, file_id, new)
 
 

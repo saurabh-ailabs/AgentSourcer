@@ -25,7 +25,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core import crypto
+from app.core import crypto, events
 from app.core.config import settings
 from app.core.tenant import tenant_session
 from app.modules.identity import service as identity
@@ -225,21 +225,30 @@ def _admin(current: CurrentSession) -> UUID:
 
 # --- Budget --------------------------------------------------------------------------------
 
-def _tokens_left(s: Session) -> int:
+def _daily_limit(s: Session) -> int:
     limit = s.execute(text("SELECT limit_value FROM identity.quotas"
                            " WHERE metric = 'llm_tokens' AND period = 'day'")).scalar()
+    return int(limit if limit is not None else settings.llm_daily_tokens)
+
+
+def _tokens_left(s: Session) -> int:
     used = s.execute(text("SELECT used FROM identity.usage_counters WHERE metric = 'llm_tokens'"
                           " AND period_start = current_date")).scalar()
-    return int(limit if limit is not None else settings.llm_daily_tokens) - int(used or 0)
+    return _daily_limit(s) - int(used or 0)
 
 
 def _count(s: Session, tenant_id: UUID, tokens: int) -> None:
-    s.execute(text("""
+    used = int(s.execute(text("""
         INSERT INTO identity.usage_counters (tenant_id, metric, period_start, used)
         VALUES (:t, 'llm_tokens', current_date, :n)
         ON CONFLICT (tenant_id, metric, period_start)
-        DO UPDATE SET used = identity.usage_counters.used + EXCLUDED.used"""),
-        {"t": tenant_id, "n": tokens})
+        DO UPDATE SET used = identity.usage_counters.used + EXCLUDED.used RETURNING used"""),
+        {"t": tenant_id, "n": tokens}).scalar_one())
+    limit = _daily_limit(s)
+    for percent in (100, 80):  # this call crossed the mark: say so once (PRD §5.7)
+        if used - tokens < limit * percent / 100 <= used:
+            events.emit(s, "llm.quota", percent=percent)
+            break
 
 
 # --- Run -----------------------------------------------------------------------------------

@@ -17,7 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from uuid_utils.compat import uuid7
 
-from app.core import crypto, files
+from app.core import crypto, events, files
 from app.core.tenant import tenant_session
 from app.modules.bank import service as bank
 from app.modules.bank.schemas import (
@@ -201,10 +201,19 @@ def _place_id(location: str | None) -> int | None:
     return hits[0].id if hits else None
 
 
+def _needs_person(s: Session, parse_id: UUID, status: str) -> None:
+    """Tell the uploader a resume needs them: a check (needs_review) or another file (failed)."""
+    r = s.execute(text("SELECT created_by, job_id FROM intake.resume_parses WHERE id = :id"),
+                  {"id": parse_id}).one()
+    events.emit(s, "intake.resume_finished", parse_id=parse_id, user_id=r.created_by,
+                job_id=r.job_id, status=status)
+
+
 def _fail(tenant_id: UUID, parse_id: UUID, code: str) -> None:
     with tenant_session(tenant_id) as s:
         s.execute(text("UPDATE intake.resume_parses SET status = 'failed', error = :e,"
                        " updated_at = now() WHERE id = :id"), {"e": code, "id": parse_id})
+        _needs_person(s, parse_id, "failed")
 
 
 @dataclass
@@ -294,6 +303,7 @@ def process(tenant_id: UUID, parse_id: UUID) -> None:
             {"e": got.error, "l": got.language, "x": json.dumps(extracted),
              "c": json.dumps({"low": low}), "ce": blob, "kid": key_id,
              "m": "rules" if "ai" in low else "rules_llm", "id": parse_id})
+        _needs_person(s, parse_id, "needs_review")
         if low:
             return
         # Every field is sure: add them now, unless they may already be in the bank.

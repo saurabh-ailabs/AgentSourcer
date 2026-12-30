@@ -1985,6 +1985,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inbox */
+        get: operations["inbox_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Read */
+        post: operations["mark_read_notifications_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Events
+         * @description Live unread count (SSE): `data: {"unread": n}` when it changes. Ends after 30 minutes;
+         *     the browser reconnects by itself.
+         */
+        get: operations["events_notifications_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preferences */
+        get: operations["preferences_settings_notifications_get"];
+        /** Save Preferences */
+        put: operations["save_preferences_settings_notifications_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/notifications/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Defaults */
+        put: operations["save_defaults_settings_notifications_defaults_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -2643,6 +2733,18 @@ export interface components {
             /** Reverted */
             reverted: boolean;
         };
+        /** Choice */
+        Choice: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "run_finished" | "import_finished" | "mention" | "candidate_moved" | "sla_breached" | "quota_80" | "quota_100" | "new_applicant" | "candidate_clash";
+            /** In App */
+            in_app: boolean;
+            /** Email */
+            email: boolean;
+        };
         /**
          * Clash
          * @description Another job a candidate is active in, and who runs it (PRD §6.8).
@@ -2705,6 +2807,11 @@ export interface components {
             completed_at: string | null;
             /** Handled By Name */
             handled_by_name: string | null;
+        };
+        /** DefaultsIn */
+        DefaultsIn: {
+            /** Choices */
+            choices: components["schemas"]["Choice"][];
         };
         /**
          * Draft
@@ -3127,6 +3234,13 @@ export interface components {
             import_id: string;
             /** Upload Url */
             upload_url: string;
+        };
+        /** Inbox */
+        Inbox: {
+            /** Unread */
+            unread: number;
+            /** Items */
+            items: components["schemas"]["Notification"][];
         };
         /** Invite */
         Invite: {
@@ -3734,6 +3848,51 @@ export interface components {
             /** Body */
             body: string;
         };
+        /**
+         * Notification
+         * @description One bell item. The web builds the sentence and the link from the type and these.
+         */
+        Notification: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "run_finished" | "import_finished" | "mention" | "candidate_moved" | "sla_breached" | "quota_80" | "quota_100" | "new_applicant" | "candidate_clash";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Read */
+            read: boolean;
+            /** Job Id */
+            job_id?: string | null;
+            /** Job Title */
+            job_title?: string | null;
+            /** Candidate Id */
+            candidate_id?: string | null;
+            /** Candidate Name */
+            candidate_name?: string | null;
+            /** Actor Name */
+            actor_name?: string | null;
+            /** Stage Name */
+            stage_name?: string | null;
+            /** Run Id */
+            run_id?: string | null;
+            /** Import Id */
+            import_id?: string | null;
+            /** Kind */
+            kind?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Count */
+            count?: number | null;
+        };
         /** ParseIn */
         ParseIn: {
             /** Text */
@@ -3896,6 +4055,22 @@ export interface components {
              * @default []
              */
             questions: components["schemas"]["Question"][];
+        };
+        /** Preferences */
+        Preferences: {
+            /** Choices */
+            choices: components["schemas"]["Choice"][];
+            /** Email Digest */
+            email_digest: boolean;
+            /** Defaults */
+            defaults: components["schemas"]["Choice"][] | null;
+        };
+        /** PreferencesIn */
+        PreferencesIn: {
+            /** Choices */
+            choices: components["schemas"]["Choice"][];
+            /** Email Digest */
+            email_digest: boolean;
         };
         /** Privacy */
         Privacy: {
@@ -4068,6 +4243,19 @@ export interface components {
              * @default false
              */
             required: boolean;
+        };
+        /** ReadIn */
+        ReadIn: {
+            /**
+             * Ids
+             * @default []
+             */
+            ids: string[];
+            /**
+             * All
+             * @default false
+             */
+            all: boolean;
         };
         /** ReferralLink */
         ReferralLink: {
@@ -8910,6 +9098,163 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inbox_notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inbox"];
+                };
+            };
+        };
+    };
+    mark_read_notifications_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    events_notifications_events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+        };
+    };
+    preferences_settings_notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preferences"];
+                };
+            };
+        };
+    };
+    save_preferences_settings_notifications_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferencesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preferences"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_defaults_settings_notifications_defaults_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preferences"];
                 };
             };
             /** @description Validation Error */

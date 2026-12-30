@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from uuid_utils.compat import uuid7
 
+from app.core import events
 from app.core.tenant import tenant_session
 from app.modules.identity import service as identity
 from app.modules.identity.service import Access, Conflict, CurrentSession, Forbidden, NotFound
@@ -757,6 +758,8 @@ def add_to_pipeline(s: Session, current: CurrentSession, job_id: UUID, candidate
                    " to_status_id, moved_by) VALUES (:t, :e, :st, :su, :u)"),
               {"t": current.tenant_id, "e": entry_id, "st": first.id, "su": first.status_id,
                "u": current.user_id})
+    events.emit(s, "pipeline.added", job_id=job_id, candidate_id=candidate_id,
+                actor_id=current.user_id, source=source)
     return PipelineEntry(**_entry(s, " WHERE id = :id", {"id": entry_id})._mapping)
 
 
@@ -774,7 +777,7 @@ def move(s: Session, current: CurrentSession, entry_id: UUID, body: MoveIn) -> P
     e = _entry(s, " WHERE id = :id FOR UPDATE", {"id": entry_id})
     _job(s, current, e.job_id)
     to = s.execute(text(
-        "SELECT st.type, su.id AS status_id FROM workspace.jobs j"
+        "SELECT st.type, st.name, su.id AS status_id FROM workspace.jobs j"
         " JOIN workspace.stages st ON st.process_version_id = j.process_version_id"
         " JOIN workspace.statuses su ON su.stage_id = st.id"
         " WHERE j.id = :j AND st.id = :st"
@@ -789,6 +792,9 @@ def move(s: Session, current: CurrentSession, entry_id: UUID, body: MoveIn) -> P
             " last_activity_at = now() WHERE id = :id"),
             {"st": body.stage_id, "su": to.status_id, "o": _OUTCOME.get(to.type, "active"),
              "id": entry_id})
+        if body.stage_id != e.stage_id:
+            events.emit(s, "pipeline.moved", job_id=e.job_id, candidate_id=e.candidate_id,
+                        actor_id=current.user_id, stage_name=to.name)
         s.execute(text(
             "INSERT INTO workspace.stage_moves (tenant_id, pipeline_entry_id, from_stage_id,"
             " from_status_id, to_stage_id, to_status_id, moved_by)"
@@ -844,6 +850,28 @@ def clashes(s: Session, current: CurrentSession, candidate_ids: list[UUID],
             job_id=r.job_id, job_title=r.job_title, stage_name=r.stage_name,
             owner_name=owners.get(r.owner_id, "")))
     return out
+
+
+def active_job_owners(s: Session, candidate_id: UUID,
+                      exclude_job: UUID) -> list[tuple[UUID, UUID]]:
+    """(job, owner) for the other open jobs where the candidate is still active."""
+    rows = s.execute(text(
+        "SELECT j.id, j.owner_id FROM workspace.pipeline_entries e"
+        " JOIN workspace.jobs j ON j.id = e.job_id WHERE e.candidate_id = :c"
+        " AND e.outcome = 'active' AND j.status NOT LIKE 'closed%' AND j.id <> :x"),
+        {"c": candidate_id, "x": exclude_job}).all()
+    return [(r.id, r.owner_id) for r in rows]
+
+
+def sla_breaches(s: Session) -> list[Any]:
+    """Active candidates past their stage's time limit in open jobs (PRD §6.4 SLA):
+    entry_id, job_id, candidate_id, owner_id, stage_name, since."""
+    return list(s.execute(text(
+        "SELECT e.id AS entry_id, e.job_id, e.candidate_id, j.owner_id, st.name AS stage_name,"
+        " e.stage_entered_at AS since FROM workspace.pipeline_entries e"
+        " JOIN workspace.jobs j ON j.id = e.job_id JOIN workspace.stages st ON st.id = e.stage_id"
+        " WHERE e.outcome = 'active' AND j.status = 'open' AND st.sla_days IS NOT NULL"
+        "  AND e.stage_entered_at < now() - make_interval(days => st.sla_days)")).all())
 
 
 def in_pipelines(s: Session, candidate_ids: list[UUID]) -> set[UUID]:
