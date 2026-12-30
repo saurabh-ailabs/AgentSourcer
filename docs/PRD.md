@@ -53,7 +53,7 @@ Around the sourcing engine sits a multi-tenant hiring workspace: tenants, users,
 | **Hiring Manager** | Review shortlists, give feedback, see pipeline status for their jobs. |
 | **Recruitment Lead / TA Head** | Run events and drives, oversee teams, see funnel and productivity dashboards. |
 | **Tenant Admin** | Manage users, teams, BUs, roles, processes, integrations, usage and billing. |
-| **Platform Super Admin** (us) | Onboard tenants, set plans and quotas, monitor cost and health. No access to tenant candidate data by default. |
+| **Platform Super Admin** (us, the platform owner) | Onboard tenants, set plans and quotas, monitor cost and health. Edit any tenant's roles, including Tenant admin. Turn shared-index access on or off per tenant, and the only one who can browse the shared index (§8.2). Can open any tenant and see its data (§5.1). |
 
 ### 3.2 Role-based access control (RBAC)
 Built-in roles (tenants can clone them and create custom roles):
@@ -104,11 +104,12 @@ Built-in roles (tenants can clone them and create custom roles):
 - File storage (resumes, uploads) uses tenant-prefixed paths with signed, short-lived URLs.
 - Search indexes (keyword and vector) are filtered by tenant on *every* query. The query layer enforces the filter, not callers.
 - Background jobs carry tenant context. Workers refuse to run a job without it.
-- Logs and analytics never mix tenant personal data. Platform admins see aggregates only, unless the tenant grants a time-bound support access.
+- Logs and analytics never mix tenant personal data.
+- **Platform admin access:** a platform admin can open any tenant (one tenant at a time, like switching workspace) and see and change its data with tenant-admin rights. A banner shows they are in as platform admin; every action, including each candidate or contact viewed, is written to that tenant's audit log, which the tenant admin can read. Customer terms (DPA) must say the platform owner has this access.
 - **Upgrade path:** the design allows moving large or enterprise tenants to a dedicated schema or database later, without changing application code.
 
 ### 5.2 Tenant lifecycle
-- The platform super admin creates a tenant, sets its plan, quotas (sourcing runs, external profile credits, seats) and region.
+- The platform super admin creates a tenant, sets its plan, quotas (sourcing runs, external profile credits, seats) and region, and turns access to the shared public index (§8.2) on or off.
 - First tenant admin invite → onboarding wizard: company profile, BUs, invite users, pick or create a default recruitment process, choose default sourcing platforms per region.
 - Tenant settings: branding (logo, and one of **5 brand colour themes**; the default theme loads when none is chosen; the tenant admin can change it at any time and it applies to every user in the tenant and to the careers page; see DESIGN_SYSTEM §2.7), default currency and timezone, data retention policy, enabled data sources, SSO.
 
@@ -127,7 +128,7 @@ Built-in roles (tenants can clone them and create custom roles):
 - Each job belongs to one BU. BUs drive dashboard slicing and data scope.
 
 ### 5.6 Audit log screen
-- Tenant admins see a log of every sensitive action (the list in §13 Security) plus sign-ins, settings changes, role changes, process edits, sourcing runs and credit spend.
+- Tenant admins see a log of every sensitive action (the list in §13 Security) plus sign-ins, settings changes, role changes, process edits and sourcing runs. Credit spend is visible to the platform admin only.
 - Filter by user, action, object (job, candidate, process) and date; export to CSV.
 - Nobody in the tenant can edit or delete entries. Platform support access (§5.1) is logged here too, so the tenant sees it.
 - Entries are kept for at least 1 year (longer if the tenant's retention policy says so).
@@ -185,20 +186,25 @@ Built-in roles (tenants can clone them and create custom roles):
 - **System templates** to start from: "Standard Tech Hiring", "Campus Hiring", "Volume / BPO Hiring", "Executive Search".
 - Build processes in a drag-and-drop editor (reorder stages and statuses, add or remove, preview).
 - **Editing a process that jobs already use:** adding stages and statuses is always allowed. Removing one that has candidates in it requires choosing where those candidates move. A change shows its impact ("affects 12 jobs, 340 candidates") before saving. Processes are versioned.
+- **Process status** (shown on each process, with a filter): **In use** (at least one job uses it), **Not used yet** (no job uses it), **Archived** (kept for the record; new jobs can't pick it, jobs already on it carry on, and it can't be edited until restored). Archiving never deletes; it can be undone and restored.
+- **History:** each process shows who changed what and when: created, renamed, description or sharing changed, stages added, removed, changed or reordered (with the version it made), archived and restored.
+- **Jobs tab:** each process lists the jobs that use it, with their status.
 - **Transitions:** any stage to any stage by default. Optional rules restrict transitions.
 - Every move is recorded: who, when, from → to, and an optional reason or note. Rejection reasons are a configurable list.
 
 ### 6.4 Adding candidates to a job
 | Method | Details |
 |---|---|
-| **Manual** | Form: name, email, phone, current title or company, location, experience, links (LinkedIn, GitHub, portfolio), tags, notes, resume attachment. |
+| **Manual** | Form: name, email, phone, current title or company, location, experience, profile links (LinkedIn, a website or any public profile; the type is detected from the address), tags, notes, resume attachment. |
 | **Resume upload** | Single or drag-and-drop bulk (PDF, DOCX, images through OCR). Parsing runs in the background (§8.4) and shows a review screen for low-confidence fields. |
-| **Excel / CSV bulk** | Download a template, or upload any sheet and **map columns** (auto-suggested and remembered per tenant). Validation preview with per-row errors; import the valid rows and download a file of the failed rows. |
+| **Excel / CSV bulk** | Download a template, or upload any sheet and **map columns** (auto-suggested and remembered per tenant). Validation preview with per-row errors; import the valid rows and download a file of the failed rows. Import into a job, an event (one job for every row, or a Job column that names one of the event's jobs) or the talent bank. |
 | **From the Talent Bank** | Search the bank and add to a job in one click. |
 | **From a sourcing run** | Accept selected or all matches (§7.5). |
 | **Inbound applications** | From the careers page, job boards and referral links (§6.7). |
 
 - **Deduplication on every intake:** match on email, phone, profile URL, then fuzzy name + company + location. Show "possible duplicate: merge or keep separate". The system never creates silent duplicates.
+  - **Duplicate rules are set per workspace** (Settings → Duplicates): a list of rules, each a set of details that must all match (email, phone, profile link, similar name, company, location; each rule includes one of the first four). Default: email; phone; profile link; name + company; name + location. Admins accept the risk: loose rules mark different people as the same, and dropping email or phone lets the same person in twice.
+  - **Imported duplicates wait for a person.** A sheet row that matches someone is held in a review window (now vs. in the sheet). Approve replaces their details with the sheet's non-empty values and adds them to the job; skip leaves them as they are. The candidate's history shows each old and new value, and approve can be undone.
 - A candidate can be in many jobs at once; each job has its own stage and status. The candidate profile shows all of them.
 - New candidates land in the job's first stage at its default status (configurable).
 
@@ -236,7 +242,7 @@ Built-in roles (tenants can clone them and create custom roles):
 ### 7.1 User flow
 1. The recruiter clicks **Source candidates** on a job (or on an event for all its jobs).
 2. **Review the brief** (pre-filled, editable): parsed must-haves, nice-to-haves, experience, locations, platforms, extra instructions, the number of candidates wanted (default 50), and the search depth (*Bank only* / *Standard* / *Deep*).
-3. **Cost preview:** "estimated ~N external credits". The tenant's quota is shown.
+3. **Confirm:** the run is confirmed before it starts. The cost estimate ("estimated ~N external credits", AI usage) is shown **only to the platform admin**; tenant users never see costs.
 4. Run in the background, with live progress: *Searching Talent Bank → found 32 → searching external sources → 120 raw → deduplicated 85 → scored → top 50 ready*. Results stream in as they are scored. The user can leave the page and gets a notification when it finishes.
 5. **Results screen:** a ranked list showing match score, a one-line "why", must-have coverage chips (✅/⚠️/❌), source badges (Bank / External + platform), and a freshness date. On desktop, selecting a candidate opens a **split review** panel beside the list with the full explanation and evidence (tablet: side sheet; phone: full page).
 6. Actions per candidate or in bulk: **Accept → added to the job pipeline** in the first stage automatically (no manual tagging), **Reject** with a quick reason, **Save to bank only**, **Open profile**.
@@ -344,7 +350,7 @@ A store of candidates that grows with every sourcing run, upload, and import, so
 | Layer | Contents | Visibility |
 |---|---|---|
 | **Tenant Private Bank** | Candidates added by the tenant (manual, resume, Excel, applied, accepted from sourcing), plus their notes, stages, and contact details obtained by the tenant | That tenant only |
-| **Shared Public Index** | Profiles found from *public or licensed* external sources (public professional data only: name, headline, experience, skills, public links) | Searchable by all tenants as sourcing input; any tenant notes and pipeline data stay private |
+| **Shared Public Index** (the common talent bank) | Profiles found from *public or licensed* external sources (public professional data only: name, headline, experience, skills, public links), only where the source licence allows sharing. A tenant's own candidates never go in. | Only the platform super admin can browse it. Tenants never see it as a page: the sourcing runs of tenants the platform admin has given access (a per-tenant switch, off by default) pull matches from it, and a match a recruiter keeps becomes a candidate in their private bank. Tenant notes and pipeline data stay private. |
 
 **Why:** the shared index is the main way to save cost. A profile fetched once serves every tenant, so total spend on external APIs drops sharply as usage grows. Whether this is allowed depends on the data provider's licence terms. The design supports per-provider flags such as "can't be shared across tenants" or "must be refreshed after N days".
 
@@ -362,7 +368,7 @@ Identity (name, emails, phones, profile URLs, each tagged with its source) · he
 ### 8.5 Talent Bank search
 - Hybrid search (keyword + semantic + filters) with the same filter set as §6.6.
 - "Find similar candidates" from any profile (vector neighbours, no LLM).
-- Add to job or event, tag, and create saved searches and talent pools, with alerts when new matching profiles arrive.
+- Add to job or event, tag, and create saved searches and talent pools, with alerts when new matching profiles arrive. Alerts show in the app first (a "new" count on each saved search and on Candidates in the menu); the bell, email and digests come with notifications.
 
 ---
 
@@ -374,7 +380,7 @@ Identity (name, emails, phones, profile URLs, each tagged with its source) · he
 | Type | Examples (to be finalised by evaluation) | Notes |
 |---|---|---|
 | Licensed people-data APIs | People Data Labs, Apollo, Coresignal, Lusha, ContactOut, and similar | Best structured data; paid per record or per credit. **Not enabled at launch.** |
-| Web search (X-ray) | A SERP API (Google or Bing) running queries like `site:linkedin.com/in "java" "pune"` | Finds public profile URLs and snippets. Uses the free tiers of search APIs, which have daily limits (to be checked in the provider evaluation). We store only what the snippet and the terms allow. |
+| Web search (X-ray) | The Brave Search API (an official API with its own index; Google's Custom Search API closes on 1 Jan 2027 and Bing's was retired in 2025), on the workspace's own key, running queries like `site:linkedin.com/in "java" "pune"` | Finds public profile URLs and snippets. Uses the free tiers of search APIs, which have daily limits (to be checked in the provider evaluation). We store only what the snippet and the terms allow. |
 | Public developer and professional platforms | GitHub API, Stack Exchange API, ORCID, Kaggle, Behance, Dribbble, Google Scholar, and similar | Free or cheap; the main external source at launch. Strong signals for technical and creative roles. |
 | Regional job and resume boards | Naukri (India), Indeed, Seek (ANZ), StepStone (EU), Bayt (MENA), and similar | **Only through official partner or employer APIs and the tenant's own account credentials** (the tenant pays the board, not us). Each one is a plugin connector. |
 | Tenant-owned sources (incl. inbound applicants, §6.7) | Their ATS export, career site applicants, referrals, email inbox | Feed the tenant's private bank. Free, and at launch the main source of contact details. |
@@ -409,7 +415,7 @@ Identity (name, emails, phones, profile URLs, each tagged with its source) · he
 - **Sharing follows the provider's licence:** contact details are shared across tenants (§8.2) only when the source's licence allows it (§9.2 licence flags). Otherwise they are kept in the private bank of the tenant whose run fetched them.
 - Contact lookups count in the run's cost preview (§7.1) and credit caps.
 - Caching at every layer: query → results (with a time-to-live), profile URL → profile, JD hash → brief.
-- Per-run and per-tenant credit caps, with a cost estimate before each run.
+- Per-run and per-tenant credit caps, with a cost estimate before each run (shown to the platform admin only).
 - **Free-tier limits:** search APIs allow a fixed number of free queries a day. Queries are cached (above) and each tenant gets a daily share, so one tenant cannot use up the platform's free quota.
 
 ### 9.5 Compliance and legal
@@ -487,7 +493,7 @@ All dashboards can be filtered by date range, BU, team, owner, job, and event, a
 - **Long-running work never blocks the user:** sourcing, imports, and parsing run in the background with progress indicators and notifications (in-app and email).
 - **Explain everything:** every AI output can be expanded to its "why" and evidence.
 - **Bulk-first:** multi-select and bulk actions on every list.
-- **Undo** for destructive and bulk actions; confirmation for anything that costs credits.
+- **Undo** for destructive and bulk actions; confirmation for anything that costs credits (the cost itself is shown to the platform admin only).
 - Keyboard shortcuts for power users (move stage, next candidate). Shortcuts are an extra; every action also works by touch.
 - Accessibility to WCAG 2.1 AA.
 - Empty states that teach (for example, "No processes yet → start from a template").

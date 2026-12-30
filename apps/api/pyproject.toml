@@ -13,10 +13,31 @@ dependencies = [
     "argon2-cffi>=25.1.0",
     "redis>=8.2.1",
     "email-validator>=2.4.0",
+    "cryptography>=51.0.1",
+    "boto3>=1.45.9",
+    "celery[redis]>=5.7.0",
+    "pymupdf>=2.3",
+    "python-docx>=1.2.0",
+    "phonenumbers>=9.0.46",
+    "langdetect>=1.0.9",
+    "pytesseract>=0.3.13",
+    "pillow>=13.0.0",
+    "litellm==1.115.1",
+    "pyyaml>=6.0.5",
+    "openpyxl>=3.1.5",
 ]
 
 [dependency-groups]
-dev = ["pytest", "httpx2", "ruff", "mypy", "import-linter"]
+dev = [
+    "pytest",
+    "httpx2",
+    "ruff",
+    "mypy",
+    "import-linter",
+    "boto3-stubs[s3]>=1.45.8",
+    "types-pyyaml>=6.0.12.20261226",
+    "types-openpyxl>=3.1.5.20261229",
+]
 
 [tool.ruff]
 line-length = 100
@@ -28,6 +49,17 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.mypy]
 strict = true
 packages = ["app"]
+
+# Libraries without type hints.
+[[tool.mypy.overrides]]
+module = ["langdetect.*", "pytesseract.*", "celery.*", "docx.*"]
+ignore_missing_imports = true
+follow_untyped_imports = false
+
+[[tool.mypy.overrides]]
+module = ["app.workers", "app.modules.intake.parse", "app.api.test_resumes"]
+disallow_untyped_decorators = false
+disallow_untyped_calls = false
 
 [tool.pytest.ini_options]
 testpaths = ["app"]

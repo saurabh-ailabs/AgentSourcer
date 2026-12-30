@@ -101,6 +101,7 @@ taxonomy    Skill ─< SkillLabel (per language), SkillRelation ;  Title ─< Ti
 core.files
   id PK · tenant_id · storage_key U · filename · mime_type · size_bytes bigint · sha256 bytea
   purpose CHECK(resume, jd, import, export, logo, attachment, report) · uploaded_by? · created_at
+  uploaded_at?                                 -- set once the browser's direct upload is confirmed (HEAD, size match)
   IX (tenant_id, sha256)                       -- resume parse cache, duplicate uploads
 
 core.outbox_events                              -- domain events (Arch §4.2)
@@ -119,6 +120,7 @@ identity.tenants
   clash_rule CHECK(warn, block) default 'warn' · clash_block_days int default 14     -- §6.8
   theme_key? CHECK(indigo, ocean, violet, graphite, plum)   -- NULL = default theme (DESIGN_SYSTEM §2.7)
   plan_code?                                   -- business model not decided (PRD §16)
+  shared_bank_access bool default false        -- may search the shared public index (PRD §8.2); set by the platform admin only
   created_at · updated_at
 
 identity.users                                  -- global: one person, possibly many tenants (agency mode)
@@ -144,7 +146,9 @@ identity.platform_admins
 identity.roles
   id PK · tenant_id · name · system_key? CHECK(tenant_admin, recruitment_lead, recruiter, hiring_manager, viewer)
   permissions text[]                           -- Appendix A.6
-  scope CHECK(tenant, bu, team, own_assigned)  -- data scope (§3.2)
+  scope CHECK(tenant, bu, team, own_assigned)  -- data scope (§3.2), enforced by identity.access():
+     -- tenant: everything · bu: their membership's BU (+ its sub-units) · team: teams they're in
+     -- (+ those teams' BUs) · own_assigned: only records assigned to them. New roles default to tenant.
   U (tenant_id, name)
   -- The 5 built-in roles are copied into each tenant at creation, so tenants can customise them
   -- (including Hiring Manager access, §3.2) without affecting other tenants.
@@ -152,7 +156,14 @@ identity.roles
 identity.memberships
   id PK · tenant_id · user_id FK users · role_id (FK tenant) · status CHECK(invited, active, deactivated)
   invited_by? · joined_at? · digest_email bool default false          -- §5.7
-  U (tenant_id, user_id) · IX (user_id)
+  number int                                   -- readable per-workspace ID, shown as U-0001
+  place_id? FK taxonomy.places · timezone?     -- where they work; timezone defaults from the place
+  bu_id? (FK tenant)                           -- their business unit, for scope 'bu' (§3.2 data scope)
+  via_platform bool default false              -- a platform admin who opened this tenant (PRD §5.1): Tenant admin role,
+                                               -- not listed in their workspace switcher, every request audited, tenant can't edit it
+  U (tenant_id, user_id) · U (tenant_id, number) · IX (user_id)
+  -- Name lives on users (one account, many workspaces): admins set it only until the person
+  -- joins. Location and timezone are per workspace, editable by the admin and the person.
 
 identity.business_units
   id PK · tenant_id · name · parent_id? (FK tenant, self) · U (tenant_id, parent_id, name)
@@ -202,7 +213,8 @@ workspace.process_versions                      -- editing a process creates a n
 workspace.stages
   id PK · tenant_id · process_version_id (FK tenant) · name · position int
   type CHECK(sourced, screening, assessment, interview, offer, hired, rejected, custom)   -- A.1
-  color · sla_days? · auto_action jsonb?
+  color CHECK(slate, indigo, teal, sky, violet, pink, orange, lime)   -- DESIGN_SYSTEM §2.5
+  sla_days? CHECK(1–365) · auto_action jsonb?
   U (process_version_id, position)
 
 workspace.statuses
@@ -217,6 +229,8 @@ workspace.transition_rules                      -- none for a version = any stag
 workspace.rejection_reasons
   id PK · tenant_id · label · position int · active bool
 ```
+Process status is derived, not stored: `archived_at` set → archived; else any job on it → in use; else not used yet. History comes from `identity.audit_log` (actions `process.created/updated/archived/restored`, metadata = changed field keys and the new version number, never names) plus a stage diff between consecutive `process_versions`.
+
 System templates ("Standard Tech Hiring" and the others) live as JSON in the code and are **copied** into a tenant when used, so there are no cross-tenant template rows.
 
 ### 6.2 Jobs (§6.1)
@@ -231,13 +245,18 @@ workspace.jobs
   created_by · created_at · updated_at · closed_at? · archived_at?
   IX (tenant_id, status) · IX (tenant_id, owner_id) · IX (tenant_id, bu_id) · IX (tenant_id, team_id)
 
-workspace.job_locations       tenant_id · job_id · place_id FK taxonomy.places · PK (job_id, place_id)
-workspace.job_skills          tenant_id · job_id · skill_id · importance CHECK(must, nice) · PK (job_id, skill_id)
-workspace.job_qualifications  id PK · tenant_id · job_id · kind CHECK(education, certification) · label
+workspace.job_locations       tenant_id · job_id · place_id FK taxonomy.places · position · PK (job_id, place_id)
+workspace.job_skills          tenant_id · job_id · skill_id FK taxonomy.skills · importance CHECK(must, nice) · position · PK (job_id, skill_id)
+workspace.job_qualifications  id PK · tenant_id · job_id · kind CHECK(education, certification) · label · position
 workspace.job_platforms       tenant_id · job_id · connector_key · PK (job_id, connector_key)     -- selected sources
 workspace.job_members         tenant_id · job_id · user_id · role CHECK(hiring_manager, collaborator)
                               PK (job_id, user_id) · IX (tenant_id, user_id)      -- "assigned jobs" scope
 ```
+- A **draft** may leave description, experience, work mode and locations empty (nullable columns); the API requires them once status leaves `draft`.
+- A job is pinned to the process **version** it was given; a newer process version doesn't move it. Picking another process takes that process's current version. Archived processes can't be picked.
+- `closed_at` is set when status becomes `closed_*` and cleared when it reopens. Salary is returned only with `salary.view`, and a save without it keeps the stored salary.
+- Activity comes from `audit_log` (`job.created`, `job.updated` with field keys and the new status only).
+- Not built yet: `description_file_id` (file storage), `current_brief_id` (intake), `is_template`, `job_platforms` (connectors), `archived_at` use.
 
 ### 6.3 Events (§6.2)
 ```
@@ -250,6 +269,11 @@ workspace.event_jobs       tenant_id · event_id · job_id · position int · PK
 workspace.event_locations  tenant_id · event_id · place_id · PK (event_id, place_id)
 workspace.event_bus        tenant_id · event_id · bu_id · PK (event_id, bu_id)
 ```
+- Who sees an event: tenant scope, its owner, members of its team, or (BU scope) members of one of its `event_bus`. Jobs and events owned by a team are open to every member of that team, whatever their role's scope (PRD §3.3).
+- Editing an event needs `events.edit` and that visibility. Adding or removing a job also needs the job to be visible to you; it never changes the job.
+- `end_date` ≥ `start_date` (CHECK). A new job started from an event takes its `default_process_id` and is added to the event after it is created (two calls, not one transaction).
+- Activity comes from `audit_log` (`event.created`, `event.updated` with field keys, `event.job_added` / `event.job_removed` with the job id).
+- Not built yet: `archived_at` use, `position` ordering in the UI.
 
 ### 6.4 Pipelines (§6.3–§6.6, §7.5)
 ```
@@ -286,12 +310,12 @@ workspace.scorecards
   submitted_at?
   IX (tenant_id, pipeline_entry_id)
 
-workspace.tags            id PK · tenant_id · name · U (tenant_id, lower(name))
-workspace.candidate_tags  tenant_id · candidate_id · tag_id · PK (candidate_id, tag_id) · IX (tenant_id, tag_id)
-
 workspace.saved_views                           -- §6.6 saved views; bank saved searches with alerts (§8.5)
   id PK · tenant_id · owner_id · scope CHECK(job, event, bank) · scope_id? · name
-  filters jsonb · columns jsonb? · shared_team_id? · alert_enabled bool default false · created_at
+  filters jsonb · columns jsonb? · shared_team_id? (FK teams, set null) · alert_enabled bool default false
+  seen_at default now() · created_at · IX (tenant_id, scope, owner_id) · IX (shared_team_id) partial
+-- Shared with one team the owner is in: read-only to that team. Alerts (in-app for now) count bank
+-- candidates matching the filters and added after seen_at, within the owner's reach.
 ```
 
 ---
@@ -316,7 +340,7 @@ bank.profiles                                   -- shared (tenant_id NULL) or te
 bank.profile_experiences
   id PK · tenant_id? · profile_id FK · position smallint · company_name · company_id? · title · title_id?
   start_date? · end_date? · is_current bool · description?
-  IX (profile_id) · IX (company_id) · IX (title_id)
+  IX (profile_id) · IX (company_id) · IX (title_id)  -- company_id, title_id and their indexes land with title matching
 
 bank.profile_educations                         -- stored for display; never scored (§7.8)
   id PK · tenant_id? · profile_id FK · institution · degree? · field? · start_year? · end_year?
@@ -331,9 +355,9 @@ bank.profile_links
   url · url_normalized · IX (url_normalized)                 -- dedupe key (§6.4)
 
 bank.source_records                             -- where each profile came from (§8.3, §9.2)
-  id PK · tenant_id? · profile_id FK · connector_key · external_id? · url?
+  id PK · tenant_id? · profile_id FK · connector_key · external_id · url?
   fetched_at · raw jsonb · licence_can_share bool · retention_until? date
-  U (connector_key, external_id) · IX (profile_id) · IX (retention_until)
+  U (tenant_id, connector_key, external_id) NULLS NOT DISTINCT · IX (profile_id) · IX (retention_until)
 
 bank.contact_points                             -- §9.4
   id PK · tenant_id?                            -- NULL only if the source licence allows sharing
@@ -362,8 +386,31 @@ bank.duplicate_suspects                         -- "possible duplicate: merge or
   status CHECK(open, merged, kept_separate) · decided_by? · decided_at?
   U (tenant_id, profile_a_id, profile_b_id)
 
-bank.talent_pools          id PK · tenant_id · name · owner_id · created_at
-bank.talent_pool_members   tenant_id · pool_id · candidate_id · added_by · added_at · PK (pool_id, candidate_id)
+bank.duplicate_rules                            -- the workspace's duplicate rules (§6.4); none = the defaults
+  tenant_id PK · rules jsonb (list of field sets: email, phone, link, name, company, location;
+  each set needs email, phone, link or name) · updated_by · updated_at
+
+bank.candidate_changes                          -- old and new value of every field an import replaced
+  id PK · tenant_id · candidate_id (FK tenant) · field CHECK(full_name, current_title,
+  current_company, location, experience, email, phone, link)
+  old_value? · new_value? text · old_encrypted? · new_encrypted? bytea · key_id?   -- email/phone encrypted only
+  source CHECK(excel, manual) · source_ref? (the import row; undo reverts by it)
+  changed_by · changed_at · reverted_at?
+  IX (tenant_id, candidate_id, changed_at DESC) · IX (source_ref)
+
+bank.tags                                       -- the workspace's candidate tags (talent bank, PRD §8.5)
+  id PK · tenant_id · name citext CHECK(1..40 chars) · created_by · created_at
+  U (tenant_id, name) · U (tenant_id, id)
+bank.candidate_tags
+  tenant_id · candidate_id (FK tenant, cascade) · tag_id (FK tenant, cascade) · added_by · added_at
+  PK (candidate_id, tag_id) · IX (tenant_id, tag_id)
+-- Talent bank search today: ILIKE per word on name, title, company, headline and skill labels, plus
+-- the filters, ranked by trigram closeness then newest. search_tsv + GIN and the embedding join the
+-- one rank expression in bank.search() when a workspace passes ~50k candidates / embeddings land.
+
+bank.talent_pools          id PK · tenant_id · name citext · owner_id · created_at · U (tenant_id, name)
+bank.talent_pool_members   tenant_id · pool_id (FK tenant, cascade) · candidate_id (FK tenant, cascade)
+  added_by · added_at · PK (pool_id, candidate_id) · IX (tenant_id, candidate_id)
 ```
 **Contact visibility (§9.4):** the API decrypts a contact only when (a) the tenant has a `bank.candidates` row for the profile with at least one `workspace.pipeline_entries` row, and (b) the user's role has `contacts.view`. Search results only get `has_contact` (true or false).
 
@@ -372,20 +419,32 @@ bank.talent_pool_members   tenant_id · pool_id · candidate_id · added_by · a
 ## 8. `intake` (§6.4, §8.4)
 
 ```
-intake.import_jobs
-  id PK · tenant_id · kind CHECK(resume_bulk, excel, ats_import) · file_id? · target_job_id?
-  status CHECK(uploaded, mapping, validating, importing, done, failed)
-  column_mapping jsonb? · total int · succeeded int · failed int · error_file_id?
-  created_by · created_at · finished_at?
+intake.import_jobs                              -- one Excel/CSV import (§6.4)
+  id PK · tenant_id · kind CHECK(excel) · file_id
+  target CHECK(job, event, bank) · target_job_id? · target_event_id?   -- event: job_id fixed, or a Job column
+  status CHECK(uploading, reading, mapping, validating, ready, importing, done, failed) · error?
+  headers jsonb? · column_mapping jsonb? · row_errors jsonb? (first 200, row number + field + code)
+  total · valid · processed (resume checkpoint) · added · duplicates · failed int
+  error_file_id? (xlsx of failed rows) · created_by · created_at · updated_at · finished_at?
+  IX (tenant_id, created_at DESC)
 
 intake.column_mappings                          -- remembered per tenant (§6.4)
   tenant_id · header_signature bytea (hash of the header row) · mapping jsonb · updated_at
   PK (tenant_id, header_signature)
 
-intake.resume_parses
-  id PK · tenant_id · file_id · import_job_id? · status CHECK(queued, parsed, needs_review, failed)
-  language? char(2) · extracted jsonb · confidence jsonb · method CHECK(rules, rules_llm)
-  profile_id? · reviewed_by? · reviewed_at? · created_at
+intake.import_rows                              -- an imported row that matched someone; waits for approve/skip
+  id PK · tenant_id · import_job_id (FK tenant) · row_number · data_encrypted bytea · key_id
+  job_id? · candidate_id (the match) · reason CHECK(email, phone, link, name)
+  status CHECK(pending, approved, skipped) · pipeline_entry_id? · decided_by? · decided_at?
+
+intake.resume_parses                            -- one uploaded resume on its way to a candidate
+  id PK · tenant_id · file_id · job_id? · import_job_id? (with bulk import)
+  status CHECK(queued, parsed, needs_review, failed) · error?   -- error code, e.g. no_text, no_key, budget
+  language? char(2) · extracted jsonb?          -- no email or phone in here
+  confidence jsonb?                             -- which fields a person must check
+  contacts_encrypted bytea? · key_id?           -- email/phone found, AES-256-GCM; cleared once the candidate exists
+  method CHECK(rules, rules_llm) · candidate_id? (ON DELETE SET NULL)
+  created_by · reviewed_by? · reviewed_at? · dismissed_at? · created_at · updated_at
   IX (tenant_id, status) · IX (tenant_id, file_id)
 ```
 
@@ -422,8 +481,8 @@ careers.applications
 
 ```
 sourcing.briefs                                 -- §7.2; versioned; the edited brief drives the run
-  id PK · tenant_id · job_id · version int · jd_hash bytea · content jsonb (schema in the AI spec)
-  fairness_flags jsonb                          -- refused discriminatory instructions (§7.8)
+  id PK · tenant_id · job_id · version int · content_hash bytea · content jsonb (schema in the AI spec)
+  fairness_flags jsonb                          -- protected-attribute words found in the job (§7.8), shown, never a filter
   edited_by? · created_at · U (job_id, version)
 
 sourcing.runs
@@ -431,26 +490,28 @@ sourcing.runs
   kind CHECK(sourcing, applicant_scoring)       -- applicant ranking reuses Stages E–F (§6.7)
   depth CHECK(bank, standard, deep) · requested_count int · connectors text[]
   status CHECK(queued, running, paused, completed, cancelled, failed)
-  current_step? · stage_counts jsonb · caps jsonb
+  current_step? · stage_counts jsonb · caps jsonb · ai_used bool  -- false: ranked by rules only
   cost_estimate numeric(10,4) · cost_actual numeric(10,4) · llm_tokens bigint · contact_lookups int
   started_by? · created_at · started_at? · finished_at?
   IX (tenant_id, job_id, created_at desc) · IX (status) WHERE status IN ('queued','running')
 
 sourcing.run_events                             -- live progress (Arch §7.1); kept 90 days
-  id bigint identity PK · tenant_id · run_id · step · message · data jsonb? · created_at
+  id bigint identity PK · tenant_id · run_id · step · data jsonb? · created_at
   IX (run_id, id)
 
 sourcing.matches
-  id PK · tenant_id · run_id · profile_id FK bank.profiles · rank int
+  id PK · tenant_id · run_id · profile_id FK bank.profiles · candidate_id? (tenant_id, candidate_id) FK bank.candidates · rank int
   final_score smallint · feature_score smallint · llm_score? smallint
-  coverage jsonb                                -- [{skill_id, status: present|partial|missing, evidence}]
+  features jsonb                                -- the pre-score feature values (AI spec §7.1.2); null = unknown
+  coverage jsonb                                -- [{skill, status: present|partial|missing|unverified, evidence}]
   reasons jsonb · concerns jsonb · source_connectors text[]
   decision CHECK(pending, accepted, rejected, saved) default 'pending'
   decision_reason? · decided_by? · decided_at? · pipeline_entry_id?
-  U (run_id, profile_id) · IX (tenant_id, run_id, rank) · IX (tenant_id, profile_id)
+  U (run_id, profile_id) · IX (tenant_id, run_id, rank) · IX (tenant_id, candidate_id)
 
 sourcing.score_weights                          -- §7.6 feedback learning
-  tenant_id · job_id? (NULL = tenant default) · weights jsonb · updated_at
+  id PK · tenant_id · job_id? (NULL = tenant default, nightly learning: not built yet) · weights jsonb
+  · decisions int (accepts + rejects counted; every 5th compares the two groups) · updated_at
   U (tenant_id, job_id) NULLS NOT DISTINCT
 ```
 
@@ -461,6 +522,7 @@ sourcing.score_weights                          -- §7.6 feedback learning
 ```
 connectors.connector_configs                    -- tenant_id NULL = platform default
   id PK · tenant_id? · connector_key · enabled bool · credentials_encrypted bytea? · key_id?
+  last4? · updated_by? · updated_at             -- shown in Settings → Sources; the token never is
   settings jsonb · daily_query_share? int       -- tenant's share of free-tier limits (§9.4)
   U (tenant_id, connector_key) NULLS NOT DISTINCT
 
@@ -480,10 +542,12 @@ Connector code, capabilities, cost per call and licence flags are defined **in c
 ## 12. `llm` (§10)
 
 ```
-llm.llm_calls                                   -- every call; partitioned by month
-  id bigint identity · tenant_id? · task · prompt_version · provider · model · run_id?
+llm.llm_calls                                   -- every call; ids, counts and cost only (no prompts or outputs)
+  id bigint identity · tenant_id? · task · prompt_version · provider · model
+  key_source CHECK(tenant, platform)            -- whose key paid; only platform calls count against the daily cap
+  run_id?
   input_tokens int · output_tokens int · cached_tokens int · cost_usd numeric(10,6)
-  latency_ms int · cache_hit bool · valid bool · created_at · PK (id, created_at)
+  latency_ms int · cache_hit bool · valid bool · created_at · PK (id)   -- monthly partitions later (§17)
   IX (tenant_id, created_at) · IX (task, created_at)
 
 llm.llm_cache
@@ -491,6 +555,13 @@ llm.llm_cache
   tenant_id?                                    -- set when the task's cache scope is "tenant"; NULL when "global"
   task · model · response jsonb · created_at · expires_at?
   IX (expires_at)
+
+llm.provider_keys                               -- the workspace's own AI provider; without one the platform's Anthropic key is used
+  tenant_id · provider CHECK(anthropic, openai, deepseek, openai_compatible)
+  key_encrypted? bytea · key_id? · last4?       -- required except for an OpenAI-compatible server
+  base_url? (OpenAI-compatible only; private addresses refused outside local development)
+  model? (all but Anthropic, whose models come from the task config)
+  updated_by · updated_at · PK (tenant_id, provider) · U (tenant_id): one provider per workspace
 ```
 Task configuration lives in YAML in the repository (Arch §8), not in the database.
 
@@ -499,15 +570,23 @@ Task configuration lives in YAML in the repository (Arch §8), not in the databa
 ## 13. `taxonomy` (global, read-only to the app)
 
 ```
-taxonomy.skills           id PK · esco_uri? U · preferred_label · kind CHECK(skill, knowledge, tool, language)
+taxonomy.skills           id uuid PK · esco_uri? U · onet_tool? U · preferred_label (English) · kind CHECK(skill, knowledge, tool, language)
+                          -- ESCO skills, plus O*NET software tools ESCO lacks (kind tool; skipped when ESCO has the name)
 taxonomy.skill_labels     skill_id FK · lang char(2) · label · is_preferred bool · PK (skill_id, lang, label)
-                          GIN trgm (label) · IX (lower(label))          -- synonym and fuzzy lookup
+                          IX (lower(label) text_pattern_ops) · GIN trgm (lower(label))   -- synonym and fuzzy lookup
 taxonomy.skill_relations  parent_id · child_id · kind CHECK(broader, related) · PK (parent_id, child_id, kind)
-taxonomy.titles           id PK · esco_uri? · onet_code? · preferred_label · seniority_hint?
-taxonomy.title_labels     title_id FK · lang · label · PK (title_id, lang, label) · GIN trgm (label)
+taxonomy.titles           id uuid PK · esco_uri? U · onet_code? U · preferred_label · seniority_hint?
+                          -- ESCO and O*NET occupations are separate rows; matching goes through labels
+taxonomy.title_labels     title_id FK · lang · label · is_preferred bool · PK (title_id, lang, label)
+                          IX (lower(label) text_pattern_ops) · GIN trgm (lower(label))
+                          -- loaded by app.modules.taxonomy.load_esco (ESCO CSVs: en, ar, fr, de, es)
+                          -- and load_onet (O*NET 31.1, CC BY 4.0, credited in the UI); upserts, never deletes
 taxonomy.companies        id PK · name · normalized_name · domain? · aliases text[] · GIN trgm (normalized_name)
 taxonomy.places           geonames_id int PK · name · ascii_name · alt_names text[] · country_code char(2)
-                          admin1? · lat · lon · population int · GIN trgm (ascii_name)
+                          admin1? · lat · lon · population int · timezone (IANA)
+                          search_names ('|name|ascii|alt names|', lower) · GIN trgm (ascii_name, search_names)
+                          -- cities ≥ 15,000 people from GeoNames (CC BY 4.0, credited in the UI);
+                          -- loaded by app.modules.taxonomy.load_places
 taxonomy.taxonomy_versions source CHECK(esco, onet, geonames) · version · loaded_at · PK (source, version)
 ```
 `companies` grows as new companies are found in profiles; it is written by the `shared_writer` role.
@@ -622,13 +701,18 @@ Event and tenant dashboards add these up over `workspace.event_jobs` and BU/team
 | Email, phone | `bank.contact_points` | Encrypted (AES-256-GCM) + HMAC | Delete; add the HMAC to the suppression list |
 | Raw source payloads | `bank.source_records.raw` | RLS; deleted at `retention_until` | Delete |
 | Resumes and files | `core.files` + object storage | Signed URLs, tenant path prefix | Delete the object and the row |
+| Resume parse results | `intake.resume_parses.extracted`, `contacts_encrypted` | RLS; contacts encrypted and cleared once the candidate exists | Delete the parse rows for the file or candidate |
+| Imported rows waiting on a duplicate decision | `intake.import_rows.data_encrypted` | Whole row encrypted (AES-256-GCM); RLS | Delete the rows for the candidate |
+| Change history (old and new values) | `bank.candidate_changes` | RLS; email/phone values encrypted | Delete the rows for the candidate |
 | Notes, scorecards, messages | `workspace.notes`, `workspace.scorecards`, `comms.messages` | RLS | Delete |
 | Applications and answers, referrer details | `careers.applications` | RLS | Delete |
 | Sourcing matches | `sourcing.matches` | RLS | Delete the rows (the run keeps counts only) |
 | User accounts | `identity.users` | Argon2 password hashes | Deactivate; anonymise the name and email after the retention period |
+| Member location and timezone | `identity.memberships.place_id`, `timezone` | RLS | Clear both |
 | Sign-in sessions | `identity.sessions` (ip, user agent) | Token stored as a hash; expire after 14 days | Delete the user's sessions |
 | Audit log | `identity.audit_log` | Insert-only; no personal data in `metadata` | Kept (legal basis: security record); actor ids only |
-| LLM cache and call log | `llm.*` | No personal data in the call log; cache entries expire | Delete cache entries keyed to the profile's inputs |
+| Workspace AI key | `llm.provider_keys` | Encrypted (AES-256-GCM); last 4 characters shown; admins can reveal it, each reveal audited | Delete with the workspace |
+| LLM cache and call log | `llm.llm_calls`, `llm.llm_cache` | No personal data in the call log; cache entries expire | Delete cache entries keyed to the profile's inputs |
 
 The `compliance` module runs each delete through the owning module's service (Arch §9), then clears the search indexes and Redis keys.
 
@@ -646,6 +730,8 @@ The `compliance` module runs each delete through the owning module's service (Ar
 | `sourcing.matches.pipeline_entry_id` | `workspace.pipeline_entries` |
 | `careers.applications.candidate_id / pipeline_entry_id` | `bank.candidates` / `workspace.pipeline_entries` |
 | Every `tenant_id`, `*_by`, `owner_id`, `user_id` | `identity.tenants` / `identity.users` |
+| `identity.memberships.place_id` | `taxonomy.places` |
+| `workspace.processes.bu_id / team_id / owner_id` | `identity.business_units` / `identity.teams` / `identity.memberships` |
 | Every `*_file_id` | `core.files` |
 
 ---

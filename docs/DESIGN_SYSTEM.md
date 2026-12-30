@@ -278,6 +278,7 @@ Built on **shadcn/ui** (Radix) and restyled with these tokens. Only the variants
 | **Filter bar** | One row above lists: search, filter chips, "More filters" sheet, saved views menu; on phone a single "Filters (3)" button opening a bottom sheet. |
 | **Stat tile** | Label (caption), value (`display`, tabular), change vs. previous period with arrow + text. |
 | **Empty state / Skeleton / Progress / Tooltip / Avatar / Breadcrumb** | As §6–§8. Tooltips never hold information that isn't also reachable by tap. |
+| **Long text** | Wrap names and detail lines; don't cut them off. Cut text to one line with "…" only where wrapping breaks the layout (navigation, chips, pickers, page titles). Any text cut off with "…" shows in full on hover or keyboard focus, app-wide (`OverflowTooltip`); nothing opts in. |
 
 ---
 

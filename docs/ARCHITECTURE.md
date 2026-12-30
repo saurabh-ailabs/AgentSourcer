@@ -82,7 +82,7 @@
 | Resume and document parsing | PyMuPDF (PDF), python-docx (DOCX), **Tesseract OCR** (images, incl. Arabic and Hindi scripts), `phonenumbers`, `dateparser` | Free, deterministic first (§8.4). | Paid parsing APIs. |
 | Language detection | `lingua` | Accurate on short texts; free. | |
 | Excel / CSV | openpyxl (streaming read) + csv | Handles large sheets without loading them fully. | |
-| Taxonomies (free data) | **ESCO** (skills and occupations, multilingual), **O\*NET** (US titles and skills), **GeoNames** (cities) | Free, licensed for reuse, and ESCO covers the launch languages (§8.4). Loaded into Postgres. | Paid taxonomies. |
+| Taxonomies (free data) | **ESCO** (skills and occupations, multilingual), **O\*NET** (US titles and skills), **GeoNames** (cities) | Free, licensed for reuse. ESCO covers the launch languages except Hindi (§8.4); Hindi resumes and JDs match through ESCO's English labels (skills are mostly written in English) and the cached `query.synonym_expand` step. Loaded into Postgres. | Paid taxonomies. |
 | LLM access | **LiteLLM Python SDK** behind our own gateway module (Arch §8) | One interface for Claude, OpenAI, Google and open-weight models; reports token usage and cost. | Each provider's SDK called directly (the PRD requires one gateway, §10.1). |
 | Auth | Built into the API: Argon2 passwords, magic links, **Authlib** (Google, Microsoft, OIDC), **python3-saml** (SAML) | No per-user auth vendor fees; covers every sign-in method in §5.3. | Auth0 / Clerk (cost per active user grows with tenants). |
 | Transactional email | Resend or Amazon SES (chosen at setup) | Cheap, reliable notification emails (§5.7). | |
@@ -162,7 +162,7 @@ When the large team arrives, each module (or group of modules) can become its ow
 ### 5.3 Shared vs tenant data (§8.2)
 | Data | Table group | `tenant_id` | Who can read |
 |---|---|---|---|
-| Shared public profiles | `bank.profiles`, `bank.profile_*` | none | All tenants, through bank search only (read-only) |
+| Shared public profiles | `bank.profiles`, `bank.profile_*` | none | Sourcing runs of tenants with `shared_bank_access` on (read-only); browsing only by platform admins |
 | Tenant candidates | `bank.tenant_candidates` (links to a shared profile when there is one) | yes | That tenant |
 | Contact details | `bank.contact_points` | null if the source licence allows sharing, otherwise the fetching tenant | Per licence flag (§9.4) |
 | Notes, pipelines, stages, files | `workspace.*`, `intake.*` | yes | That tenant |
@@ -171,6 +171,8 @@ Shared tables are read-only to the app role in tenant requests. Only the ingesti
 
 ### 5.4 Agency mode (§5.3)
 A `memberships` table links users to tenants. The session holds one **active tenant**; switching tenant issues a new session. Nothing is ever queried across two tenants in one request.
+
+A platform admin (`identity.platform_admins`) can open any tenant the same way: the session gets that tenant as its active tenant with tenant-admin permissions and a `platform_admin` flag. RLS stays as it is, the UI shows a banner, and every request in that session is audited in the tenant's audit log (PRD §5.1).
 
 ---
 
@@ -355,7 +357,7 @@ Each change happens only when its trigger is reached. Nothing here is built in a
 
 ## 15. Open items
 1. **Primary hosting region:** one region at launch, nearest to the first tenants (Singapore for India, US East for the US). It is deployment configuration only and does not affect the code; decide it before the first production deploy, because moving a live database later means a planned migration.
-2. **Search API for X-ray queries:** chosen in the provider evaluation, by checking free-tier limits and terms.
+2. **Search API for X-ray queries:** Brave Search API, on each workspace's own key (Settings → Sources). Chosen Dec 2026: Google's Custom Search API takes no new customers and closes 1 Jan 2027, Bing's was retired, and SERP scrapers conflict with §9.5.
 3. **Transactional email:** Resend or Amazon SES, decided at setup.
 4. **Domains:** the app, API and careers domains, once the name is final ("Smart Source" is temporary).
 

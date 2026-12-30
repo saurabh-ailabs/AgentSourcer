@@ -22,7 +22,7 @@ The design docs live in `docs/`; read them in the order of the table above.
 - **API and workers:** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 + Alembic, Celery + Redis.
 - **Data:** Postgres 16 + pgvector + pg_trgm + citext; Redis; Cloudflare R2 (S3 API).
 - **AI:** all calls go through the `llm` module (LiteLLM inside; task config in YAML).
-- **Hosting:** Render + Cloudflare, Docker images. Local: docker compose (Postgres, Redis; S3-compatible storage is added with file uploads — MinIO no longer publishes a public image).
+- **Hosting:** Render + Cloudflare, Docker images. Local: docker compose (Postgres, Redis, SeaweedFS for the S3 API — MinIO no longer publishes a public image).
 
 ## Layout
 
@@ -45,11 +45,16 @@ infra/                        Dockerfiles, docker-compose, render.yaml
 Working now:
 
 ```bash
-docker compose -f infra/docker-compose.yml up -d     # Postgres 16 + pgvector (roles: owner, app, shared_writer), Valkey/Redis, Mailpit (local inbox: http://localhost:8025)
+docker compose -f infra/docker-compose.yml up -d     # Postgres 16 + pgvector (roles: owner, app, shared_writer), Valkey/Redis, Mailpit (local inbox: http://localhost:8025), SeaweedFS S3 (:8333)
 cp .env.example apps/api/.env                        # optional; defaults match docker compose
 uv run --directory apps/api alembic upgrade head     # migrations run as the owner role
 uv run --directory apps/api python -m app.seed      # demo workspace (synthetic); its admin invite lands in Mailpit
+uv run --directory apps/api python -m app.modules.identity.platform_admin add <email>  # platform admin (Platform area, open any tenant)
+uv run --directory apps/api python -m app.modules.taxonomy.load_places  # cities for location pickers (GeoNames, ~35k rows)
+uv run --directory apps/api python -m app.modules.taxonomy.load_onet    # job titles + software tools (O*NET 31.1; downloads itself; run after load_esco)
+uv run --directory apps/api python -m app.modules.taxonomy.load_esco <folder>  # skills + occupations from unzipped ESCO CSVs (en, ar, fr, de, es; ESCO emails the download link)
 uv run --directory apps/api uvicorn app.main:app --reload
+uv run --directory apps/api celery -A app.workers worker -l info   # add --pool=solo on Windows; parses uploaded resumes
 uv run --directory apps/api pytest -q                # needs docker compose up; rebuilds the app_test database
 uv run --directory apps/api ruff check . && uv run --directory apps/api mypy
 pnpm install
@@ -58,9 +63,9 @@ pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web build
 pnpm --filter api-client generate                    # after changing an API route or schema
 ```
 
-Added by later build steps (update this list when they land): `celery -A app.workers worker`, `lint-imports`, `pnpm --filter web test`, `pnpm --filter web e2e` (Playwright 390/820/1440 px), `uv run python -m evals.run`.
+Added by later build steps (update this list when they land): `lint-imports`, `pnpm --filter web test`, `pnpm --filter web e2e` (Playwright 390/820/1440 px), `uv run python -m evals.run`.
 
-Windows notes: run `pnpm` from PowerShell or cmd (its npm shim breaks in Git Bash); if `uv` is not found, it is in `~/.local/bin`. Next.js 16 changed APIs: read `apps/web/node_modules/next/dist/docs/` before writing Next code (see `apps/web/AGENTS.md`).
+Windows notes: run `pnpm` from PowerShell or cmd (its npm shim breaks in Git Bash); if `uv` is not found, it is in `~/.local/bin` (`pnpm --filter api-client generate` needs it on PATH). OCR for scanned resumes needs Tesseract (`winget install UB-Mannheim.TesseractOCR`); without it photos and scans fail with "ocr_unavailable". AI parsing needs `ANTHROPIC_API_KEY` in `apps/api/.env` or a workspace key in Settings → AI; without one, recruiters fill in the details. Next.js 16 changed APIs: read `apps/web/node_modules/next/dist/docs/` before writing Next code (see `apps/web/AGENTS.md`).
 
 ## How to work (Karpathy guidelines; always on)
 
@@ -103,7 +108,7 @@ Windows notes: run `pnpm` from PowerShell or cmd (its npm shim breaks in Git Bas
 - Never put real candidate data in seeds, tests, fixtures or evals. Use synthetic data.
 
 ### Cost
-- Respect run and tenant caps (SOURCING_AI_SPEC §10.3). Anything that costs credits shows a cost preview and asks for confirmation in the UI.
+- Respect run and tenant caps (SOURCING_AI_SPEC §10.3). Anything that costs credits asks for confirmation in the UI; the cost preview itself is shown only to the platform admin (tenant users never see costs).
 - Cache by content hash where the spec says so (brief, resume parse, synonyms). Use the batch API for bulk, non-urgent work.
 
 ### UI

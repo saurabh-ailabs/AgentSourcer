@@ -55,6 +55,24 @@
   --color-info: var(--primary-text);
   --color-info-soft: var(--primary-soft);
 
+  /* §2.5 stage colours: the same in every brand theme */
+  --color-stage-slate: var(--stage-slate);
+  --color-stage-slate-soft: var(--stage-slate-soft);
+  --color-stage-indigo: var(--stage-indigo);
+  --color-stage-indigo-soft: var(--stage-indigo-soft);
+  --color-stage-teal: var(--stage-teal);
+  --color-stage-teal-soft: var(--stage-teal-soft);
+  --color-stage-sky: var(--stage-sky);
+  --color-stage-sky-soft: var(--stage-sky-soft);
+  --color-stage-violet: var(--stage-violet);
+  --color-stage-violet-soft: var(--stage-violet-soft);
+  --color-stage-pink: var(--stage-pink);
+  --color-stage-pink-soft: var(--stage-pink-soft);
+  --color-stage-orange: var(--stage-orange);
+  --color-stage-orange-soft: var(--stage-orange-soft);
+  --color-stage-lime: var(--stage-lime);
+  --color-stage-lime-soft: var(--stage-lime-soft);
+
   /* §5 shape */
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -85,6 +103,7 @@
   --duration-base: 200ms;
   --duration-slow: 300ms;
   --duration-celebrate: 600ms;
+  --duration-shimmer: 1.5s;
 
   /* §2.1 neutrals */
   --background: #fafaf9;
@@ -123,6 +142,24 @@
   --ai-soft: #f0fdfa;
   --ai-gradient: linear-gradient(135deg, #4f46e5, #0d9488);
   --focus-ring: #4f46e5;
+
+  /* §2.5 stage colours: text = 700 (800 orange, lime), background = 100 */
+  --stage-slate: #334155;
+  --stage-slate-soft: #f1f5f9;
+  --stage-indigo: #4338ca;
+  --stage-indigo-soft: #e0e7ff;
+  --stage-teal: #0f766e;
+  --stage-teal-soft: #ccfbf1;
+  --stage-sky: #0369a1;
+  --stage-sky-soft: #e0f2fe;
+  --stage-violet: #6d28d9;
+  --stage-violet-soft: #ede9fe;
+  --stage-pink: #be185d;
+  --stage-pink-soft: #fce7f3;
+  --stage-orange: #9a3412;
+  --stage-orange-soft: #ffedd5;
+  --stage-lime: #3f6212;
+  --stage-lime-soft: #ecfccb;
 }
 
 .dark {
@@ -162,6 +199,24 @@
   --ai-fill: #0f766e;
   --ai-soft: #042f2e;
   --focus-ring: #818cf8;
+
+  /* §2.5 stage colours, dark: text = 300, background = 950 */
+  --stage-slate: #cbd5e1;
+  --stage-slate-soft: #020617;
+  --stage-indigo: #a5b4fc;
+  --stage-indigo-soft: #1e1b4b;
+  --stage-teal: #5eead4;
+  --stage-teal-soft: #042f2e;
+  --stage-sky: #7dd3fc;
+  --stage-sky-soft: #082f49;
+  --stage-violet: #c4b5fd;
+  --stage-violet-soft: #2e1065;
+  --stage-pink: #f9a8d4;
+  --stage-pink-soft: #500724;
+  --stage-orange: #fdba74;
+  --stage-orange-soft: #431407;
+  --stage-lime: #bef264;
+  --stage-lime-soft: #1a2e05;
 }
 
 /* §2.7 brand themes: each overrides brand tokens only, in light and dark. */
@@ -296,4 +351,35 @@
     linear-gradient(to bottom, var(--border) 1px, transparent 1px);
   background-size: 32px 32px;
   mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
+}
+
+/* §7.2 page change: the content fades in; the shell never moves. */
+@utility page-enter {
+  animation: page-enter var(--duration-fast) var(--ease-standard);
+}
+
+/* §8.1 skeleton: shows only once loading passes 200 ms, then shimmers (static with reduced motion,
+   where the global rule above stops the loop). */
+@utility skeleton {
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, var(--surface-subtle), var(--border), var(--surface-subtle));
+  background-size: 200% 100%;
+  animation:
+    shimmer var(--duration-shimmer) linear infinite,
+    page-enter var(--duration-fast) var(--ease-standard) var(--duration-base) both;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
 }

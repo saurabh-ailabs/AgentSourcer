@@ -26,6 +26,9 @@ Needs Docker, [uv](https://docs.astral.sh/uv/) and pnpm.
 docker compose -f infra/docker-compose.yml up -d     # Postgres 16 + pgvector, Redis
 uv run --directory apps/api alembic upgrade head     # create the database schema
 uv run --directory apps/api python -m app.seed      # demo workspace; open the invite at http://localhost:8025
+uv run --directory apps/api python -m app.modules.taxonomy.load_places  # cities for location pickers (GeoNames, ~35k rows)
+uv run --directory apps/api python -m app.modules.taxonomy.load_onet    # job titles + software tools (O*NET 31.1; downloads itself; run after load_esco)
+uv run --directory apps/api python -m app.modules.taxonomy.load_esco <folder>  # skills + occupations from unzipped ESCO CSVs (en, ar, fr, de, es; ESCO emails the download link)
 uv run --directory apps/api uvicorn app.main:app --reload
 pnpm install
 pnpm --filter web dev
