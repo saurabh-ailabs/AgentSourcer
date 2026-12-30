@@ -426,13 +426,19 @@ def _brief_text(b: Brief) -> str:
     return "\n".join(lines)
 
 
-def _rerank(tenant_id: UUID, b: Brief, batch: list[PoolProfile]) -> dict[UUID, Any]:
-    """One AI call for a batch; {profile_id: Ranked}. Candidates get short ids (c01...), and
-    their summaries carry no names, contacts or protected attributes (§8.1)."""
+def rerank_input(b: Brief, batch: list[PoolProfile]) -> tuple[str, dict[str, UUID]]:
+    """The rerank call's text and its short ids (c01...); the evals send exactly this."""
     ids = {f"c{i + 1:02d}": p.profile_id for i, p in enumerate(batch)}
     data = f"<brief>\n{_brief_text(b)}\n</brief>\n" + "\n".join(
         f'<candidate id="{k}">\n{bank.summary_compact(p)}\n</candidate>'
         for k, p in zip(ids, batch, strict=True))
+    return data, ids
+
+
+def _rerank(tenant_id: UUID, b: Brief, batch: list[PoolProfile]) -> dict[UUID, Any]:
+    """One AI call for a batch; {profile_id: Ranked}. Candidates get short ids (c01...), and
+    their summaries carry no names, contacts or protected attributes (§8.1)."""
+    data, ids = rerank_input(b, batch)
     out = llm.run(tenant_id, "match.rerank", data)
     assert isinstance(out, Rerank)
     return {ids[r.id]: r for r in out.results if r.id in ids}

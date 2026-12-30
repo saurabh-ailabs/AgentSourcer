@@ -357,3 +357,29 @@ def run(tenant_id: UUID, task: str, data: str) -> BaseModel:
              "task": t.name, "m": _model(t, c), "r": result.model_dump_json(),
              "exp": datetime.now(UTC) + timedelta(days=t.cache_days)})
     return result
+
+
+def run_eval(task: str, data: str) -> tuple[BaseModel | None, dict[str, int]]:
+    """The evals runner's call (SOURCING_AI_SPEC §11): the task exactly as production sends it,
+    on the platform key, with no workspace, cache or budget. (result or None when the reply
+    failed the schema after the retry, token usage)."""
+    if not settings.anthropic_api_key:
+        raise LlmUnavailable("no_key")
+    t = tasks()[task]
+    tag = t.name.split(".")[0]
+    user_text = f"<{tag}>\n{data[: t.max_input_chars]}\n</{tag}>"
+    c = Choice("anthropic", settings.anthropic_api_key, None, None, own=False)
+    used = {"input": 0, "output": 0}
+    for _ in range(2):  # the same one repair retry as run()
+        try:
+            content, usage, _cost = _call(t, c, user_text)
+        except Exception as e:
+            raise LlmUnavailable("provider") from e
+        used = {k: used[k] + usage[k] for k in used}
+        try:
+            result = t.schema.model_validate(json.loads(content)) if content else None
+        except (ValueError, ValidationError):
+            result = None
+        if result is not None:
+            return result, used
+    return None, used
