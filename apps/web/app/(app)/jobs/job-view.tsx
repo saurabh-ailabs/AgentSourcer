@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { JobCandidates } from "./job-candidates";
+import { JobCareers } from "./job-careers";
 import { JobForm } from "./job-form";
 import { JobSourcing } from "./job-sourcing";
 import { JobStatusBadge } from "./job-list";
@@ -252,6 +253,11 @@ export function JobView({ job: initial, history, updated, events, candidates, ca
                   </div>
                 )}
               </Fold>
+              {candidates !== null && (
+                <Fold title={v("careers")}>
+                  <JobCareers jobId={job.id} canEdit={job.can_edit} />
+                </Fold>
+              )}
               {job.salary_visible && (
                 <Fold title={t("sections.pay")} summary={salary ?? ""}>
                   <Facts rows={[[v("range"), salary ?? none]]} />

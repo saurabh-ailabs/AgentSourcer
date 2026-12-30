@@ -454,24 +454,31 @@ intake.resume_parses                            -- one uploaded resume on its wa
 
 ```
 careers.settings
-  tenant_id PK · subdomain U · published bool · theme jsonb · privacy_notice_url · ai_notice_text   -- §7.8 notice
+  tenant_id PK · published bool · privacy_notice_url? CHECK(^https?://) · ai_notice_text? (≤1000)   -- §7.8 notice
+  updated_by? · updated_at
+  -- The page lives at /careers/<identity.tenants.slug>; a subdomain comes later (same slug).
+  -- Theme: the workspace's brand theme (identity.tenants.theme_key), no separate copy.
+  -- careers.page_for(slug) SECURITY DEFINER: the one cross-tenant lookup, slug → (tenant_id,
+  -- name, theme_key) for an active workspace whose page is published. Everything after it runs
+  -- under that tenant's RLS.
 
 careers.job_postings
-  tenant_id · job_id PK (FK tenant) · is_public bool · slug · apply_questions jsonb
-  published_at? · U (tenant_id, slug)
+  tenant_id · job_id PK (FK tenant) · is_public bool · slug CHECK(^[a-z0-9-]{1,80}$)
+  apply_questions jsonb (≤5: id, label, required) · published_at? · updated_at · U (tenant_id, slug)
 
-careers.board_postings
+careers.board_postings                                               -- not built yet (posting to boards is parked)
   id PK · tenant_id · job_id · connector_key · external_id? · status CHECK(pending, live, closed, failed)
   posted_at? · last_error?
 
 careers.referral_links
-  id PK · tenant_id · job_id · created_by · token_hash U · created_at · disabled_at?
+  id PK · tenant_id · job_id · created_by (FK membership) · token_hash U · created_at · disabled_at?
+  U (job_id, created_by)   -- one link per person per job; the token is derived, so it can be shown again
 
 careers.applications
-  id PK · tenant_id · job_id · candidate_id? (set after intake) · pipeline_entry_id?
-  source CHECK(careers, job_board, referral) · connector_key? · referral_link_id?
-  referrer_name? · referrer_email? · answers jsonb · resume_file_id?
-  consent_version · consented_at · created_at
+  id PK · tenant_id · job_id · candidate_id · pipeline_entry_id? (null when already in the job)
+  source CHECK(careers, job_board, referral) · referral_link_id?   -- the referrer is the link's owner
+  answers jsonb (question label + answer, as asked) · resume_file_id?
+  consent_version (hash of the notice texts shown) · consented_at · created_at
   IX (tenant_id, job_id, created_at)
 ```
 
@@ -716,7 +723,7 @@ Event and tenant dashboards add these up over `workspace.event_jobs` and BU/team
 | Imported rows waiting on a duplicate decision | `intake.import_rows.data_encrypted` | Whole row encrypted (AES-256-GCM); RLS | Delete the rows for the candidate |
 | Change history (old and new values) | `bank.candidate_changes` | RLS; email/phone values encrypted | Delete the rows for the candidate |
 | Notes, scorecards, messages | `workspace.notes`, `workspace.scorecards`, `comms.messages` | RLS | Delete |
-| Applications and answers, referrer details | `careers.applications` | RLS | Delete |
+| Applications and answers | `careers.applications` | RLS; included in the export | Delete |
 | Sourcing matches | `sourcing.matches` | RLS | Delete the rows (the run keeps counts only) |
 | User accounts | `identity.users` | Argon2 password hashes | Deactivate; anonymise the name and email after the retention period |
 | Member location and timezone | `identity.memberships.place_id`, `timezone` | RLS | Clear both |

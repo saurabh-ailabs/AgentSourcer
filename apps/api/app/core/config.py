@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     # Daily LLM token cap for a workspace on the platform key, unless identity.quotas sets one.
     llm_daily_tokens: int = 1_000_000
 
+    # Cloudflare Turnstile on the public apply form (PRD §6.7). Unset: rate limits only.
+    turnstile_site_key: str | None = None
+    turnstile_secret_key: str | None = None
+
     @model_validator(mode="after")
     def _secure_by_default(self) -> "Settings":
         if self.cookie_secure is None:

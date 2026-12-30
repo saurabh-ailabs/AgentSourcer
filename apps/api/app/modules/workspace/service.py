@@ -23,6 +23,7 @@ from app.modules.workspace.schemas import (
     EventRef,
     HistoryEntry,
     Job,
+    JobBasics,
     JobField,
     JobHistoryEntry,
     JobIn,
@@ -373,6 +374,21 @@ def _job(s: Session, current: CurrentSession, job_id: UUID) -> Job:
         raise NotFound
     return found[0]
 
+
+
+def job_basics(s: Session, job_ids: list[UUID]) -> list[JobBasics]:
+    """Jobs as the public sees them (careers page), whoever asks; the caller picks which."""
+    rows = s.execute(text(
+        "SELECT id, title, description, exp_min, exp_max, work_mode, status, owner_id,"
+        " updated_at FROM workspace.jobs WHERE id = ANY(:ids) ORDER BY updated_at DESC"),
+        {"ids": job_ids}).all()
+    locs = s.execute(text("SELECT job_id, place_id FROM workspace.job_locations"
+                          " WHERE job_id = ANY(:ids) ORDER BY position"), {"ids": job_ids}).all()
+    places = taxonomy.get_places([x.place_id for x in locs])
+    return [JobBasics(**{**r._mapping, "exp_min": None if r.exp_min is None else float(r.exp_min),
+                         "exp_max": None if r.exp_max is None else float(r.exp_max)},
+                      locations=[places[x.place_id] for x in locs if x.job_id == r.id])
+            for r in rows]
 
 def get_job(current: CurrentSession, job_id: UUID) -> Job:
     with tenant_session(_tenant(current)) as s:

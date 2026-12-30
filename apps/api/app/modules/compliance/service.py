@@ -138,6 +138,8 @@ def _log(s: Session, current: CurrentSession, kind: str) -> None:
 
 
 def export_candidate(current: CurrentSession, candidate_id: UUID) -> CandidateExport:
+    from app.modules.careers import service as careers  # here: careers imports intake → this
+
     with tenant_session(_admin(current)) as s:
         bank.owner_of(s, candidate_id)  # another workspace's candidate: 404
         # Contacts follow the usual rule (DATA_MODEL §7): in a pipeline, and contacts.view.
@@ -146,15 +148,18 @@ def export_candidate(current: CurrentSession, candidate_id: UUID) -> CandidateEx
         out = CandidateExport(
             exported_at=datetime.now(UTC), candidate=bank.get_candidate(s, candidate_id, reveal),
             jobs=workspace.candidate_entries(s, current, candidate_id),
-            notes=workspace.notes(s, candidate_id))
+            notes=workspace.notes(s, candidate_id),
+            applications=careers.candidate_records(s, candidate_id))
         _log(s, current, "export")
         identity.audit(s, current, "candidate.exported", "candidate", candidate_id)
         return out
 
 
 def _forget(s: Session, candidate_id: UUID) -> list[tuple[str, bytes]]:
-    from app.modules.intake import service as intake  # here: intake imports this module
+    from app.modules.careers import service as careers  # here: both import this module
+    from app.modules.intake import service as intake
 
+    careers.forget_candidate(s, candidate_id)
     workspace.forget_candidate(s, candidate_id)
     parse_files = intake.forget_candidate(s, candidate_id)
     gone = bank.forget_candidate(s, candidate_id)

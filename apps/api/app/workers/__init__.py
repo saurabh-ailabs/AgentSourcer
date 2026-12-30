@@ -24,6 +24,15 @@ def parse_resume(tenant_id: str, parse_id: str) -> None:
     intake.process_resume(UUID(tenant_id), UUID(parse_id))
 
 
+@celery.task(name="careers.enrich_applicant", autoretry_for=(ConnectionError,), max_retries=3,
+             retry_backoff=True)
+def enrich_applicant(tenant_id: str, owner_id: str, candidate_id: str, file_id: str) -> None:
+    from app.modules.careers import service as careers
+
+    careers.enrich(careers.Applied(UUID(tenant_id), UUID(owner_id), UUID(candidate_id),
+                                   UUID(file_id), new=True))
+
+
 @celery.task(name="intake.read_import", autoretry_for=(ConnectionError,), max_retries=3,
              retry_backoff=True)
 def read_import(tenant_id: str, import_id: str) -> None:

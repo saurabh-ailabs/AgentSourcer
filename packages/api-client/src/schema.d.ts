@@ -1861,6 +1861,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/careers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Careers Settings */
+        get: operations["careers_settings_settings_careers_get"];
+        /** Save Careers Settings */
+        put: operations["save_careers_settings_settings_careers_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/posting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Posting */
+        get: operations["posting_jobs__job_id__posting_get"];
+        /** Save Posting */
+        put: operations["save_posting_jobs__job_id__posting_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/referral-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Referral Link */
+        post: operations["referral_link_jobs__job_id__referral_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidates/{candidate_id}/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Applications */
+        get: operations["applications_candidates__candidate_id__applications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/careers/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Page */
+        get: operations["public_page_public_careers__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/careers/{slug}/jobs/{job_slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Job */
+        get: operations["public_job_public_careers__slug__jobs__job_slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/careers/{slug}/jobs/{job_slug}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply
+         * @description The apply form: its fields as JSON in `data`, and the resume file.
+         */
+        post: operations["apply_public_careers__slug__jobs__job_slug__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1937,6 +2061,75 @@ export interface components {
         Alerts: {
             /** New */
             new: number;
+        };
+        /** Answer */
+        Answer: {
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+        };
+        /**
+         * ApplicationRecord
+         * @description An application as stored, for a subject access export (PRD §9.5).
+         */
+        ApplicationRecord: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "careers" | "job_board" | "referral";
+            /** Answers */
+            answers: components["schemas"]["Answer"][];
+            /** Consent Version */
+            consent_version: string;
+            /**
+             * Consented At
+             * Format: date-time
+             */
+            consented_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * ApplicationView
+         * @description An application as staff see it on the candidate's page.
+         */
+        ApplicationView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "careers" | "job_board" | "referral";
+            /** Referrer Name */
+            referrer_name: string | null;
+            /** Answers */
+            answers: components["schemas"]["Answer"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * BankFilter
@@ -2121,6 +2314,19 @@ export interface components {
             kind: "email" | "phone" | "url";
             /** Value */
             value: string;
+        };
+        /** Body_apply_public_careers__slug__jobs__job_slug__apply_post */
+        Body_apply_public_careers__slug__jobs__job_slug__apply_post: {
+            /**
+             * Resume
+             * Format: binary
+             */
+            resume: string;
+            /**
+             * Data
+             * @description ApplyIn as JSON
+             */
+            data: string;
         };
         /**
          * Brief
@@ -2384,6 +2590,8 @@ export interface components {
             jobs: components["schemas"]["CandidateEntry"][];
             /** Notes */
             notes: components["schemas"]["Note"][];
+            /** Applications */
+            applications: components["schemas"]["ApplicationRecord"][];
         };
         /**
          * CandidateIn
@@ -2410,6 +2618,28 @@ export interface components {
              */
             links: string[];
         };
+        /** CareersSettings */
+        CareersSettings: {
+            /** Published */
+            published: boolean;
+            /** Privacy Notice Url */
+            privacy_notice_url: string | null;
+            /** Ai Notice Text */
+            ai_notice_text: string | null;
+            /** Path */
+            path: string;
+            /** Turnstile */
+            turnstile: boolean;
+        };
+        /** CareersSettingsIn */
+        CareersSettingsIn: {
+            /** Published */
+            published: boolean;
+            /** Privacy Notice Url */
+            privacy_notice_url?: string | null;
+            /** Ai Notice Text */
+            ai_notice_text?: string | null;
+        };
         /**
          * Change
          * @description One field an update replaced. Email and phone values are None unless the viewer may
@@ -2431,7 +2661,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "excel" | "manual";
+            source: "excel" | "manual" | "resume";
             /**
              * Changed By
              * Format: uuid
@@ -3654,6 +3884,32 @@ export interface components {
             /** Ids */
             ids: string[];
         };
+        /**
+         * Posting
+         * @description A job on the careers page. path is set once the job has been made public.
+         */
+        Posting: {
+            /** Is Public */
+            is_public: boolean;
+            /** Questions */
+            questions: components["schemas"]["Question"][];
+            /** Path */
+            path: string | null;
+            /** Page Published */
+            page_published: boolean;
+            /** Job Open */
+            job_open: boolean;
+        };
+        /** PostingIn */
+        PostingIn: {
+            /** Is Public */
+            is_public: boolean;
+            /**
+             * Questions
+             * @default []
+             */
+            questions: components["schemas"]["Question"][];
+        };
         /** Privacy */
         Privacy: {
             /** Blocks */
@@ -3751,6 +4007,85 @@ export interface components {
             place_id?: number | null;
             /** Timezone */
             timezone?: string | null;
+        };
+        /** PublicJob */
+        PublicJob: {
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Locations */
+            locations: components["schemas"]["Place"][];
+            /** Work Mode */
+            work_mode: ("onsite" | "hybrid" | "remote") | null;
+            /** Exp Min */
+            exp_min: number | null;
+            /** Exp Max */
+            exp_max: number | null;
+            /** Published At */
+            published_at: string | null;
+        };
+        /** PublicJobDetail */
+        PublicJobDetail: {
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Locations */
+            locations: components["schemas"]["Place"][];
+            /** Work Mode */
+            work_mode: ("onsite" | "hybrid" | "remote") | null;
+            /** Exp Min */
+            exp_min: number | null;
+            /** Exp Max */
+            exp_max: number | null;
+            /** Published At */
+            published_at: string | null;
+            /** Company */
+            company: string;
+            /** Theme Key */
+            theme_key: ("indigo" | "ocean" | "violet" | "graphite" | "plum") | null;
+            /** Description */
+            description: string | null;
+            /** Questions */
+            questions: components["schemas"]["Question"][];
+            /** Privacy Notice Url */
+            privacy_notice_url: string;
+            /** Ai Notice Text */
+            ai_notice_text: string | null;
+            /** Turnstile Site Key */
+            turnstile_site_key: string | null;
+            /** Referred */
+            referred: boolean;
+        };
+        /** PublicPage */
+        PublicPage: {
+            /** Name */
+            name: string;
+            /** Theme Key */
+            theme_key: ("indigo" | "ocean" | "violet" | "graphite" | "plum") | null;
+            /** Jobs */
+            jobs: components["schemas"]["PublicJob"][];
+        };
+        /**
+         * Question
+         * @description An extra question on a job's apply form; the answer is free text.
+         */
+        Question: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+        };
+        /** ReferralLink */
+        ReferralLink: {
+            /** Path */
+            path: string;
         };
         /** ResetPassword */
         ResetPassword: {
@@ -8266,6 +8601,288 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidateExport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    careers_settings_settings_careers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CareersSettings"];
+                };
+            };
+        };
+    };
+    save_careers_settings_settings_careers_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CareersSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CareersSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    posting_jobs__job_id__posting_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Posting"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_posting_jobs__job_id__posting_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Posting"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    referral_link_jobs__job_id__referral_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferralLink"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    applications_candidates__candidate_id__applications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_page_public_careers__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_job_public_careers__slug__jobs__job_slug__get: {
+        parameters: {
+            query?: {
+                ref?: string | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+                job_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicJobDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_public_careers__slug__jobs__job_slug__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                job_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_apply_public_careers__slug__jobs__job_slug__apply_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
