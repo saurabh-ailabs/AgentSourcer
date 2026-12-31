@@ -1958,6 +1958,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboards/layouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Layouts
+         * @description The member's saved dashboard layouts and those shared with their teams.
+         */
+        get: operations["layouts_dashboards_layouts_get"];
+        put?: never;
+        /** Save Layout */
+        post: operations["save_layout_dashboards_layouts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboards/layouts/{layout_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Layout */
+        delete: operations["delete_layout_dashboards_layouts__layout_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Layout
+         * @description Only the owner changes a layout (404 for anyone else).
+         */
+        patch: operations["update_layout_dashboards_layouts__layout_id__patch"];
+        trace?: never;
+    };
     "/settings/careers": {
         parameters: {
             query?: never;
@@ -2462,6 +2504,18 @@ export interface components {
             can_export: boolean;
             /** Can Edit */
             can_edit: boolean;
+        };
+        /** BankPoint */
+        BankPoint: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Added */
+            added: number;
+            /** Total */
+            total: number;
         };
         /** BankQuery */
         BankQuery: {
@@ -3798,6 +3852,36 @@ export interface components {
             stages: components["schemas"]["Stage"][];
         };
         /**
+         * JobRow
+         * @description An open or on-hold job, for the jobs that need attention and the waits heatmap.
+         */
+        JobRow: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "open" | "on_hold" | "closed_filled" | "closed_cancelled";
+            /** Days Open */
+            days_open: number;
+            /** Openings */
+            openings: number;
+            /** Hired */
+            hired: number;
+            /** Active */
+            active: number;
+            /** Overdue */
+            overdue: number;
+            /** Waits */
+            waits: components["schemas"]["WaitCell"][];
+        };
+        /**
          * JobScore
          * @description How well someone in a job's pipeline fits it (PRD §6.5 Match insight). The rules score
          *     (free, always current), or the sourcing run's score for someone accepted from one.
@@ -3885,6 +3969,58 @@ export interface components {
             updated_by_name?: string | null;
             /** Platform Key */
             platform_key: boolean;
+        };
+        /**
+         * Kpis
+         * @description The period's headline numbers; the same for the period before, to compare.
+         */
+        Kpis: {
+            /** Filled Jobs */
+            filled_jobs: number;
+            /** Time To Fill Days */
+            time_to_fill_days: number | null;
+            /** Hires */
+            hires: number;
+            /** Time To Hire Days */
+            time_to_hire_days: number | null;
+            /** Offers */
+            offers: number;
+            /** Offer Acceptance */
+            offer_acceptance: number | null;
+        };
+        /** Layout */
+        Layout: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Widgets */
+            widgets: components["schemas"]["Widget"][];
+            /** Shared Team Id */
+            shared_team_id: string | null;
+            /** Mine */
+            mine: boolean;
+        };
+        /** LayoutIn */
+        LayoutIn: {
+            /** Name */
+            name: string;
+            /** Widgets */
+            widgets: components["schemas"]["Widget"][];
+            /** Shared Team Id */
+            shared_team_id?: string | null;
+        };
+        /** LayoutUpdate */
+        LayoutUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Widgets */
+            widgets?: components["schemas"]["Widget"][] | null;
+            /** Shared Team Id */
+            shared_team_id?: string | null;
         };
         /** Link */
         Link: {
@@ -4952,16 +5088,6 @@ export interface components {
             /** Evidence */
             evidence: string | null;
         };
-        /** SourceHires */
-        SourceHires: {
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "manual" | "resume" | "excel" | "bank" | "sourcing" | "careers" | "job_board" | "referral" | "api" | "ats_import";
-            /** Hired */
-            hired: number;
-        };
         /**
          * SourceRecord
          * @description Where a sourced profile came from (PRD §9.5: source and legal basis on the profile).
@@ -5311,6 +5437,32 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
+        /** TrendPoint */
+        TrendPoint: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Added */
+            added: number;
+            /** Offers */
+            offers: number;
+            /** Hires */
+            hires: number;
+        };
+        /**
+         * TypeStep
+         * @description One step of the funnel across jobs, by stage type (works for every process).
+         */
+        TypeStep: {
+            /** Type */
+            type: string;
+            /** Reached */
+            reached: number;
+            /** Conversion */
+            conversion: number | null;
+        };
         /** UndoAddIn */
         UndoAddIn: {
             /** Entry Ids */
@@ -5367,6 +5519,30 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** WaitCell */
+        WaitCell: {
+            /** Type */
+            type: string;
+            /** Avg Days */
+            avg_days: number | null;
+            /** Active */
+            active: number;
+            /** Overdue */
+            overdue: number;
+        };
+        /** Widget */
+        Widget: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "kpis" | "funnel" | "trend" | "sources" | "conversion" | "scores" | "waits" | "team" | "jobs" | "bank" | "sourcing";
+            /**
+             * Size
+             * @enum {string}
+             */
+            size: "s" | "m" | "l" | "xl";
+        };
         /** Workspace */
         Workspace: {
             /**
@@ -5391,10 +5567,6 @@ export interface components {
          * @description Jobs the member can see, narrowed by the filters; times and counts in the range.
          */
         WorkspaceDashboard: {
-            /** Open Jobs */
-            open_jobs: number;
-            /** On Hold Jobs */
-            on_hold_jobs: number;
             /** Filled Jobs */
             filled_jobs: number;
             /** Time To Fill Days */
@@ -5407,13 +5579,33 @@ export interface components {
             offers: number;
             /** Offer Acceptance */
             offer_acceptance: number | null;
+            /** Open Jobs */
+            open_jobs: number;
+            /** On Hold Jobs */
+            on_hold_jobs: number;
+            previous: components["schemas"]["Kpis"] | null;
             health: components["schemas"]["Health"];
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "day" | "week" | "month";
+            /** Trend */
+            trend: components["schemas"]["TrendPoint"][];
+            /** Funnel */
+            funnel: components["schemas"]["TypeStep"][];
+            /** Sources */
+            sources: components["schemas"]["SourceRow"][];
+            /** Scores */
+            scores: number[];
+            /** Jobs */
+            jobs: components["schemas"]["JobRow"][];
             /** People */
             people: components["schemas"]["MemberActivity"][];
-            /** Hires By Source */
-            hires_by_source: components["schemas"]["SourceHires"][];
             sourcing: components["schemas"]["RunStats"];
             bank: components["schemas"]["BankGrowth"];
+            /** Bank Trend */
+            bank_trend: components["schemas"]["BankPoint"][];
         };
         /**
          * DecisionIn
@@ -9418,6 +9610,8 @@ export interface operations {
                 bu_id?: string | null;
                 team_id?: string | null;
                 owner_id?: string | null;
+                job_id?: string | null;
+                event_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -9433,6 +9627,121 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkspaceDashboard"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    layouts_dashboards_layouts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Layout"][];
+                };
+            };
+        };
+    };
+    save_layout_dashboards_layouts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Layout"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_layout_dashboards_layouts__layout_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_layout_dashboards_layouts__layout_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

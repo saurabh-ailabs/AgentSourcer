@@ -5529,6 +5529,40 @@
               ],
               "title": "Owner Id"
             }
+          },
+          {
+            "name": "job_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event Id"
+            }
           }
         ],
         "responses": {
@@ -5541,6 +5575,152 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboards/layouts": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Layouts",
+        "description": "The member's saved dashboard layouts and those shared with their teams.",
+        "operationId": "layouts_dashboards_layouts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Layout"
+                  },
+                  "type": "array",
+                  "title": "Response Layouts Dashboards Layouts Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Save Layout",
+        "operationId": "save_layout_dashboards_layouts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayoutIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Layout"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboards/layouts/{layout_id}": {
+      "patch": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Update Layout",
+        "description": "Only the owner changes a layout (404 for anyone else).",
+        "operationId": "update_layout_dashboards_layouts__layout_id__patch",
+        "parameters": [
+          {
+            "name": "layout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Layout Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayoutUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Delete Layout",
+        "operationId": "delete_layout_dashboards_layouts__layout_id__delete",
+        "parameters": [
+          {
+            "name": "layout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Layout Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -6905,6 +7085,30 @@
           "can_edit"
         ],
         "title": "BankOptions"
+      },
+      "BankPoint": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "added",
+          "total"
+        ],
+        "title": "BankPoint"
       },
       "BankQuery": {
         "properties": {
@@ -10834,6 +11038,71 @@
         ],
         "title": "JobProcess"
       },
+      "JobRow": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "open",
+              "on_hold",
+              "closed_filled",
+              "closed_cancelled"
+            ],
+            "title": "Status"
+          },
+          "days_open": {
+            "type": "integer",
+            "title": "Days Open"
+          },
+          "openings": {
+            "type": "integer",
+            "title": "Openings"
+          },
+          "hired": {
+            "type": "integer",
+            "title": "Hired"
+          },
+          "active": {
+            "type": "integer",
+            "title": "Active"
+          },
+          "overdue": {
+            "type": "integer",
+            "title": "Overdue"
+          },
+          "waits": {
+            "items": {
+              "$ref": "#/components/schemas/WaitCell"
+            },
+            "type": "array",
+            "title": "Waits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "title",
+          "status",
+          "days_open",
+          "openings",
+          "hired",
+          "active",
+          "overdue",
+          "waits"
+        ],
+        "title": "JobRow",
+        "description": "An open or on-hold job, for the jobs that need attention and the waits heatmap."
+      },
       "JobScore": {
         "properties": {
           "score": {
@@ -11052,6 +11321,195 @@
         ],
         "title": "KeyStatus",
         "description": "Which provider and key the workspace's AI calls use. The key itself only comes back\nfrom reveal. own_key is false while the platform's Anthropic key is in use."
+      },
+      "Kpis": {
+        "properties": {
+          "filled_jobs": {
+            "type": "integer",
+            "title": "Filled Jobs"
+          },
+          "time_to_fill_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To Fill Days"
+          },
+          "hires": {
+            "type": "integer",
+            "title": "Hires"
+          },
+          "time_to_hire_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To Hire Days"
+          },
+          "offers": {
+            "type": "integer",
+            "title": "Offers"
+          },
+          "offer_acceptance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Acceptance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filled_jobs",
+          "time_to_fill_days",
+          "hires",
+          "time_to_hire_days",
+          "offers",
+          "offer_acceptance"
+        ],
+        "title": "Kpis",
+        "description": "The period's headline numbers; the same for the period before, to compare."
+      },
+      "Layout": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/Widget"
+            },
+            "type": "array",
+            "title": "Widgets"
+          },
+          "shared_team_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared Team Id"
+          },
+          "mine": {
+            "type": "boolean",
+            "title": "Mine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "widgets",
+          "shared_team_id",
+          "mine"
+        ],
+        "title": "Layout"
+      },
+      "LayoutIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/Widget"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Widgets"
+          },
+          "shared_team_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared Team Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "widgets"
+        ],
+        "title": "LayoutIn"
+      },
+      "LayoutUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "widgets": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Widget"
+                },
+                "type": "array",
+                "maxItems": 20,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Widgets"
+          },
+          "shared_team_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared Team Id"
+          }
+        },
+        "type": "object",
+        "title": "LayoutUpdate"
       },
       "Link": {
         "properties": {
@@ -14159,36 +14617,6 @@
         ],
         "title": "SkillRow"
       },
-      "SourceHires": {
-        "properties": {
-          "source": {
-            "type": "string",
-            "enum": [
-              "manual",
-              "resume",
-              "excel",
-              "bank",
-              "sourcing",
-              "careers",
-              "job_board",
-              "referral",
-              "api",
-              "ats_import"
-            ],
-            "title": "Source"
-          },
-          "hired": {
-            "type": "integer",
-            "title": "Hired"
-          }
-        },
-        "type": "object",
-        "required": [
-          "source",
-          "hired"
-        ],
-        "title": "SourceHires"
-      },
       "SourceRecord": {
         "properties": {
           "connector_key": {
@@ -15154,6 +15582,66 @@
         ],
         "title": "TokenStatus"
       },
+      "TrendPoint": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "offers": {
+            "type": "integer",
+            "title": "Offers"
+          },
+          "hires": {
+            "type": "integer",
+            "title": "Hires"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "added",
+          "offers",
+          "hires"
+        ],
+        "title": "TrendPoint"
+      },
+      "TypeStep": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "reached": {
+            "type": "integer",
+            "title": "Reached"
+          },
+          "conversion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "reached",
+          "conversion"
+        ],
+        "title": "TypeStep",
+        "description": "One step of the funnel across jobs, by stage type (works for every process)."
+      },
       "UndoAddIn": {
         "properties": {
           "entry_ids": {
@@ -15306,6 +15794,78 @@
         ],
         "title": "ValidationError"
       },
+      "WaitCell": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "avg_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Days"
+          },
+          "active": {
+            "type": "integer",
+            "title": "Active"
+          },
+          "overdue": {
+            "type": "integer",
+            "title": "Overdue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "avg_days",
+          "active",
+          "overdue"
+        ],
+        "title": "WaitCell"
+      },
+      "Widget": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "kpis",
+              "funnel",
+              "trend",
+              "sources",
+              "conversion",
+              "scores",
+              "waits",
+              "team",
+              "jobs",
+              "bank",
+              "sourcing"
+            ],
+            "title": "Id"
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ],
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "size"
+        ],
+        "title": "Widget"
+      },
       "Workspace": {
         "properties": {
           "id": {
@@ -15349,14 +15909,6 @@
       },
       "WorkspaceDashboard": {
         "properties": {
-          "open_jobs": {
-            "type": "integer",
-            "title": "Open Jobs"
-          },
-          "on_hold_jobs": {
-            "type": "integer",
-            "title": "On Hold Jobs"
-          },
           "filled_jobs": {
             "type": "integer",
             "title": "Filled Jobs"
@@ -15402,8 +15954,70 @@
             ],
             "title": "Offer Acceptance"
           },
+          "open_jobs": {
+            "type": "integer",
+            "title": "Open Jobs"
+          },
+          "on_hold_jobs": {
+            "type": "integer",
+            "title": "On Hold Jobs"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Kpis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "health": {
             "$ref": "#/components/schemas/Health"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "title": "Unit"
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/TrendPoint"
+            },
+            "type": "array",
+            "title": "Trend"
+          },
+          "funnel": {
+            "items": {
+              "$ref": "#/components/schemas/TypeStep"
+            },
+            "type": "array",
+            "title": "Funnel"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRow"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "scores": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Scores"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobRow"
+            },
+            "type": "array",
+            "title": "Jobs"
           },
           "people": {
             "items": {
@@ -15412,35 +16026,42 @@
             "type": "array",
             "title": "People"
           },
-          "hires_by_source": {
-            "items": {
-              "$ref": "#/components/schemas/SourceHires"
-            },
-            "type": "array",
-            "title": "Hires By Source"
-          },
           "sourcing": {
             "$ref": "#/components/schemas/RunStats"
           },
           "bank": {
             "$ref": "#/components/schemas/BankGrowth"
+          },
+          "bank_trend": {
+            "items": {
+              "$ref": "#/components/schemas/BankPoint"
+            },
+            "type": "array",
+            "title": "Bank Trend"
           }
         },
         "type": "object",
         "required": [
-          "open_jobs",
-          "on_hold_jobs",
           "filled_jobs",
           "time_to_fill_days",
           "hires",
           "time_to_hire_days",
           "offers",
           "offer_acceptance",
+          "open_jobs",
+          "on_hold_jobs",
+          "previous",
           "health",
+          "unit",
+          "trend",
+          "funnel",
+          "sources",
+          "scores",
+          "jobs",
           "people",
-          "hires_by_source",
           "sourcing",
-          "bank"
+          "bank",
+          "bank_trend"
         ],
         "title": "WorkspaceDashboard",
         "description": "Jobs the member can see, narrowed by the filters; times and counts in the range."

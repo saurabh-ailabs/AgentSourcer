@@ -405,6 +405,22 @@ def growth(s: Session, since: datetime | None, until: datetime | None) -> BankGr
     return BankGrowth(**r._mapping)
 
 
+def added_per(s: Session, unit: str, since: datetime | None,
+              until: datetime | None) -> tuple[int, list[tuple[datetime, int]]]:
+    """Candidates held before the range, and how many joined in each day, week or month of it
+    (UTC). unit comes from the caller (day, week or month), never from input."""
+    assert unit in ("day", "week", "month")
+    before = s.execute(text("SELECT count(*) FROM bank.candidates WHERE created_at < :since"),
+                       {"since": since}).scalar() if since else 0
+    rows = s.execute(text(
+        f"SELECT date_trunc('{unit}', created_at AT TIME ZONE 'UTC') AS start, count(*) AS n"
+        " FROM bank.candidates"
+        " WHERE (CAST(:since AS timestamptz) IS NULL OR created_at >= :since)"
+        "  AND (CAST(:until AS timestamptz) IS NULL OR created_at < :until)"
+        " GROUP BY 1 ORDER BY 1"), {"since": since, "until": until}).all()
+    return int(before or 0), [(r.start.replace(tzinfo=UTC), r.n) for r in rows]
+
+
 def owner_of(s: Session, candidate_id: UUID) -> UUID:
     owner: UUID | None = s.execute(text("SELECT owner_id FROM bank.candidates WHERE id = :id"),
                                    {"id": candidate_id}).scalar()

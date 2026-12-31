@@ -49,6 +49,7 @@ docker compose -f infra/docker-compose.yml up -d     # Postgres 16 + pgvector (r
 cp .env.example apps/api/.env                        # optional; defaults match docker compose
 uv run --directory apps/api alembic upgrade head     # migrations run as the owner role
 uv run --directory apps/api python -m app.seed      # demo workspace (synthetic); its admin invite lands in Mailpit
+uv run --directory apps/api python -m app.demo      # after the seed and accepting the invite: ~1,400 synthetic candidates, jobs, events, recruiters for the dashboards
 uv run --directory apps/api python -m app.modules.identity.platform_admin add <email>  # platform admin (Platform area, open any tenant)
 uv run --directory apps/api python -m app.modules.taxonomy.load_places  # cities for location pickers (GeoNames, ~35k rows)
 uv run --directory apps/api python -m app.modules.taxonomy.load_onet    # job titles + software tools (O*NET 31.1; downloads itself; run after load_esco)

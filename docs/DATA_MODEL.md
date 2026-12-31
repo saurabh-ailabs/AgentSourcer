@@ -317,7 +317,8 @@ workspace.scorecards
   IX (tenant_id, pipeline_entry_id)
 
 workspace.saved_views                           -- §6.6 saved views; bank saved searches with alerts (§8.5)
-  id PK · tenant_id · owner_id · scope CHECK(job, event, bank) · scope_id? · name
+  -- scope 'dashboard': a saved dashboard layout; filters = {"widgets": [{id, size}]} (PRD dashboards)
+  id PK · tenant_id · owner_id · scope CHECK(job, event, bank, dashboard) · scope_id? · name
   filters jsonb · columns jsonb? · shared_team_id? (FK teams, set null) · alert_enabled bool default false
   seen_at default now() · created_at · IX (tenant_id, scope, owner_id) · IX (shared_team_id) partial
 -- Shared with one team the owner is in: read-only to that team. Alerts (in-app for now) count bank
