@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell as PieCell, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { DownloadIcon, TriangleAlertIcon } from "lucide-react";
+import { toast } from "sonner";
+import { DownloadIcon, FileImageIcon, FileSpreadsheetIcon, TriangleAlertIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 // Charts (DESIGN_SYSTEM §10): one hue (chart slot 1) for a single measure, values in text
 // colours, recessive grid, a hover tooltip, and a table view of the same numbers for
-// screen readers and anyone who prefers it. CSV downloads the table.
+// screen readers and anyone who prefers it. Download: the table as CSV, or the card as a PNG.
 
 type Cell = string | number;
 export type Rows = { head: string[]; body: Cell[][] };
@@ -18,9 +20,36 @@ function toCsv({ head, body }: Rows) {
   return [head, ...body].map((r) => r.map(esc).join(",")).join("\n");
 }
 
+/** Saves an element as a PNG (twice the screen's pixels), on its own background, leaving out
+ * anything marked data-no-export (the card's buttons). */
+let fonts: string | undefined; // embedded font CSS, made once (it's most of the wait)
+
+export async function downloadPng(node: HTMLElement, file: string, making: string) {
+  const busy = toast.loading(making);
+  try {
+    const { getFontEmbedCSS, toPng } = await import("html-to-image");
+    fonts ??= await getFontEmbedCSS(node);
+    let bg = getComputedStyle(node).backgroundColor;
+    if (bg === "rgba(0, 0, 0, 0)") bg = getComputedStyle(document.body).backgroundColor;
+    const url = await toPng(node, { pixelRatio: 2, backgroundColor: bg, fontEmbedCSS: fonts, filter: (n) => !(n instanceof HTMLElement && "noExport" in n.dataset) });
+    Object.assign(document.createElement("a"), { href: url, download: `${file}.png` }).click();
+  } finally {
+    toast.dismiss(busy);
+  }
+}
+
 export function ChartCard({ title, description, rows, file, children }: { title: string; description?: string; rows?: Rows; file: string; children: React.ReactNode }) {
   const t = useTranslations("charts");
   const [table, setTable] = useState(false);
+  const card = useRef<HTMLElement>(null);
+  async function image() {
+    if (!card.current) return;
+    try {
+      await downloadPng(card.current, file, t("imageMaking"));
+    } catch {
+      toast.error(t("imageFailed"));
+    }
+  }
   function download() {
     if (!rows) return;
     const url = URL.createObjectURL(new Blob(["\ufeff" + toCsv(rows)], { type: "text/csv" }));
@@ -28,20 +57,38 @@ export function ChartCard({ title, description, rows, file, children }: { title:
     URL.revokeObjectURL(url);
   }
   return (
-    <section className="grid h-full min-w-0 grid-cols-1 content-start gap-3 rounded-lg border bg-surface p-4">
+    <section ref={card} className="grid h-full min-w-0 grid-cols-1 content-start gap-3 rounded-lg border bg-surface p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold">{title}</h3>
           {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
         </div>
-        {rows && <div className="flex shrink-0 gap-1">
-          <Button variant="ghost" size="sm" aria-pressed={table} onClick={() => setTable(!table)}>
-            {table ? t("showChart") : t("showTable")}
-          </Button>
-          <Button variant="ghost" size="icon" onClick={download} aria-label={t("download", { name: title })}>
-            <DownloadIcon aria-hidden />
-          </Button>
-        </div>}
+        <div data-no-export className="flex shrink-0 gap-1">
+          {rows && (
+            <Button variant="ghost" size="sm" aria-pressed={table} onClick={() => setTable(!table)}>
+              {table ? t("showChart") : t("showTable")}
+            </Button>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label={t("download", { name: title })}>
+                <DownloadIcon aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {rows && (
+                <DropdownMenuItem onSelect={download}>
+                  <FileSpreadsheetIcon aria-hidden />
+                  {t("csv")}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={() => void image()}>
+                <FileImageIcon aria-hidden />
+                {t("png")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
       {!rows ? children : table ? <DataTable rows={rows} /> : <div aria-hidden>{children}</div>}
       {rows && !table && <div className="sr-only"><DataTable rows={rows} /></div>}

@@ -208,6 +208,9 @@ importers:
       cn:
         specifier: ^0.5.2
         version: 0.5.2
+      html-to-image:
+        specifier: ^2.3.96
+        version: 2.3.96
       lucide-react:
         specifier: ^1.96.0
         version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
@@ -2983,6 +2986,9 @@ packages:
     resolution: {integrity: sha512-ORUEDMQ9CkwDKKg4hAwMiCQ4famgD9kSsVzpfsDlyviBRWJ1As3M9yaJvpIH702Ru7MJGFnOLeabeHKxwqE/5A==}
     engines: {node: '>=22.18.0'}
 
+  html-to-image@2.3.96:
+    resolution: {integrity: sha512-FZgF24Bp3XFOWe47mwUmoaKh7jg1bhvBoK8OtoY4G5/wAKvLHuap3ld/PSKvfYHcBax+/poSqIre1OOX/TViag==}
+
   https-proxy-agent@7.0.6:
     resolution: {integrity: sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==}
     engines: {node: '>= 14'}
@@ -3565,6 +3571,7 @@ packages:
 
   openapi-typescript@7.13.0:
     resolution: {integrity: sha512-EFP392gcqXS7ntPvbhBzbF8TyBA+baIYEm791Hy5YkjDYKTnk/Tn5OQeKm5BIZvJihpp8Zzr4hzx0Irde1LNGQ==}
+    deprecated: openapi-typescript is in maintenance mode, and will not be getting any new updates or security fixes. please move to an alternative package.
     hasBin: true
     peerDependencies:
       typescript: ^5.x
@@ -7048,6 +7055,8 @@ snapshots:
   hookified@1.15.1: {}
 
   hookified@3.3.1: {}
+
+  html-to-image@2.3.96: {}
 
   https-proxy-agent@7.0.6(supports-color@10.2.2):
     dependencies:
