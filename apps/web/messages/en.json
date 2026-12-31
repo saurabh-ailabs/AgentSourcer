@@ -802,9 +802,7 @@
       "remove": "Remove",
       "removeLabel": "Remove {title} from this event",
       "noJobsTitle": "No jobs in this event",
-      "noJobsBody": "Add an existing job above, or create a new one.",
-      "candidatesTitle": "Candidates come later",
-      "candidatesBody": "You'll see everyone in this event's jobs here once pipelines are built."
+      "noJobsBody": "Add an existing job above, or create a new one."
     },
     "history": {
       "empty": "Nothing has changed yet.",
@@ -835,7 +833,24 @@
       "jobs": "Jobs"
     },
     "noDates": "No dates yet",
-    "noLocation": "No location yet"
+    "noLocation": "No location yet",
+    "candidates": {
+      "loading": "Loading candidates…",
+      "emptyTitle": "No candidates yet",
+      "emptyBody": "People added to this event's jobs show up here, with the job they're in.",
+      "noJobsBody": "Add jobs to this event first. Everyone in those jobs shows up here.",
+      "count": "{count, plural, one {# in a pipeline} other {# in pipelines}} · {people, plural, one {# person} other {# people}}",
+      "countOf": "{count} of {total}",
+      "search": "Search by name",
+      "job": "Job",
+      "allJobs": "All jobs",
+      "stage": "Stage",
+      "allStages": "All stages",
+      "noMatch": "No one matches these filters.",
+      "filters": "Filters",
+      "filtersOn": "Filters ({count})",
+      "showResults": "{count, plural, one {Show # result} other {Show # results}}"
+    }
   },
   "candidates": {
     "title": "Candidates",

@@ -338,7 +338,7 @@ function ViewSwitch({ view, onChange }: { view: "table" | "board"; onChange: (v:
 }
 
 // The one way to move someone (by tap or keyboard): pick a stage, then its status.
-function MoveSheet({ entry, stages, onClose, onMove }: { entry: Entry; stages: Stage[]; onClose: () => void; onMove: (stageId: string, statusId: string | null) => void }) {
+export function MoveSheet({ entry, stages, onClose, onMove }: { entry: Entry; stages: Stage[]; onClose: () => void; onMove: (stageId: string, statusId: string | null) => void }) {
   const t = useTranslations("candidates");
   const [stageId, setStageId] = useState(entry.stage_id);
   const statuses = stages.find((s) => s.id === stageId)?.statuses ?? [];
