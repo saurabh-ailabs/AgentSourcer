@@ -542,6 +542,8 @@ sourcing.explanations                           -- "Explain with AI" for people 
 ```
 connectors.connector_configs                    -- tenant_id NULL = platform default
   id PK · tenant_id? · connector_key · enabled bool · credentials_encrypted bytea? · key_id?
+  connector_key CHECK (github, stackexchange, orcid, xray, naukri, indeed, dice)
+  -- boards store {account_id, secret} as one encrypted JSON value (not checked until their connector exists)
   last4? · updated_by? · updated_at             -- shown in Settings → Sources; the token never is
   settings jsonb · daily_query_share? int       -- tenant's share of free-tier limits (§9.4)
   U (tenant_id, connector_key) NULLS NOT DISTINCT

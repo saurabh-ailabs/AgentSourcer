@@ -4893,7 +4893,7 @@
           "connectors"
         ],
         "summary": "Status",
-        "description": "External sources for sourcing: which keys the workspace added (GitHub, X-ray).",
+        "description": "External sources for sourcing: which keys and job board accounts the workspace added.",
         "operationId": "status_settings_sources_get",
         "responses": {
           "200": {
@@ -4970,7 +4970,7 @@
           "connectors"
         ],
         "summary": "Remove Token",
-        "description": "GitHub goes back to its free limits; X-ray stops running.",
+        "description": "GitHub goes back to its free limits; X-ray stops running; a board account is deleted.",
         "operationId": "remove_token_settings_sources__key__delete",
         "parameters": [
           {
@@ -4978,15 +4978,85 @@
             "in": "path",
             "required": true,
             "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "github",
+                    "xray"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "naukri",
+                    "indeed",
+                    "dice"
+                  ],
+                  "type": "string"
+                }
+              ],
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcesStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/sources/accounts/{key}": {
+      "put": {
+        "tags": [
+          "connectors"
+        ],
+        "summary": "Set Account",
+        "description": "A job board account, stored encrypted. Not checked yet: searching boards isn't built.",
+        "operationId": "set_account_settings_sources_accounts__key__put",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
               "enum": [
-                "github",
-                "xray"
+                "naukri",
+                "indeed",
+                "dice"
               ],
               "type": "string",
               "title": "Key"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardAccountIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -7244,6 +7314,29 @@
           "value"
         ],
         "title": "BlockIn"
+      },
+      "BoardAccountIn": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Account Id"
+          },
+          "secret": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 8,
+            "title": "Secret"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "secret"
+        ],
+        "title": "BoardAccountIn",
+        "description": "A job board account the workspace holds (Naukri Resdex, Indeed, Dice): the ID the\nboard gives the account or API client, and its secret or API key."
       },
       "Body_apply_public_careers__slug__jobs__job_slug__apply_post": {
         "properties": {
@@ -14726,7 +14819,8 @@
                 "type": "string",
                 "enum": [
                   "key",
-                  "account"
+                  "account",
+                  "connector"
                 ]
               },
               {
@@ -14824,12 +14918,24 @@
           },
           "xray": {
             "$ref": "#/components/schemas/TokenStatus"
+          },
+          "naukri": {
+            "$ref": "#/components/schemas/TokenStatus"
+          },
+          "indeed": {
+            "$ref": "#/components/schemas/TokenStatus"
+          },
+          "dice": {
+            "$ref": "#/components/schemas/TokenStatus"
           }
         },
         "type": "object",
         "required": [
           "github",
-          "xray"
+          "xray",
+          "naukri",
+          "indeed",
+          "dice"
         ],
         "title": "SourcesStatus"
       },
