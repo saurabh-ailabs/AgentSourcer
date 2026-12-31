@@ -2479,6 +2479,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/candidates/{candidate_id}/interviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Interview Context */
+        get: operations["interview_context_candidates__candidate_id__interviews_get"];
+        put?: never;
+        /**
+         * Schedule
+         * @description Books it on the member's calendar, which sends the invitations. 409 with why it can't:
+         *     no_mailbox, mailbox_expired, no_calendar, meeting_unavailable, unknown_interviewer,
+         *     no_email or calendar_failed.
+         */
+        post: operations["schedule_candidates__candidate_id__interviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidates/{candidate_id}/interviews/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Availability */
+        post: operations["availability_candidates__candidate_id__interviews_availability_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interviews/{interview_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reschedule
+         * @description The organiser only; the job and kind of meeting don't change.
+         */
+        put: operations["reschedule_interviews__interview_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interviews/{interview_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Interview */
+        post: operations["cancel_interview_interviews__interview_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interviews/{interview_id}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Interview Outcome */
+        post: operations["interview_outcome_interviews__interview_id__outcome_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -2684,6 +2778,27 @@ export interface components {
             items: components["schemas"]["AuditEntry"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** Availability */
+        Availability: {
+            /** Busy */
+            busy: string[];
+            /** Calendar Checked */
+            calendar_checked: boolean;
+        };
+        /** AvailabilityIn */
+        AvailabilityIn: {
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Interviewer Ids */
+            interviewer_ids: string[];
+            /** Exclude */
+            exclude?: string | null;
         };
         /**
          * BankFilter
@@ -3163,6 +3278,8 @@ export interface components {
             applications: components["schemas"]["ApplicationRecord"][];
             /** Emails */
             emails: components["schemas"]["Message"][];
+            /** Interviews */
+            interviews: components["schemas"]["Interview"][];
         };
         /**
          * CandidateIn
@@ -3965,6 +4082,117 @@ export interface components {
             /** Items */
             items: components["schemas"]["Notification"][];
         };
+        /** Interview */
+        Interview: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /** Title */
+            title: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Interviewers */
+            interviewers: components["schemas"]["Person"][];
+            /** Organizer Name */
+            organizer_name: string;
+            /**
+             * Meeting
+             * @enum {string}
+             */
+            meeting: "google_meet" | "teams" | "link" | "in_person" | "phone";
+            /** Location Or Link */
+            location_or_link: string | null;
+            /** Notes */
+            notes: string;
+            /** Invite Candidate */
+            invite_candidate: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "completed" | "cancelled" | "no_show";
+            /** On Calendar */
+            on_calendar: boolean;
+            /** Can Edit */
+            can_edit: boolean;
+        };
+        /** InterviewContext */
+        InterviewContext: {
+            /** Interviews */
+            interviews: components["schemas"]["Interview"][];
+            /** Can Schedule */
+            can_schedule: boolean;
+            /** Reason */
+            reason: ("no_permission" | "not_in_pipeline" | "no_mailbox" | "mailbox_expired" | "no_calendar") | null;
+            /** Meetings */
+            meetings: ("google_meet" | "teams" | "link" | "in_person" | "phone")[];
+            /** Candidate Email */
+            candidate_email: boolean;
+        };
+        /**
+         * InterviewIn
+         * @description job_id is fixed once booked (a change of job is ignored when rescheduling).
+         */
+        InterviewIn: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Interviewer Ids */
+            interviewer_ids?: string[];
+            /**
+             * Meeting
+             * @enum {string}
+             */
+            meeting: "google_meet" | "teams" | "link" | "in_person" | "phone";
+            /** Location */
+            location?: string | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Invite Candidate
+             * @default true
+             */
+            invite_candidate: boolean;
+        };
+        /** InterviewOutcome */
+        InterviewOutcome: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "no_show";
+        };
         /** Invite */
         Invite: {
             /**
@@ -4512,6 +4740,8 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "expired" | "revoked";
+            /** Calendar */
+            calendar: boolean;
         };
         /** MailboxStatus */
         MailboxStatus: {
@@ -4972,6 +5202,16 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** Person */
+        Person: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** Place */
         Place: {
@@ -11364,6 +11604,208 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContactRule"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    interview_context_candidates__candidate_id__interviews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewContext"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    schedule_candidates__candidate_id__interviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Interview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    availability_candidates__candidate_id__interviews_availability_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Availability"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reschedule_interviews__interview_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Interview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_interview_interviews__interview_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Interview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    interview_outcome_interviews__interview_id__outcome_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterviewOutcome"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Interview"];
                 };
             };
             /** @description Validation Error */

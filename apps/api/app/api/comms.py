@@ -7,6 +7,8 @@ from app.api.deps import Current
 from app.core.config import settings
 from app.modules.comms import service as comms
 from app.modules.comms.schemas import (
+    Availability,
+    AvailabilityIn,
     ConnectUrl,
     ContactRule,
     EmailContext,
@@ -17,6 +19,10 @@ from app.modules.comms.schemas import (
     EmailTemplateIn,
     EnrollIn,
     Enrollment,
+    Interview,
+    InterviewContext,
+    InterviewIn,
+    InterviewOutcome,
     MailboxStatus,
     Message,
     Provider,
@@ -148,3 +154,37 @@ def set_contact_rule(body: ContactRule, current: Current) -> ContactRule:
     """Workspace admins (users.manage)."""
     return comms.set_contact_rule(current, body)
 
+
+
+@router.get("/candidates/{candidate_id}/interviews")
+def interview_context(candidate_id: UUID, current: Current) -> InterviewContext:
+    return comms.interview_context(current, candidate_id)
+
+
+@router.post("/candidates/{candidate_id}/interviews", status_code=201)
+def schedule(candidate_id: UUID, body: InterviewIn, current: Current) -> Interview:
+    """Books it on the member's calendar, which sends the invitations. 409 with why it can't:
+    no_mailbox, mailbox_expired, no_calendar, meeting_unavailable, unknown_interviewer,
+    no_email or calendar_failed."""
+    return comms.schedule(current, candidate_id, body)
+
+
+@router.post("/candidates/{candidate_id}/interviews/availability")
+def availability(candidate_id: UUID, body: AvailabilityIn, current: Current) -> Availability:
+    return comms.availability(current, candidate_id, body)
+
+
+@router.put("/interviews/{interview_id}")
+def reschedule(interview_id: UUID, body: InterviewIn, current: Current) -> Interview:
+    """The organiser only; the job and kind of meeting don't change."""
+    return comms.reschedule(current, interview_id, body)
+
+
+@router.post("/interviews/{interview_id}/cancel")
+def cancel_interview(interview_id: UUID, current: Current) -> Interview:
+    return comms.cancel_interview(current, interview_id)
+
+
+@router.post("/interviews/{interview_id}/outcome")
+def interview_outcome(interview_id: UUID, body: InterviewOutcome, current: Current) -> Interview:
+    return comms.interview_outcome(current, interview_id, body)

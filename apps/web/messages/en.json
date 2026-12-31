@@ -1117,7 +1117,8 @@
       "cancelled": "Move cancelled. {name} stays where they were.",
       "empty": "Drop a card here to move them to this stage."
     },
-    "emails": "Emails"
+    "emails": "Emails",
+    "interviews": "Interviews"
   },
   "ai": {
     "title": "AI provider",
@@ -2383,7 +2384,9 @@
       "microsoft": "Connect Microsoft 365",
       "test": "Use a test mailbox"
     },
-    "none": "No email provider is set up here yet. Ask your workspace admin."
+    "none": "No email provider is set up here yet. Ask your workspace admin.",
+    "addCalendar": "Connect again to let us book interviews on your calendar.",
+    "reconnect": "Connect again"
   },
   "email": {
     "noAccessTitle": "You can't email candidates",
@@ -2515,6 +2518,88 @@
       "afterStart": "{count, plural, =0 {right away} one {# day after adding} other {# days after adding}}",
       "afterPrevious": "{count, plural, =0 {same day as the step before} one {# day later} other {# days later}}",
       "enrolled": "Added to {name}"
+    }
+  },
+  "interview": {
+    "schedule": "Schedule interview",
+    "reschedule": "Reschedule",
+    "cancel": "Cancel interview",
+    "markDone": "Mark as done",
+    "markNoShow": "Mark as no-show",
+    "cancelled": "Interview cancelled. Everyone invited will be told.",
+    "closed": {
+      "completed": "Marked as done",
+      "no_show": "Marked as no-show"
+    },
+    "booked": "Interview booked. Invitations sent from your calendar.",
+    "moved": "Interview moved. Everyone invited gets the update.",
+    "none": "No interviews yet.",
+    "connect": "Go to your profile",
+    "reason": {
+      "no_mailbox": "Connect your email account to book interviews on your calendar.",
+      "mailbox_expired": "Your email account needs connecting again.",
+      "no_calendar": "Your email account was connected before calendar booking. Connect it again to add your calendar.",
+      "not_in_pipeline": "Add them to one of your jobs to schedule an interview.",
+      "generic": "You can't schedule interviews right now."
+    },
+    "status": {
+      "completed": "Done",
+      "cancelled": "Cancelled",
+      "no_show": "No-show",
+      "scheduled": "Scheduled"
+    },
+    "meeting": {
+      "google_meet": "Google Meet",
+      "teams": "Microsoft Teams",
+      "link": "Other video link",
+      "in_person": "In person",
+      "phone": "Phone call"
+    },
+    "join": "Join",
+    "opensNewTab": "(opens in a new tab)",
+    "with": "With {names}",
+    "noInterviewers": "No interviewers added",
+    "by": "Booked by {name}",
+    "notOnCalendar": "not on a calendar",
+    "sheetBody": "It goes on your calendar, and the calendar sends the invitations.",
+    "book": "Book interview",
+    "saveMove": "Save and tell everyone",
+    "job": "Job",
+    "pickJob": "Choose a job",
+    "title": "Title",
+    "defaultTitle": "Interview: {name} for {job}",
+    "defaultTitleNoJob": "Interview: {name}",
+    "when": "When",
+    "date": "Date",
+    "start": "Start",
+    "duration": "Length",
+    "minutes": "{count} min",
+    "timezone": "Times are in {tz}.",
+    "interviewers": "Interviewers",
+    "busy": "Busy",
+    "onlyBookedHere": "We can only see interviews booked here, not their calendars.",
+    "how": "How they'll meet",
+    "linkMade": "A {kind} link is made when you book.",
+    "linkKept": "The meeting link stays the same.",
+    "linkLabel": "Meeting link",
+    "placeLabel": "Address or room",
+    "phoneLabel": "Phone number (optional)",
+    "notes": "Message in the invitation",
+    "invite": "Invite {name}",
+    "noEmail": "No email address for this candidate, so only the interviewers are invited.",
+    "required": "Required",
+    "inPast": "Pick a time in the future.",
+    "httpsOnly": "Use a link that starts with https://",
+    "errors": {
+      "no_mailbox": "Connect your email account first.",
+      "mailbox_expired": "Your email account needs connecting again.",
+      "no_calendar": "Connect your email account again to add your calendar.",
+      "meeting_unavailable": "Your calendar can't make that kind of meeting. Pick another.",
+      "unknown_interviewer": "One of the interviewers is no longer in this workspace.",
+      "no_email": "This candidate has no email address to invite.",
+      "calendar_failed": "Your calendar didn't respond. Try again.",
+      "not_scheduled": "This interview is no longer scheduled.",
+      "generic": "Something went wrong. Try again."
     }
   }
 }

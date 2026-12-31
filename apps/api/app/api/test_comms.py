@@ -145,7 +145,7 @@ def test_send_from_gmail_and_read_the_reply(client: TestClient, gmail: dict[str,
     connect_gmail(client)
     box = client.get("/me/mailbox").json()
     assert box["mailbox"] == {"provider": "google", "email": "recruiter.test@example.com",
-                              "status": "active"}
+                              "status": "active", "calendar": True}
     with tenant_session(ws["tenant"]) as s:  # tokens are stored encrypted
         blob = s.execute(text("SELECT tokens_encrypted FROM comms.mailbox_connections")
                          ).scalar_one()

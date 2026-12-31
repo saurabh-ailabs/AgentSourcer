@@ -7116,6 +7116,304 @@
         }
       }
     },
+    "/candidates/{candidate_id}/interviews": {
+      "get": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Interview Context",
+        "operationId": "interview_context_candidates__candidate_id__interviews_get",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewContext"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Schedule",
+        "description": "Books it on the member's calendar, which sends the invitations. 409 with why it can't:\nno_mailbox, mailbox_expired, no_calendar, meeting_unavailable, unknown_interviewer,\nno_email or calendar_failed.",
+        "operationId": "schedule_candidates__candidate_id__interviews_post",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterviewIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Interview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{candidate_id}/interviews/availability": {
+      "post": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Availability",
+        "operationId": "availability_candidates__candidate_id__interviews_availability_post",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/interviews/{interview_id}": {
+      "put": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Reschedule",
+        "description": "The organiser only; the job and kind of meeting don't change.",
+        "operationId": "reschedule_interviews__interview_id__put",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterviewIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Interview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/interviews/{interview_id}/cancel": {
+      "post": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Cancel Interview",
+        "operationId": "cancel_interview_interviews__interview_id__cancel_post",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Interview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/interviews/{interview_id}/outcome": {
+      "post": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Interview Outcome",
+        "operationId": "interview_outcome_interviews__interview_id__outcome_post",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterviewOutcome"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Interview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -7658,6 +7956,71 @@
           "next_cursor"
         ],
         "title": "AuditPage"
+      },
+      "Availability": {
+        "properties": {
+          "busy": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Busy"
+          },
+          "calendar_checked": {
+            "type": "boolean",
+            "title": "Calendar Checked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "busy",
+          "calendar_checked"
+        ],
+        "title": "Availability"
+      },
+      "AvailabilityIn": {
+        "properties": {
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "maximum": 480.0,
+            "minimum": 15.0,
+            "title": "Duration Minutes"
+          },
+          "interviewer_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Interviewer Ids"
+          },
+          "exclude": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclude"
+          }
+        },
+        "type": "object",
+        "required": [
+          "starts_at",
+          "duration_minutes",
+          "interviewer_ids"
+        ],
+        "title": "AvailabilityIn"
       },
       "BankFilter": {
         "properties": {
@@ -8910,6 +9273,13 @@
             },
             "type": "array",
             "title": "Emails"
+          },
+          "interviews": {
+            "items": {
+              "$ref": "#/components/schemas/Interview"
+            },
+            "type": "array",
+            "title": "Interviews"
           }
         },
         "type": "object",
@@ -8919,7 +9289,8 @@
           "jobs",
           "notes",
           "applications",
-          "emails"
+          "emails",
+          "interviews"
         ],
         "title": "CandidateExport",
         "description": "Everything the workspace holds on one person (a subject access request)."
@@ -11258,6 +11629,272 @@
         ],
         "title": "Inbox"
       },
+      "Interview": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "job_title": {
+            "type": "string",
+            "title": "Job Title"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "interviewers": {
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            },
+            "type": "array",
+            "title": "Interviewers"
+          },
+          "organizer_name": {
+            "type": "string",
+            "title": "Organizer Name"
+          },
+          "meeting": {
+            "type": "string",
+            "enum": [
+              "google_meet",
+              "teams",
+              "link",
+              "in_person",
+              "phone"
+            ],
+            "title": "Meeting"
+          },
+          "location_or_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Or Link"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes"
+          },
+          "invite_candidate": {
+            "type": "boolean",
+            "title": "Invite Candidate"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "completed",
+              "cancelled",
+              "no_show"
+            ],
+            "title": "Status"
+          },
+          "on_calendar": {
+            "type": "boolean",
+            "title": "On Calendar"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "job_id",
+          "job_title",
+          "title",
+          "starts_at",
+          "ends_at",
+          "interviewers",
+          "organizer_name",
+          "meeting",
+          "location_or_link",
+          "notes",
+          "invite_candidate",
+          "status",
+          "on_calendar",
+          "can_edit"
+        ],
+        "title": "Interview"
+      },
+      "InterviewContext": {
+        "properties": {
+          "interviews": {
+            "items": {
+              "$ref": "#/components/schemas/Interview"
+            },
+            "type": "array",
+            "title": "Interviews"
+          },
+          "can_schedule": {
+            "type": "boolean",
+            "title": "Can Schedule"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "no_permission",
+                  "not_in_pipeline",
+                  "no_mailbox",
+                  "mailbox_expired",
+                  "no_calendar"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "meetings": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "google_meet",
+                "teams",
+                "link",
+                "in_person",
+                "phone"
+              ]
+            },
+            "type": "array",
+            "title": "Meetings"
+          },
+          "candidate_email": {
+            "type": "boolean",
+            "title": "Candidate Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "interviews",
+          "can_schedule",
+          "reason",
+          "meetings",
+          "candidate_email"
+        ],
+        "title": "InterviewContext"
+      },
+      "InterviewIn": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "maximum": 480.0,
+            "minimum": 15.0,
+            "title": "Duration Minutes"
+          },
+          "interviewer_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Interviewer Ids"
+          },
+          "meeting": {
+            "type": "string",
+            "enum": [
+              "google_meet",
+              "teams",
+              "link",
+              "in_person",
+              "phone"
+            ],
+            "title": "Meeting"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 5000,
+            "title": "Notes",
+            "default": ""
+          },
+          "invite_candidate": {
+            "type": "boolean",
+            "title": "Invite Candidate",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "title",
+          "starts_at",
+          "duration_minutes",
+          "meeting"
+        ],
+        "title": "InterviewIn",
+        "description": "job_id is fixed once booked (a change of job is ignored when rescheduling)."
+      },
+      "InterviewOutcome": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "no_show"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "InterviewOutcome"
+      },
       "Invite": {
         "properties": {
           "email": {
@@ -12868,13 +13505,18 @@
               "revoked"
             ],
             "title": "Status"
+          },
+          "calendar": {
+            "type": "boolean",
+            "title": "Calendar"
           }
         },
         "type": "object",
         "required": [
           "provider",
           "email",
-          "status"
+          "status",
+          "calendar"
         ],
         "title": "Mailbox"
       },
@@ -14261,6 +14903,25 @@
           "password"
         ],
         "title": "PasswordLogin"
+      },
+      "Person": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Person"
       },
       "Place": {
         "properties": {
