@@ -10,6 +10,7 @@ import { PortalSteps } from "./portal-steps";
 // assessment or privacy pages it links to.
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
+// shortcut: default theme, not the workspace brand theme; add when careers theming is shared.
 export default async function PortalPage({ params }: PageProps<"/portal/[token]">) {
   const { token } = await params;
   const { data } = await publicApi().GET("/public/portal/{token}", { params: { path: { token } }, cache: "no-store" });
