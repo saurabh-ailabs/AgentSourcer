@@ -310,3 +310,43 @@ def test_sources_follow_the_job_country_and_role(
 
     setup(client, ADMIN)  # another workspace: not its job, and not its rows
     assert client.get(f"/jobs/{mumbai}/sourcing").status_code == 404
+
+
+def test_job_board_account_setting(client: TestClient, python_skill: str) -> None:
+    ws = setup(client, ADMIN)
+    mumbai = sourcing_job(client, ws, nice_skill_ids=[python_skill])
+    secret = "resdex-secret-" + "q" * 20
+    r = client.put("/settings/sources/accounts/naukri",
+                   json={"account_id": "client-123", "secret": secret})
+    assert r.status_code == 200, r.text
+    assert r.json()["naukri"]["has_token"] and r.json()["naukri"]["last4"] == "qqqq"
+    assert secret not in r.text and "client-123" not in r.text
+    with tenant_session(ws["tenant"]) as s:
+        blob = s.execute(text("SELECT credentials_encrypted FROM connectors.connector_configs"
+                              " WHERE connector_key = 'naukri'")).scalar_one()
+    assert secret.encode() not in bytes(blob) and b"client-123" not in bytes(blob)
+    assert client.put("/settings/sources/accounts/github",
+                      json={"account_id": "x", "secret": secret}).status_code == 422
+
+    # Saved but not searchable yet: still can't be picked for a run.
+    view = client.get(f"/jobs/{mumbai}/sourcing").json()
+    assert {c["key"]: c["needs"] for c in view["sources"]}["naukri"] == "connector"
+    r = client.post(f"/jobs/{mumbai}/sourcing/runs",
+                    json={"requested_count": 10, "depth": "standard", "sources": ["naukri"]})
+    assert r.status_code == 422
+
+    assert client.delete("/settings/sources/naukri").json()["naukri"]["has_token"] is False
+    client.put("/settings/sources/accounts/naukri", json={"account_id": "c", "secret": secret})
+
+    member = add_member(ws["tenant"])  # without integrations.manage
+    set_role(ws["tenant"], member, "tenant", list(PERMS))
+    sign_in(client, member)
+    assert client.put("/settings/sources/accounts/naukri",
+                      json={"account_id": "a", "secret": secret}).status_code == 403
+    assert client.delete("/settings/sources/naukri").status_code == 403
+
+    setup(client, ADMIN)  # another workspace sees no account of the first
+    assert client.get("/settings/sources").json()["naukri"]["has_token"] is False
+    with tenant_session(ws["tenant"]) as s:  # and the first one's account is still there
+        assert s.execute(text("SELECT count(*) FROM connectors.connector_configs"
+                              " WHERE connector_key = 'naukri'")).scalar_one() == 1

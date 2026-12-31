@@ -31,7 +31,8 @@ class SourceChoice(BaseModel):
     """A source for a job's run: suggested from its countries and role (PRD §9.3)."""
     key: SourceKey | BoardKey
     recommended: bool
-    needs: Literal["key", "account"] | None  # None: it can run now
+    # None: it can run now. "connector": the account is saved but searching it isn't built yet.
+    needs: Literal["key", "account", "connector"] | None
 
 
 # Sources a workspace can give a key: GitHub (optional, higher limits) and X-ray (a Brave
@@ -49,7 +50,17 @@ class TokenStatus(BaseModel):
 class SourcesStatus(BaseModel):
     github: TokenStatus
     xray: TokenStatus
+    naukri: TokenStatus
+    indeed: TokenStatus
+    dice: TokenStatus
 
 
 class TokenIn(BaseModel):
     token: str = Field(min_length=20, max_length=255)
+
+
+class BoardAccountIn(BaseModel):
+    """A job board account the workspace holds (Naukri Resdex, Indeed, Dice): the ID the
+    board gives the account or API client, and its secret or API key."""
+    account_id: str = Field(min_length=1, max_length=255)
+    secret: str = Field(min_length=8, max_length=2000)

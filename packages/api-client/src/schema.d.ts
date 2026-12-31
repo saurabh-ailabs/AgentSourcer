@@ -1752,7 +1752,7 @@ export interface paths {
         };
         /**
          * Status
-         * @description External sources for sourcing: which keys the workspace added (GitHub, X-ray).
+         * @description External sources for sourcing: which keys and job board accounts the workspace added.
          */
         get: operations["status_settings_sources_get"];
         put?: never;
@@ -1779,9 +1779,29 @@ export interface paths {
         post?: never;
         /**
          * Remove Token
-         * @description GitHub goes back to its free limits; X-ray stops running.
+         * @description GitHub goes back to its free limits; X-ray stops running; a board account is deleted.
          */
         delete: operations["remove_token_settings_sources__key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/sources/accounts/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Account
+         * @description A job board account, stored encrypted. Not checked yet: searching boards isn't built.
+         */
+        put: operations["set_account_settings_sources_accounts__key__put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2589,6 +2609,17 @@ export interface components {
             kind: "email" | "phone" | "url";
             /** Value */
             value: string;
+        };
+        /**
+         * BoardAccountIn
+         * @description A job board account the workspace holds (Naukri Resdex, Indeed, Dice): the ID the
+         *     board gives the account or API client, and its secret or API key.
+         */
+        BoardAccountIn: {
+            /** Account Id */
+            account_id: string;
+            /** Secret */
+            secret: string;
         };
         /** Body_apply_public_careers__slug__jobs__job_slug__apply_post */
         Body_apply_public_careers__slug__jobs__job_slug__apply_post: {
@@ -5122,7 +5153,7 @@ export interface components {
             /** Recommended */
             recommended: boolean;
             /** Needs */
-            needs: ("key" | "account") | null;
+            needs: ("key" | "account" | "connector") | null;
         };
         /**
          * SourceRecord
@@ -5157,6 +5188,9 @@ export interface components {
         SourcesStatus: {
             github: components["schemas"]["TokenStatus"];
             xray: components["schemas"]["TokenStatus"];
+            naukri: components["schemas"]["TokenStatus"];
+            indeed: components["schemas"]["TokenStatus"];
+            dice: components["schemas"]["TokenStatus"];
         };
         /**
          * SourcingView
@@ -9385,11 +9419,46 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: "github" | "xray";
+                key: ("github" | "xray") | ("naukri" | "indeed" | "dice");
             };
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcesStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_account_settings_sources_accounts__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: "naukri" | "indeed" | "dice";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardAccountIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

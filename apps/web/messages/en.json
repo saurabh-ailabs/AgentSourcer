@@ -1649,7 +1649,8 @@
     "notSuggested": "Not usually useful for this job",
     "needs": {
       "key": "Needs an API key. An admin can add it in Settings → Sources.",
-      "account": "Needs your workspace's own account. Not available yet."
+      "account": "Needs your workspace's own account. An admin can add it in Settings → Sources.",
+      "connector": "Account saved. Searching it isn't available yet."
     }
   },
   "sources": {
@@ -1687,6 +1688,52 @@
       "removed": "Key removed. X-ray search is off.",
       "errorFormat": "That doesn't look like a Brave Search API key.",
       "errorInvalid": "Brave didn't accept this key. Check it and try again."
+    },
+    "boardsTitle": "Job boards",
+    "boardsBody": "Job boards need your workspace's own paid account. You can add the details now; sourcing will search a board once its connection is built. The details aren't checked with the board until then.",
+    "accountEnding": "Account added, secret ending ••{last4}",
+    "boardErrors": {
+      "id": "Enter the ID the board gave you.",
+      "secret": "Enter the secret or key (at least 8 characters)."
+    },
+    "naukri": {
+      "title": "Naukri (Resdex)",
+      "none": "No account added",
+      "noneBody": "Add your workspace's Naukri (Resdex) account so sourcing can search it once the connection is ready. Until then it isn't searched.",
+      "idLabel": "Client ID",
+      "idPlaceholder": "Your Resdex API client ID",
+      "secretLabel": "API secret",
+      "replaceLabel": "Replace the API secret",
+      "hint": "Ask your Naukri account manager for API access. Stored encrypted; only the last 4 characters are shown.",
+      "save": "Save account",
+      "saved": "Naukri (Resdex) account saved",
+      "removed": "Naukri (Resdex) account removed"
+    },
+    "indeed": {
+      "title": "Indeed",
+      "none": "No account added",
+      "noneBody": "Add your workspace's Indeed account so sourcing can search it once the connection is ready. Until then it isn't searched.",
+      "idLabel": "Client ID",
+      "idPlaceholder": "Your Indeed API client ID",
+      "secretLabel": "Client secret",
+      "replaceLabel": "Replace the client secret",
+      "hint": "Ask your Indeed account manager for API access. Stored encrypted; only the last 4 characters are shown.",
+      "save": "Save account",
+      "saved": "Indeed account saved",
+      "removed": "Indeed account removed"
+    },
+    "dice": {
+      "title": "Dice",
+      "none": "No account added",
+      "noneBody": "Add your workspace's Dice account so sourcing can search it once the connection is ready. Until then it isn't searched.",
+      "idLabel": "Account ID",
+      "idPlaceholder": "Your Dice account or customer ID",
+      "secretLabel": "API key",
+      "replaceLabel": "Replace the API key",
+      "hint": "Ask your Dice account manager for API access. Stored encrypted; only the last 4 characters are shown.",
+      "save": "Save account",
+      "saved": "Dice account saved",
+      "removed": "Dice account removed"
     },
     "otherTitle": "Stack Overflow and ORCID",
     "otherBody": "These need no key. ORCID is searched only for research roles.",

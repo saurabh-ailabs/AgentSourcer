@@ -1,8 +1,11 @@
 """External sources for sourcing runs (PRD §9, SOURCING_AI_SPEC §4) and their workspace
 settings. A workspace may add its own GitHub token (without one GitHub is searched with its
 free limits) and a Brave Search API key for X-ray (without one X-ray is skipped). Keys are
-checked with the provider and stored encrypted. Stack Exchange and ORCID need no key."""
+checked with the provider and stored encrypted. Stack Exchange and ORCID need no key. Job
+board accounts (Naukri, Indeed, Dice) can be saved too, ready for when their connectors are
+built."""
 
+import json
 import logging
 from uuid import UUID
 
@@ -15,6 +18,8 @@ from app.core.tenant import tenant_session
 from app.modules.bank.schemas import ExternalProfile
 from app.modules.connectors import sources
 from app.modules.connectors.schemas import (
+    BoardAccountIn,
+    BoardKey,
     KeyedSource,
     SearchQuery,
     SourceChoice,
@@ -27,7 +32,7 @@ from app.modules.identity.service import Conflict, CurrentSession, Forbidden
 
 log = logging.getLogger(__name__)
 KEYS = list(sources.SOURCES)
-BOARDS = ["naukri", "indeed", "dice"]  # need the workspace's own account; none connected yet
+BOARDS = ["naukri", "indeed", "dice"]  # need the workspace's own account; no connector yet
 
 
 def _admin(current: CurrentSession) -> UUID:
@@ -49,7 +54,8 @@ def status(current: CurrentSession) -> SourcesStatus:
             return TokenStatus(has_token=False, last4=None, updated_by_name=None, updated_at=None)
         return TokenStatus(has_token=True, last4=r.last4, updated_by_name=names.get(r.updated_by),
                            updated_at=r.updated_at)
-    return SourcesStatus(github=one("github"), xray=one("xray"))
+    return SourcesStatus(github=one("github"), xray=one("xray"), naukri=one("naukri"),
+                         indeed=one("indeed"), dice=one("dice"))
 
 
 def _token_works(key: KeyedSource, token: str) -> bool:
@@ -70,12 +76,9 @@ def _token_works(key: KeyedSource, token: str) -> bool:
         return False
 
 
-def set_token(current: CurrentSession, key: KeyedSource, body: TokenIn) -> SourcesStatus:
-    tenant_id = _admin(current)
-    token = body.token.strip()
-    if not _token_works(key, token):
-        raise Conflict("invalid_token")
-    blob, key_id = crypto.encrypt("connector_token", token)
+def _save(current: CurrentSession, tenant_id: UUID, key: str, value: str, last4: str,
+          action: str) -> None:
+    blob, key_id = crypto.encrypt("connector_token", value)
     with tenant_session(tenant_id) as s:
         s.execute(text(
             "INSERT INTO connectors.connector_configs (id, tenant_id, connector_key,"
@@ -84,13 +87,30 @@ def set_token(current: CurrentSession, key: KeyedSource, body: TokenIn) -> Sourc
             " credentials_encrypted = EXCLUDED.credentials_encrypted, key_id = EXCLUDED.key_id,"
             " last4 = EXCLUDED.last4, updated_by = EXCLUDED.updated_by, updated_at = now()"),
             {"id": uuid7(), "t": tenant_id, "c": key, "b": blob, "k": key_id,
-             "l4": token[-4:], "u": current.user_id})
-        identity.audit(s, current, "connector_token.set", "tenant", tenant_id,
-                       {"connector": key})
+             "l4": last4, "u": current.user_id})
+        identity.audit(s, current, action, "tenant", tenant_id, {"connector": key})
+
+
+def set_token(current: CurrentSession, key: KeyedSource, body: TokenIn) -> SourcesStatus:
+    tenant_id = _admin(current)
+    token = body.token.strip()
+    if not _token_works(key, token):
+        raise Conflict("invalid_token")
+    _save(current, tenant_id, key, token, token[-4:], "connector_token.set")
     return status(current)
 
 
-def remove_token(current: CurrentSession, key: KeyedSource) -> SourcesStatus:
+def set_account(current: CurrentSession, key: BoardKey, body: BoardAccountIn) -> SourcesStatus:
+    """Saved encrypted, as one JSON value. shortcut: not checked with the board (no
+    connector or API access yet); check it here when the board's connector is built."""
+    tenant_id = _admin(current)
+    secret = body.secret.strip()
+    value = json.dumps({"account_id": body.account_id.strip(), "secret": secret})
+    _save(current, tenant_id, key, value, secret[-4:], "connector_account.set")
+    return status(current)
+
+
+def remove_token(current: CurrentSession, key: KeyedSource | BoardKey) -> SourcesStatus:
     tenant_id = _admin(current)
     with tenant_session(tenant_id) as s:
         s.execute(text("DELETE FROM connectors.connector_configs WHERE tenant_id IS NOT NULL"
@@ -104,7 +124,8 @@ def _tokens(tenant_id: UUID) -> dict[str, str]:
     with tenant_session(tenant_id) as s:
         rows = s.execute(text(
             "SELECT connector_key, credentials_encrypted, key_id FROM connectors.connector_configs"
-            " WHERE tenant_id IS NOT NULL AND credentials_encrypted IS NOT NULL")).all()
+            " WHERE tenant_id IS NOT NULL AND credentials_encrypted IS NOT NULL"
+            " AND connector_key = ANY(:k)"), {"k": KEYS}).all()
     return {r.connector_key: crypto.decrypt("connector_token", r.credentials_encrypted, r.key_id)
             for r in rows}
 
@@ -134,8 +155,9 @@ def choices(tenant_id: UUID, countries: list[str], title: str) -> list[SourceCho
                                 KEYS + BOARDS]))
 
     def needs(key: str) -> str | None:
-        return "account" if key in BOARDS else "key" if key == "xray" and key not in keyed \
-            else None
+        if key in BOARDS:
+            return "connector" if key in keyed else "account"
+        return "key" if key == "xray" and key not in keyed else None
     return [SourceChoice.model_validate({"key": k, "recommended": k in order,
                                          "needs": needs(k)})
             for k in order + [k for k in KEYS + BOARDS if k not in order]]
