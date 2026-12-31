@@ -7266,6 +7266,40 @@
         ],
         "title": "Body_apply_public_careers__slug__jobs__job_slug__apply_post"
       },
+      "Breakdown": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "jobs": {
+            "type": "integer",
+            "title": "Jobs"
+          },
+          "active": {
+            "type": "integer",
+            "title": "Active"
+          },
+          "hired": {
+            "type": "integer",
+            "title": "Hired"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "jobs",
+          "active",
+          "hired"
+        ],
+        "title": "Breakdown",
+        "description": "Jobs grouped by a place or a business unit (a job in two places counts in both)."
+      },
       "Brief": {
         "properties": {
           "title": {
@@ -11068,6 +11102,10 @@
             "type": "integer",
             "title": "Openings"
           },
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
           "hired": {
             "type": "integer",
             "title": "Hired"
@@ -11095,13 +11133,14 @@
           "status",
           "days_open",
           "openings",
+          "added",
           "hired",
           "active",
           "overdue",
           "waits"
         ],
         "title": "JobRow",
-        "description": "An open or on-hold job, for the jobs that need attention and the waits heatmap."
+        "description": "A job (not a draft): jobs that need attention, the waits heatmap, the job comparison."
       },
       "JobScore": {
         "properties": {
@@ -15844,7 +15883,10 @@
               "team",
               "jobs",
               "bank",
-              "sourcing"
+              "sourcing",
+              "compare",
+              "where",
+              "due"
             ],
             "title": "Id"
           },
@@ -16019,6 +16061,27 @@
             "type": "array",
             "title": "Jobs"
           },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            },
+            "type": "array",
+            "title": "Places"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            },
+            "type": "array",
+            "title": "Units"
+          },
+          "due": {
+            "items": {
+              "$ref": "#/components/schemas/DueCandidate"
+            },
+            "type": "array",
+            "title": "Due"
+          },
           "people": {
             "items": {
               "$ref": "#/components/schemas/MemberActivity"
@@ -16058,6 +16121,9 @@
           "sources",
           "scores",
           "jobs",
+          "places",
+          "units",
+          "due",
           "people",
           "sourcing",
           "bank",

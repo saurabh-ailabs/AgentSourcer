@@ -42,8 +42,8 @@ const TEMPLATES: Record<string, Widget[]> = {
     { id: "scores", size: "m" }, { id: "bank", size: "m" }, { id: "funnel", size: "xl" },
   ],
   drive: [
-    { id: "kpis", size: "xl" }, { id: "trend", size: "xl" }, { id: "funnel", size: "m" }, { id: "jobs", size: "m" },
-    { id: "team", size: "m" }, { id: "sources", size: "m" },
+    { id: "kpis", size: "xl" }, { id: "trend", size: "xl" }, { id: "funnel", size: "m" }, { id: "due", size: "m" },
+    { id: "compare", size: "xl" }, { id: "where", size: "m" }, { id: "team", size: "m" },
   ],
 };
 

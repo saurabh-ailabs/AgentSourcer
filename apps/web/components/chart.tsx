@@ -28,7 +28,7 @@ export function ChartCard({ title, description, rows, file, children }: { title:
     URL.revokeObjectURL(url);
   }
   return (
-    <section className="grid h-full content-start gap-3 rounded-lg border bg-surface p-4">
+    <section className="grid h-full min-w-0 grid-cols-1 content-start gap-3 rounded-lg border bg-surface p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold">{title}</h3>

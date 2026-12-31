@@ -804,9 +804,7 @@
       "noJobsTitle": "No jobs in this event",
       "noJobsBody": "Add an existing job above, or create a new one.",
       "candidatesTitle": "Candidates come later",
-      "candidatesBody": "You'll see everyone in this event's jobs here once pipelines are built.",
-      "dashboardTitle": "Dashboard comes later",
-      "dashboardBody": "Event numbers appear here once candidates move through jobs."
+      "candidatesBody": "You'll see everyone in this event's jobs here once pipelines are built."
     },
     "history": {
       "empty": "Nothing has changed yet.",
@@ -1995,9 +1993,9 @@
     "noAccessBody": "Ask an admin for dashboard access.",
     "range": "Candidates added",
     "ranges": {
-      "all": "Any time",
       "30": "Last 30 days",
-      "90": "Last 90 days"
+      "90": "Last 90 days",
+      "all": "Any time"
     },
     "loading": "Loading the numbers",
     "emptyTitle": "No numbers yet",
@@ -2240,7 +2238,35 @@
         "body": "Runs started in the period and the people they found.",
         "title": "Sourcing",
         "pick": "Runs, people found and accepted."
+      },
+      "compare": {
+        "title": "Jobs side by side",
+        "body": "Active candidates, share of added candidates hired, openings filled and days open. Counts are all time.",
+        "pick": "Pipeline, conversion, fill rate and age for every job."
+      },
+      "where": {
+        "title": "By location and business unit",
+        "body": "Active candidates in each place and unit. A job in two places counts in both.",
+        "pick": "Where the jobs and candidates are."
+      },
+      "due": {
+        "title": "Candidates who need action",
+        "body": "Past or within a day of a stage time limit, soonest first.",
+        "pick": "People to move on today."
       }
-    }
+    },
+    "statusHead": "Status",
+    "conversionHead": "Hired of added",
+    "openingsHead": "Openings",
+    "noJobs": "No jobs here yet.",
+    "noPlaces": "These jobs have no location set.",
+    "whereHint": "{jobs, plural, one {# job} other {# jobs}} · {hired} hired",
+    "groupHead": "Group",
+    "nameHead": "Name",
+    "jobsHead": "Jobs",
+    "byPlace": "By location",
+    "byUnit": "By business unit",
+    "eventDates": "Event dates",
+    "eventDays": "{start} to {end}"
   }
 }

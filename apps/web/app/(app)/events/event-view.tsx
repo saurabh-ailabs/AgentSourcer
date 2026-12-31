@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { BriefcaseIcon, ChartColumnIcon, PencilIcon, PlusIcon, UsersIcon, XIcon } from "lucide-react";
+import { BriefcaseIcon, PencilIcon, PlusIcon, UsersIcon, XIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { EmptyState } from "@/components/empty-state";
 import { placeLabel } from "@/components/location-fields";
@@ -18,6 +18,7 @@ import { useUrlTab } from "@/lib/use-url-tab";
 import { ImportPanel } from "../candidates/import-panel";
 import { JobList } from "../jobs/job-list";
 import { dateRange, EventStatusBadge } from "./event-list";
+import { EventDashboard } from "./event-dashboard";
 import { EventSheet, type EventLists } from "./event-sheet";
 
 type Event = Schemas["Event"];
@@ -172,7 +173,7 @@ export function EventView({ event: initial, history, jobs: initialJobs, allJobs,
             <EmptyState icon={UsersIcon} title={v("candidatesTitle")} body={v("candidatesBody")} />
           </>
         )}
-        {tab === "dashboard" && <EmptyState icon={ChartColumnIcon} title={v("dashboardTitle")} body={v("dashboardBody")} />}
+        {tab === "dashboard" && <EventDashboard event={event} />}
         {tab === "activity" && <Activity items={history} />}
       </div>
       {editing && (
