@@ -21,6 +21,8 @@ celery.conf.update(task_acks_late=True, worker_prefetch_multiplier=1,
                        # when people in many timezones share a workspace.
                        "digest": {"task": "notifications.digest",
                                   "schedule": crontab(hour=3, minute=30)},
+                       "sequences": {"task": "comms.send_due", "schedule": 60.0},
+                       "replies": {"task": "comms.replies", "schedule": 300.0},
                    })
 
 
@@ -132,3 +134,23 @@ def email_digest() -> None:
     for t in identity.tenant_ids():
         notifications.send_emails(t, digest=True)
     events.prune()
+
+
+@celery.task(name="comms.send_due")
+def send_due() -> None:
+    """Every minute: sequence emails that are due."""
+    from app.modules.comms import service as comms
+    from app.modules.identity import service as identity
+
+    for t in identity.tenant_ids():
+        comms.send_due(t)
+
+
+@celery.task(name="comms.replies")
+def check_replies() -> None:
+    """Every 5 minutes: candidates' replies in connected mailboxes."""
+    from app.modules.comms import service as comms
+    from app.modules.identity import service as identity
+
+    for t in identity.tenant_ids():
+        comms.check_replies(t)

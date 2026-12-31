@@ -646,6 +646,26 @@ def tenant_slug(s: Session) -> str:
     """The workspace's slug (its careers address), in the caller's tenant session."""
     return str(s.execute(text("SELECT slug FROM identity.tenants")).scalar_one())
 
+def tenant_name(s: Session) -> str:
+    """The workspace's name, in the caller's tenant session."""
+    return str(s.execute(text("SELECT name FROM identity.tenants")).scalar_one())
+
+
+def contact_rule(s: Session) -> tuple[str, int]:
+    """(warn | block, days) for outreach to a candidate someone else emailed (PRD §6.8)."""
+    r = s.execute(text("SELECT clash_rule, clash_block_days FROM identity.tenants")).one()
+    return r.clash_rule, r.clash_block_days
+
+
+def set_contact_rule(current: CurrentSession, rule: str, days: int) -> None:
+    """Workspace admins (people who manage members) choose it, like the duplicate rules."""
+    with tenant_session(_tenant(current, "users.manage")) as s:
+        s.execute(text("UPDATE identity.tenants SET clash_rule = :r, clash_block_days = :d"),
+                  {"r": rule, "d": days})
+        audit(s, current, "tenant.contact_rule_changed", "tenant", _tenant(current),
+              {"rule": rule, "days": str(days)})
+
+
 def names(s: Session, user_ids: list[UUID]) -> dict[UUID, str]:
     """Display names for user ids (name, else email), in the caller's session."""
     rows = s.execute(text("SELECT id, coalesce(nullif(full_name, ''), email) AS name"

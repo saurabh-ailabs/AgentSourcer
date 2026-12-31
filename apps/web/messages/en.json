@@ -186,7 +186,8 @@
     "privacy": "Privacy",
     "careers": "Careers",
     "notifications": "Notifications",
-    "audit": "Audit log"
+    "audit": "Audit log",
+    "email": "Email"
   },
   "people": {
     "invite": "Invite people",
@@ -1115,7 +1116,8 @@
       "dropped": "{name} dropped on {stage}.",
       "cancelled": "Move cancelled. {name} stays where they were.",
       "empty": "Drop a card here to move them to this stage."
-    }
+    },
+    "emails": "Emails"
   },
   "ai": {
     "title": "AI provider",
@@ -1910,7 +1912,8 @@
       "quota_80": "AI use reached 80% of today's limit",
       "quota_100": "AI use reached today's limit",
       "new_applicant": "New applicant for my job",
-      "candidate_clash": "Someone added a candidate from my job to theirs"
+      "candidate_clash": "Someone added a candidate from my job to theirs",
+      "candidate_replied": "A candidate replied to my email"
     },
     "digest": "One email a day instead",
     "digestHint": "Emails wait and arrive together each morning.",
@@ -1953,7 +1956,8 @@
       "quota_100": "AI use reached today's limit. AI steps wait until tomorrow.",
       "new_applicant": "New applicant for {job}: {candidate}.",
       "candidate_clash": "{actor} added {candidate}, who is in your job, to {job}.",
-      "mention": "{actor} mentioned you."
+      "mention": "{actor} mentioned you.",
+      "candidate_replied": "{candidate} replied to your email."
     }
   },
   "audit": {
@@ -2360,5 +2364,157 @@
     "downloadImage": "Download image",
     "imageFailed": "Couldn't make the image. Try again in a moment.",
     "imageMaking": "Making the image…"
+  },
+  "mailbox": {
+    "title": "Email account",
+    "body": "Connect your mailbox to email candidates from your own address. Replies come back to you as usual, and we note them on the candidate.",
+    "connected": "Email account connected",
+    "failed": "Couldn't connect your email account. Try again.",
+    "disconnected": "Email account disconnected. Sequences sending from it stopped.",
+    "expired": "Access ran out. Connect it again to keep sending.",
+    "via": {
+      "google": "Gmail",
+      "microsoft": "Microsoft 365",
+      "test": "Test mailbox (local only): emails go to Mailpit"
+    },
+    "disconnect": "Disconnect",
+    "connect": {
+      "google": "Connect Gmail",
+      "microsoft": "Connect Microsoft 365",
+      "test": "Use a test mailbox"
+    },
+    "none": "No email provider is set up here yet. Ask your workspace admin."
+  },
+  "email": {
+    "noAccessTitle": "You can't email candidates",
+    "noAccessBody": "Your role doesn't include sending emails. Ask your workspace admin if you need it.",
+    "undo": "Undo",
+    "edit": "Edit",
+    "delete": "Delete",
+    "save": "Save",
+    "required": "Required",
+    "subject": "Subject",
+    "message": "Message",
+    "visibility": {
+      "tenant": "Shared",
+      "private": "Only me"
+    },
+    "errors": {
+      "generic": "That didn't work. Try again in a moment.",
+      "in_use": "A sequence uses this. Remove it from the sequence first, or turn the sequence off.",
+      "template_not_shared": "Sequences use shared templates only. Share the template first.",
+      "no_mailbox": "Connect your email account first (Settings → Profile).",
+      "mailbox_expired": "Your email account needs connecting again (Settings → Profile).",
+      "no_email": "This candidate has no email address.",
+      "suppressed": "This person asked not to be contacted.",
+      "recently_contacted": "Someone else emailed this candidate recently, so the workspace rule blocks this for now.",
+      "not_in_pipeline": "Add them to one of your jobs first.",
+      "send_failed": "Your mailbox didn't accept the email. Try again in a moment.",
+      "already_enrolled": "They're already in a sequence. Stop it first.",
+      "sequence_inactive": "That sequence is turned off.",
+      "needs_job": "This sequence mentions the job title. Pick a job.",
+      "provider_unavailable": "That email provider isn't set up here."
+    },
+    "templates": {
+      "title": "Email templates",
+      "body": "Reusable emails. Fields like first name fill in for each candidate.",
+      "new": "New template",
+      "newTitle": "New template",
+      "editTitle": "Edit template",
+      "name": "Name",
+      "saved": "Template saved",
+      "deleted": "Template {name} deleted",
+      "emptyTitle": "No templates yet",
+      "emptyBody": "Write the emails you send often, once. Then pick one when you write to a candidate.",
+      "who": "Who can use it",
+      "whoHint": "Shared templates can go into sequences."
+    },
+    "sequences": {
+      "title": "Sequences",
+      "body": "A few emails sent on a schedule. A reply stops the sequence for that candidate.",
+      "new": "New sequence",
+      "newTitle": "New sequence",
+      "editTitle": "Edit sequence",
+      "sheetBody": "Each step sends a shared template, some days after the step before.",
+      "needShared": "Share a template first: sequences are made of shared templates.",
+      "summary": "{steps, plural, one {# step} other {# steps}} · {running, plural, =0 {nobody in it} one {# candidate in it} other {# candidates in it}}",
+      "off": "Off",
+      "saved": "Sequence saved",
+      "deleted": "Sequence {name} deleted",
+      "name": "Name",
+      "active": "On: send the next emails when they're due",
+      "step": "Step {n}",
+      "removeStep": "Remove step {n}",
+      "template": "Template",
+      "delayFirst": "Days after adding",
+      "delay": "Days after previous",
+      "addStep": "Add step"
+    },
+    "fields": {
+      "label": "Insert a field",
+      "first_name": "First name",
+      "full_name": "Full name",
+      "job_title": "Job title",
+      "company_name": "Company name",
+      "sender_name": "Your name"
+    },
+    "rule": {
+      "title": "Contact rule",
+      "body": "What happens when someone emails a candidate that a colleague emailed recently.",
+      "warn": {
+        "label": "Warn",
+        "body": "They see who emailed last and when, and can still send."
+      },
+      "block": {
+        "label": "Block for a while",
+        "body": "Only the candidate's owner can email them until the days pass."
+      },
+      "days": "Days",
+      "save": "Save rule",
+      "saved": "Contact rule saved"
+    },
+    "candidate": {
+      "write": "Write email",
+      "writeBody": "Sent from your own mailbox.",
+      "addToSequence": "Add to sequence",
+      "sequenceBody": "Emails go out from your mailbox on the schedule below. A reply stops it.",
+      "connect": "Connect it",
+      "none": "No emails yet.",
+      "recent": "{name} emailed them on {date}.",
+      "reason": {
+        "no_mailbox": "Connect your email account to write to them.",
+        "mailbox_expired": "Your email account needs connecting again.",
+        "no_email": "No email address for this candidate.",
+        "suppressed": "This person asked not to be contacted.",
+        "recently_contacted": "A colleague emailed them recently. The workspace rule allows only their owner to write for {days} days.",
+        "not_in_pipeline": "Add them to one of your jobs to email them.",
+        "generic": "You can't email them right now."
+      },
+      "nextStep": "step {n} of {of} on {date}",
+      "status": {
+        "active": "Running",
+        "completed": "Finished",
+        "stopped_reply": "Stopped: they replied",
+        "stopped_manual": "Stopped",
+        "failed": "Stopped: couldn't send"
+      },
+      "stop": "Stop",
+      "stopped": "Sequence stopped",
+      "reply": "{name} replied",
+      "sent": "Sent by {name}",
+      "job": "Job",
+      "noJob": "No job",
+      "template": "Template",
+      "noTemplate": "No template",
+      "send": "Send",
+      "sentToast": "Email sent",
+      "sequence": "Sequence",
+      "start": "Start sequence",
+      "noSequences": "No sequences are turned on yet.",
+      "makeOne": "Make one",
+      "afterStart": "{count, plural, =0 {right away} one {# day after adding} other {# days after adding}}",
+      "afterPrevious": "{count, plural, =0 {same day as the step before} one {# day later} other {# days later}}",
+      "enrolled": "Added to {name}"
+    }
   }
 }

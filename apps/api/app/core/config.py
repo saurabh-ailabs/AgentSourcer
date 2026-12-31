@@ -50,6 +50,17 @@ class Settings(BaseSettings):
     turnstile_site_key: str | None = None
     turnstile_secret_key: str | None = None
 
+    # Recruiters connect their own mailbox to email candidates (PRD §15). An OAuth app per
+    # provider; unset: that provider can't be connected. Redirect URI to register with each:
+    # <web_url>/api/mailbox/callback/google (or /microsoft).
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    microsoft_client_id: str | None = None
+    microsoft_client_secret: str | None = None
+    # The local test mailbox sends to Mailpit (smtp_host) and reads replies from its API.
+    # Offered only in local development (http), never once served over https.
+    mailpit_url: str = "http://localhost:8025"
+
     @model_validator(mode="after")
     def _secure_by_default(self) -> "Settings":
         if self.cookie_secure is None:

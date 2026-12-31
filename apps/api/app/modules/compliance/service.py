@@ -62,6 +62,11 @@ def blocked(s: Session, body: CandidateIn) -> bool:
     return bool(_blocked_hashes(s, [h for _, h in bank.person_keys(s, body)]))
 
 
+def is_blocked(s: Session, kind: str, value: str) -> bool:
+    """One email or phone on the block list (before writing to someone)."""
+    return bool(_blocked_hashes(s, [bank.lookup_key(s, kind, value)[1]]))
+
+
 def check(s: Session, body: CandidateIn) -> None:
     """Before adding someone: 409 suppressed when they asked to be removed."""
     if blocked(s, body):
@@ -217,6 +222,7 @@ def _log(s: Session, current: CurrentSession, kind: str) -> None:
 
 def export_candidate(current: CurrentSession, candidate_id: UUID) -> CandidateExport:
     from app.modules.careers import service as careers  # here: careers imports intake → this
+    from app.modules.comms import service as comms  # here: comms imports this module
 
     with tenant_session(_admin(current)) as s:
         bank.owner_of(s, candidate_id)  # another workspace's candidate: 404
@@ -227,7 +233,8 @@ def export_candidate(current: CurrentSession, candidate_id: UUID) -> CandidateEx
             exported_at=datetime.now(UTC), candidate=bank.get_candidate(s, candidate_id, reveal),
             jobs=workspace.candidate_entries(s, current, candidate_id),
             notes=workspace.notes(s, candidate_id),
-            applications=careers.candidate_records(s, candidate_id))
+            applications=careers.candidate_records(s, candidate_id),
+            emails=comms.candidate_messages(s, candidate_id))
         _log(s, current, "export")
         identity.audit(s, current, "candidate.exported", "candidate", candidate_id)
         return out
