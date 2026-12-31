@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { BriefcaseIcon, PencilIcon, PlusIcon, UsersIcon, XIcon } from "lucide-react";
+import { BriefcaseIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { EmptyState } from "@/components/empty-state";
 import { placeLabel } from "@/components/location-fields";
@@ -18,6 +18,7 @@ import { useUrlTab } from "@/lib/use-url-tab";
 import { ImportPanel } from "../candidates/import-panel";
 import { JobList } from "../jobs/job-list";
 import { dateRange, EventStatusBadge } from "./event-list";
+import { EventCandidates } from "./event-candidates";
 import { EventDashboard } from "./event-dashboard";
 import { EventSheet, type EventLists } from "./event-sheet";
 
@@ -37,6 +38,7 @@ export function EventView({ event: initial, history, jobs: initialJobs, allJobs,
   const [event, setEvent] = useState(initial);
   const [jobs, setJobs] = useState(initialJobs);
   const [editing, setEditing] = useState(false);
+  const [reload, setReload] = useState(0); // remounts the candidate list after an import
   const [tab, setTab] = useUrlTab<Tab>(TABS, startTab);
   const path = { params: { path: { event_id: event.id } } };
 
@@ -166,11 +168,10 @@ export function EventView({ event: initial, history, jobs: initialJobs, allJobs,
         )}
         {tab === "candidates" && (
           <>
-            {/* shortcut: the combined candidate list across the event's jobs comes later; import works now. */}
             {canImport && jobs.some((j) => !j.status.startsWith("closed")) && (
-              <ImportPanel target={{ kind: "event", eventId: event.id, jobs: jobs.filter((j) => !j.status.startsWith("closed")) }} onAdded={() => router.refresh()} />
+              <ImportPanel target={{ kind: "event", eventId: event.id, jobs: jobs.filter((j) => !j.status.startsWith("closed")) }} onAdded={() => setReload((n) => n + 1)} />
             )}
-            <EmptyState icon={UsersIcon} title={v("candidatesTitle")} body={v("candidatesBody")} />
+            <EventCandidates key={reload} jobs={jobs} canMove={canImport} />
           </>
         )}
         {tab === "dashboard" && <EventDashboard event={event} />}
