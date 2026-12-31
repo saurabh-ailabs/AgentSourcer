@@ -637,23 +637,25 @@ notifications.user_settings      tenant_id · user_id · email_digest bool · PK
 ### 14.2 `comms` (§15)
 ```
 comms.mailbox_connections
-  id PK · tenant_id · user_id · provider CHECK(google, microsoft) · email · tokens_encrypted bytea
-  key_id · scopes text[] · status CHECK(active, expired, revoked) · created_at
+  id PK · tenant_id · user_id · provider CHECK(google, microsoft, test) · email · tokens_encrypted bytea?
+  key_id? · scopes text[] · status CHECK(active, expired, revoked) · created_at · U (tenant_id, user_id)
+  -- test = local mailbox that sends through Mailpit; offered only when the app is not on https
 
 comms.email_templates
-  id PK · tenant_id · name · subject · body text · visibility CHECK(tenant, team, private) · owner_id · created_at
+  id PK · tenant_id · name · subject · body text · visibility CHECK(tenant, private) · owner_id · created_at · updated_at
 
 comms.sequences             id PK · tenant_id · name · owner_id · active bool · created_at
 comms.sequence_steps        id PK · tenant_id · sequence_id · position smallint · delay_days smallint · template_id
-comms.sequence_enrollments  id PK · tenant_id · sequence_id · candidate_id · job_id? · mailbox_id
+comms.sequence_enrollments  id PK · tenant_id · sequence_id · candidate_id · job_id? · mailbox_id · enrolled_by
                             status CHECK(active, completed, stopped_reply, stopped_manual, failed)
                             next_step_position? · next_send_at? · IX (next_send_at) WHERE status = 'active'
+                            U (tenant_id, candidate_id) WHERE status = 'active'   -- one live sequence per candidate
 
 comms.messages
-  id PK · tenant_id · candidate_id · pipeline_entry_id? · mailbox_id? · enrollment_id?
+  id PK · tenant_id · candidate_id · job_id? · mailbox_id? · enrollment_id? · sent_by?
   direction CHECK(outbound, inbound) · provider_message_id? · thread_id? · subject? · body_preview?
   status CHECK(queued, sent, failed, received) · sent_at? · created_at
-  IX (tenant_id, candidate_id, created_at desc) · IX (thread_id)
+  IX (tenant_id, candidate_id, created_at desc) · IX (thread_id) · U (tenant_id, mailbox_id, provider_message_id)
   -- writing an outbound message updates bank.candidates.last_contacted_at (clash rule, §6.8)
 
 comms.interviews
@@ -741,6 +743,8 @@ Event and tenant dashboards add these up over `workspace.event_jobs` and BU/team
 | Imported rows waiting on a duplicate decision | `intake.import_rows.data_encrypted` | Whole row encrypted (AES-256-GCM); RLS | Delete the rows for the candidate |
 | Change history (old and new values) | `bank.candidate_changes` | RLS; email/phone values encrypted | Delete the rows for the candidate |
 | Notes, scorecards, messages | `workspace.notes`, `workspace.scorecards`, `comms.messages` | RLS | Delete |
+| Sequence enrollments | `comms.sequence_enrollments` | RLS | Deleted with the candidate (cascade) |
+| Connected mailbox (address, OAuth tokens) | `comms.mailbox_connections` | Tokens encrypted (AES-256-GCM); cleared on disconnect | Disconnect: status revoked, tokens cleared |
 | Applications and answers | `careers.applications` | RLS; included in the export | Delete |
 | Notifications about a candidate | `notifications.notifications.payload` | RLS; ids only (names looked up when shown) | Delete the rows that name the candidate |
 | Sourcing matches | `sourcing.matches` | RLS | Delete the rows (the run keeps counts only) |
@@ -799,7 +803,7 @@ The `compliance` module runs each delete through the owning module's service (Ar
 
 **A.4 Job statuses:** `draft`, `open`, `on_hold`, `closed_filled`, `closed_cancelled`.
 
-**A.5 Notification types (§5.7):** `run_finished`, `import_finished`, `mention`, `candidate_moved`, `sla_breached`, `quota_80`, `quota_100`, `new_applicant`, `candidate_clash`.
+**A.5 Notification types (§5.7):** `run_finished`, `import_finished`, `mention`, `candidate_moved`, `sla_breached`, `quota_80`, `quota_100`, `new_applicant`, `candidate_clash`, `candidate_replied`.
 
 **A.6 Permissions** (stored in `identity.roles.permissions`; defaults follow the table in PRD §3.2):
 

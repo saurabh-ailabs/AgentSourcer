@@ -108,6 +108,9 @@ def handle(event: Event) -> None:
                 owners = {owner for _, owner in others if str(owner) not in skip}
                 _notify(s, set(owners), "candidate_clash", job_id=job,
                         candidate_id=p["candidate_id"], actor_id=p.get("actor_id"))
+            case "comms.replied":
+                _notify(s, {UUID(p["user_id"])}, "candidate_replied", job_id=p.get("job_id"),
+                        candidate_id=p["candidate_id"])
             case "application.received":
                 _notify(s, {_owner(s, UUID(p["job_id"]))}, "new_applicant",
                         job_id=p["job_id"], candidate_id=p["candidate_id"])
@@ -256,6 +259,7 @@ _SUBJECT = {
     "quota_100": "AI use reached today's limit",
     "new_applicant": "New applicant for {job}: {candidate}",
     "candidate_clash": "{candidate}, in your job, was added to {job}",
+    "candidate_replied": "{candidate} replied to your email",
     "mention": "You were mentioned",
 }
 

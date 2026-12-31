@@ -706,6 +706,12 @@ def primary_contacts(s: Session, candidate_ids: list[UUID]) -> dict[UUID, dict[s
     return out
 
 
+def mark_contacted(s: Session, candidate_id: UUID) -> None:
+    """An email went out to them (the contact rule, PRD §6.8, reads comms' own log)."""
+    s.execute(text("UPDATE bank.candidates SET last_contacted_at = now() WHERE id = :c"),
+              {"c": candidate_id})
+
+
 def visible_ids(s: Session, ids: list[UUID], *, only_owner: UUID | None = None,
                 only_ids: list[UUID] | None = None) -> list[UUID]:
     """The given candidates that exist, narrowed like search()."""

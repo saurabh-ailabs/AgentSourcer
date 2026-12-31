@@ -2234,6 +2234,251 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/mailbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mailbox
+         * @description The member's connected mailbox, and which providers can be connected here.
+         */
+        get: operations["mailbox_me_mailbox_get"];
+        put?: never;
+        post?: never;
+        /** Disconnect */
+        delete: operations["disconnect_me_mailbox_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/mailbox/connect/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect
+         * @description Where to send the browser to allow access. 409 provider_unavailable without keys.
+         */
+        post: operations["connect_me_mailbox_connect__provider__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/mailbox/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect Test
+         * @description Local development only: a mailbox that delivers to Mailpit.
+         */
+        post: operations["connect_test_me_mailbox_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Templates */
+        get: operations["templates_email_templates_get"];
+        put?: never;
+        /** Create Template */
+        post: operations["create_template_email_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email-templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Template
+         * @description 409 in_use: a sequence uses it, so it can't become private.
+         */
+        put: operations["update_template_email_templates__template_id__put"];
+        post?: never;
+        /**
+         * Delete Template
+         * @description 409 in_use while a sequence uses it.
+         */
+        delete: operations["delete_template_email_templates__template_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sequences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sequences */
+        get: operations["sequences_sequences_get"];
+        put?: never;
+        /**
+         * Create Sequence
+         * @description 409 template_not_shared: steps use shared templates only.
+         */
+        post: operations["create_sequence_sequences_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sequences/{sequence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Sequence */
+        put: operations["update_sequence_sequences__sequence_id__put"];
+        post?: never;
+        /**
+         * Delete Sequence
+         * @description 409 in_use once anyone was in it: turn it off instead.
+         */
+        delete: operations["delete_sequence_sequences__sequence_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidates/{candidate_id}/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Email Context */
+        get: operations["email_context_candidates__candidate_id__emails_get"];
+        put?: never;
+        /**
+         * Send
+         * @description Sends now. 409 with why it can't: no_mailbox, mailbox_expired, no_email, suppressed,
+         *     recently_contacted, not_in_pipeline or send_failed.
+         */
+        post: operations["send_candidates__candidate_id__emails_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidates/{candidate_id}/emails/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft
+         * @description A template filled in for this candidate.
+         */
+        post: operations["draft_candidates__candidate_id__emails_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidates/{candidate_id}/sequences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enroll
+         * @description 409 as for sending, or already_enrolled, sequence_inactive, needs_job.
+         */
+        post: operations["enroll_candidates__candidate_id__sequences_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sequence-enrollments/{enrollment_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_sequence_enrollments__enrollment_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/contact-rule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contact Rule */
+        get: operations["contact_rule_settings_contact_rule_get"];
+        /**
+         * Set Contact Rule
+         * @description Workspace admins (users.manage).
+         */
+        put: operations["set_contact_rule_settings_contact_rule_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -2916,6 +3161,8 @@ export interface components {
             notes: components["schemas"]["Note"][];
             /** Applications */
             applications: components["schemas"]["ApplicationRecord"][];
+            /** Emails */
+            emails: components["schemas"]["Message"][];
         };
         /**
          * CandidateIn
@@ -3007,7 +3254,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "run_finished" | "import_finished" | "mention" | "candidate_moved" | "sla_breached" | "quota_80" | "quota_100" | "new_applicant" | "candidate_clash";
+            type: "run_finished" | "import_finished" | "mention" | "candidate_moved" | "sla_breached" | "quota_80" | "quota_100" | "new_applicant" | "candidate_clash" | "candidate_replied";
             /** In App */
             in_app: boolean;
             /** Email */
@@ -3030,6 +3277,11 @@ export interface components {
             /** Owner Name */
             owner_name: string;
         };
+        /** ConnectUrl */
+        ConnectUrl: {
+            /** Url */
+            url: string;
+        };
         /** Contact */
         Contact: {
             /**
@@ -3039,6 +3291,19 @@ export interface components {
             kind: "email" | "phone";
             /** Value */
             value: string;
+        };
+        /**
+         * ContactRule
+         * @description PRD §6.8: warn, or block outreach for `days` after someone else's last email.
+         */
+        ContactRule: {
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "warn" | "block";
+            /** Days */
+            days: number;
         };
         /** CoverageItem */
         CoverageItem: {
@@ -3170,6 +3435,54 @@ export interface components {
             /** End Year */
             end_year: number | null;
         };
+        /**
+         * EmailContext
+         * @description The candidate's emails, and whether the member can write to them now.
+         */
+        EmailContext: {
+            /** Messages */
+            messages: components["schemas"]["Message"][];
+            /** Enrollments */
+            enrollments: components["schemas"]["Enrollment"][];
+            /** Can Send */
+            can_send: boolean;
+            /** Reason */
+            reason: ("no_permission" | "not_in_pipeline" | "no_mailbox" | "mailbox_expired" | "no_email" | "suppressed" | "recently_contacted") | null;
+            recent: components["schemas"]["RecentContact"] | null;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "warn" | "block";
+            /** Block Days */
+            block_days: number;
+        };
+        /** EmailDraft */
+        EmailDraft: {
+            /** Subject */
+            subject: string;
+            /** Body */
+            body: string;
+        };
+        /** EmailDraftIn */
+        EmailDraftIn: {
+            /**
+             * Template Id
+             * Format: uuid
+             */
+            template_id: string;
+            /** Job Id */
+            job_id?: string | null;
+        };
+        /** EmailIn */
+        EmailIn: {
+            /** Subject */
+            subject: string;
+            /** Body */
+            body: string;
+            /** Job Id */
+            job_id?: string | null;
+        };
         /** EmailOnly */
         EmailOnly: {
             /**
@@ -3177,6 +3490,95 @@ export interface components {
              * Format: email
              */
             email: string;
+        };
+        /** EmailTemplate */
+        EmailTemplate: {
+            /** Name */
+            name: string;
+            /** Subject */
+            subject: string;
+            /** Body */
+            body: string;
+            /**
+             * Visibility
+             * @default private
+             * @enum {string}
+             */
+            visibility: "tenant" | "private";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Owner Name */
+            owner_name: string;
+            /** Can Edit */
+            can_edit: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** EmailTemplateIn */
+        EmailTemplateIn: {
+            /** Name */
+            name: string;
+            /** Subject */
+            subject: string;
+            /** Body */
+            body: string;
+            /**
+             * Visibility
+             * @default private
+             * @enum {string}
+             */
+            visibility: "tenant" | "private";
+        };
+        /** EnrollIn */
+        EnrollIn: {
+            /**
+             * Sequence Id
+             * Format: uuid
+             */
+            sequence_id: string;
+            /** Job Id */
+            job_id?: string | null;
+        };
+        /** Enrollment */
+        Enrollment: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Sequence Id
+             * Format: uuid
+             */
+            sequence_id: string;
+            /** Sequence Name */
+            sequence_name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "completed" | "stopped_reply" | "stopped_manual" | "failed";
+            /** Next Step Position */
+            next_step_position: number | null;
+            /** Steps */
+            steps: number;
+            /** Next Send At */
+            next_send_at: string | null;
+            /** Enrolled By Name */
+            enrolled_by_name: string;
+            /** Job Title */
+            job_title: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** Estimate */
         Estimate: {
@@ -4096,6 +4498,27 @@ export interface components {
              */
             purpose: "magic_link" | "password_reset";
         };
+        /** Mailbox */
+        Mailbox: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "google" | "microsoft" | "test";
+            /** Email */
+            email: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "expired" | "revoked";
+        };
+        /** MailboxStatus */
+        MailboxStatus: {
+            mailbox: components["schemas"]["Mailbox"] | null;
+            /** Providers */
+            providers: ("google" | "microsoft" | "test")[];
+        };
         /**
          * MappingIn
          * @description One field (or None: ignore the column) per sheet column, in header order.
@@ -4246,6 +4669,41 @@ export interface components {
             timezone?: string | null;
             /** Bu Id */
             bu_id?: string | null;
+        };
+        /** Message */
+        Message: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "outbound" | "inbound";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "sent" | "failed" | "received";
+            /** Subject */
+            subject: string | null;
+            /** Body Preview */
+            body_preview: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Sender Name */
+            sender_name: string | null;
+            /** Job Id */
+            job_id: string | null;
+            /** Job Title */
+            job_title: string | null;
+            /** Sequence Name */
+            sequence_name: string | null;
         };
         /** MoveIn */
         MoveIn: {
@@ -4406,7 +4864,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "run_finished" | "import_finished" | "mention" | "candidate_moved" | "sla_breached" | "quota_80" | "quota_100" | "new_applicant" | "candidate_clash";
+            type: "run_finished" | "import_finished" | "mention" | "candidate_moved" | "sla_breached" | "quota_80" | "quota_100" | "new_applicant" | "candidate_clash" | "candidate_replied";
             /**
              * Created At
              * Format: date-time
@@ -4815,6 +5273,18 @@ export interface components {
              */
             all: boolean;
         };
+        /** RecentContact */
+        RecentContact: {
+            /** By Name */
+            by_name: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Mine */
+            mine: boolean;
+        };
         /** ReferralLink */
         ReferralLink: {
             /** Path */
@@ -5085,6 +5555,38 @@ export interface components {
             added_at: string;
             match: components["schemas"]["JobScore"] | null;
         };
+        /** Sequence */
+        Sequence: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Active */
+            active: boolean;
+            /** Owner Name */
+            owner_name: string;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Steps */
+            steps: components["schemas"]["Step"][];
+            /** Running */
+            running: number;
+        };
+        /** SequenceIn */
+        SequenceIn: {
+            /** Name */
+            name: string;
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+            /** Steps */
+            steps: components["schemas"]["StepIn"][];
+        };
         /** SharedBankAccess */
         SharedBankAccess: {
             /** Shared Bank Access */
@@ -5313,6 +5815,30 @@ export interface components {
              * @default false
              */
             is_default: boolean;
+        };
+        /** Step */
+        Step: {
+            /**
+             * Template Id
+             * Format: uuid
+             */
+            template_id: string;
+            /** Delay Days */
+            delay_days: number;
+            /** Position */
+            position: number;
+            /** Template Name */
+            template_name: string;
+        };
+        /** StepIn */
+        StepIn: {
+            /**
+             * Template Id
+             * Format: uuid
+             */
+            template_id: string;
+            /** Delay Days */
+            delay_days: number;
         };
         /** SwitchWorkspace */
         SwitchWorkspace: {
@@ -10293,6 +10819,551 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Preferences"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mailbox_me_mailbox_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxStatus"];
+                };
+            };
+        };
+    };
+    disconnect_me_mailbox_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxStatus"];
+                };
+            };
+        };
+    };
+    connect_me_mailbox_connect__provider__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "google" | "microsoft" | "test";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectUrl"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_test_me_mailbox_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxStatus"];
+                };
+            };
+        };
+    };
+    templates_email_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"][];
+                };
+            };
+        };
+    };
+    create_template_email_templates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailTemplateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_template_email_templates__template_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailTemplateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_template_email_templates__template_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sequences_sequences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sequence"][];
+                };
+            };
+        };
+    };
+    create_sequence_sequences_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SequenceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sequence"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_sequence_sequences__sequence_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sequence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SequenceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sequence"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_sequence_sequences__sequence_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sequence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    email_context_candidates__candidate_id__emails_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailContext"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_candidates__candidate_id__emails_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_candidates__candidate_id__emails_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailDraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enroll_candidates__candidate_id__sequences_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Enrollment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_sequence_enrollments__enrollment_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enrollment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Enrollment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    contact_rule_settings_contact_rule_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactRule"];
+                };
+            };
+        };
+    };
+    set_contact_rule_settings_contact_rule_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactRule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactRule"];
                 };
             };
             /** @description Validation Error */

@@ -7,10 +7,10 @@ from pydantic import BaseModel, Field
 # DATA_MODEL A.5. "mention" waits for @mentions in notes.
 NotificationType = Literal["run_finished", "import_finished", "mention", "candidate_moved",
                            "sla_breached", "quota_80", "quota_100", "new_applicant",
-                           "candidate_clash"]
+                           "candidate_clash", "candidate_replied"]
 TYPES: tuple[NotificationType, ...] = ("run_finished", "import_finished", "candidate_moved",
                                        "sla_breached", "quota_80", "quota_100",
-                                       "new_applicant", "candidate_clash")
+                                       "new_applicant", "candidate_clash", "candidate_replied")
 
 
 class Notification(BaseModel):

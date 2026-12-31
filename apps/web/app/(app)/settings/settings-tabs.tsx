@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 const TABS = [
   { href: "/settings/profile", key: "profile" },
   { href: "/settings/notifications", key: "notifications" },
+  { href: "/settings/email", key: "email" },
   { href: "/settings/people", key: "people" },
   { href: "/settings/roles", key: "roles" },
   { href: "/settings/business-units", key: "businessUnits" },

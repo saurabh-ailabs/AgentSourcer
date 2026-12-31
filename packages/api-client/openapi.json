@@ -6392,6 +6392,730 @@
         }
       }
     },
+    "/me/mailbox": {
+      "get": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Mailbox",
+        "description": "The member's connected mailbox, and which providers can be connected here.",
+        "operationId": "mailbox_me_mailbox_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxStatus"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Disconnect",
+        "operationId": "disconnect_me_mailbox_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/mailbox/connect/{provider}": {
+      "post": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Connect",
+        "description": "Where to send the browser to allow access. 409 provider_unavailable without keys.",
+        "operationId": "connect_me_mailbox_connect__provider__post",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "google",
+                "microsoft",
+                "test"
+              ],
+              "type": "string",
+              "title": "Provider"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectUrl"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/mailbox/test": {
+      "post": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Connect Test",
+        "description": "Local development only: a mailbox that delivers to Mailpit.",
+        "operationId": "connect_test_me_mailbox_test_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/email-templates": {
+      "get": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Templates",
+        "operationId": "templates_email_templates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EmailTemplate"
+                  },
+                  "type": "array",
+                  "title": "Response Templates Email Templates Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Create Template",
+        "operationId": "create_template_email_templates_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailTemplateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailTemplate"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/email-templates/{template_id}": {
+      "put": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Update Template",
+        "description": "409 in_use: a sequence uses it, so it can't become private.",
+        "operationId": "update_template_email_templates__template_id__put",
+        "parameters": [
+          {
+            "name": "template_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Template Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailTemplateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailTemplate"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Delete Template",
+        "description": "409 in_use while a sequence uses it.",
+        "operationId": "delete_template_email_templates__template_id__delete",
+        "parameters": [
+          {
+            "name": "template_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Template Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sequences": {
+      "get": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Sequences",
+        "operationId": "sequences_sequences_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Sequence"
+                  },
+                  "type": "array",
+                  "title": "Response Sequences Sequences Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Create Sequence",
+        "description": "409 template_not_shared: steps use shared templates only.",
+        "operationId": "create_sequence_sequences_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SequenceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sequence"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sequences/{sequence_id}": {
+      "put": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Update Sequence",
+        "operationId": "update_sequence_sequences__sequence_id__put",
+        "parameters": [
+          {
+            "name": "sequence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sequence Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SequenceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sequence"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Delete Sequence",
+        "description": "409 in_use once anyone was in it: turn it off instead.",
+        "operationId": "delete_sequence_sequences__sequence_id__delete",
+        "parameters": [
+          {
+            "name": "sequence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sequence Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{candidate_id}/emails": {
+      "get": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Email Context",
+        "operationId": "email_context_candidates__candidate_id__emails_get",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailContext"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Send",
+        "description": "Sends now. 409 with why it can't: no_mailbox, mailbox_expired, no_email, suppressed,\nrecently_contacted, not_in_pipeline or send_failed.",
+        "operationId": "send_candidates__candidate_id__emails_post",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{candidate_id}/emails/draft": {
+      "post": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Draft",
+        "description": "A template filled in for this candidate.",
+        "operationId": "draft_candidates__candidate_id__emails_draft_post",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailDraftIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailDraft"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{candidate_id}/sequences": {
+      "post": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Enroll",
+        "description": "409 as for sending, or already_enrolled, sequence_inactive, needs_job.",
+        "operationId": "enroll_candidates__candidate_id__sequences_post",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Enrollment"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sequence-enrollments/{enrollment_id}/stop": {
+      "post": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Stop",
+        "operationId": "stop_sequence_enrollments__enrollment_id__stop_post",
+        "parameters": [
+          {
+            "name": "enrollment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Enrollment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Enrollment"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/contact-rule": {
+      "get": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Contact Rule",
+        "operationId": "contact_rule_settings_contact_rule_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactRule"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Set Contact Rule",
+        "description": "Workspace admins (users.manage).",
+        "operationId": "set_contact_rule_settings_contact_rule_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactRule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactRule"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -8179,6 +8903,13 @@
             },
             "type": "array",
             "title": "Applications"
+          },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "type": "array",
+            "title": "Emails"
           }
         },
         "type": "object",
@@ -8187,7 +8918,8 @@
           "candidate",
           "jobs",
           "notes",
-          "applications"
+          "applications",
+          "emails"
         ],
         "title": "CandidateExport",
         "description": "Everything the workspace holds on one person (a subject access request)."
@@ -8473,7 +9205,8 @@
               "quota_80",
               "quota_100",
               "new_applicant",
-              "candidate_clash"
+              "candidate_clash",
+              "candidate_replied"
             ],
             "title": "Type"
           },
@@ -8524,6 +9257,19 @@
         "title": "Clash",
         "description": "Another job a candidate is active in, and who runs it (PRD \u00a76.8)."
       },
+      "ConnectUrl": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "ConnectUrl"
+      },
       "Contact": {
         "properties": {
           "kind": {
@@ -8545,6 +9291,31 @@
           "value"
         ],
         "title": "Contact"
+      },
+      "ContactRule": {
+        "properties": {
+          "rule": {
+            "type": "string",
+            "enum": [
+              "warn",
+              "block"
+            ],
+            "title": "Rule"
+          },
+          "days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule",
+          "days"
+        ],
+        "title": "ContactRule",
+        "description": "PRD \u00a76.8: warn, or block outreach for `days` after someone else's last email."
       },
       "CoverageItem": {
         "properties": {
@@ -8950,6 +9721,160 @@
         ],
         "title": "EducationRow"
       },
+      "EmailContext": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "type": "array",
+            "title": "Messages"
+          },
+          "enrollments": {
+            "items": {
+              "$ref": "#/components/schemas/Enrollment"
+            },
+            "type": "array",
+            "title": "Enrollments"
+          },
+          "can_send": {
+            "type": "boolean",
+            "title": "Can Send"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "no_permission",
+                  "not_in_pipeline",
+                  "no_mailbox",
+                  "mailbox_expired",
+                  "no_email",
+                  "suppressed",
+                  "recently_contacted"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "recent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecentContact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule": {
+            "type": "string",
+            "enum": [
+              "warn",
+              "block"
+            ],
+            "title": "Rule"
+          },
+          "block_days": {
+            "type": "integer",
+            "title": "Block Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "messages",
+          "enrollments",
+          "can_send",
+          "reason",
+          "recent",
+          "rule",
+          "block_days"
+        ],
+        "title": "EmailContext",
+        "description": "The candidate's emails, and whether the member can write to them now."
+      },
+      "EmailDraft": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "body"
+        ],
+        "title": "EmailDraft"
+      },
+      "EmailDraftIn": {
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Template Id"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "template_id"
+        ],
+        "title": "EmailDraftIn"
+      },
+      "EmailIn": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Body"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "body"
+        ],
+        "title": "EmailIn"
+      },
       "EmailOnly": {
         "properties": {
           "email": {
@@ -8963,6 +9888,220 @@
           "email"
         ],
         "title": "EmailOnly"
+      },
+      "EmailTemplate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Body"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "tenant",
+              "private"
+            ],
+            "title": "Visibility",
+            "default": "private"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "owner_name": {
+            "type": "string",
+            "title": "Owner Name"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "subject",
+          "body",
+          "id",
+          "owner_name",
+          "can_edit",
+          "updated_at"
+        ],
+        "title": "EmailTemplate"
+      },
+      "EmailTemplateIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Body"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "tenant",
+              "private"
+            ],
+            "title": "Visibility",
+            "default": "private"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "subject",
+          "body"
+        ],
+        "title": "EmailTemplateIn"
+      },
+      "EnrollIn": {
+        "properties": {
+          "sequence_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sequence Id"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sequence_id"
+        ],
+        "title": "EnrollIn"
+      },
+      "Enrollment": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "sequence_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sequence Id"
+          },
+          "sequence_name": {
+            "type": "string",
+            "title": "Sequence Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "completed",
+              "stopped_reply",
+              "stopped_manual",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "next_step_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step Position"
+          },
+          "steps": {
+            "type": "integer",
+            "title": "Steps"
+          },
+          "next_send_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Send At"
+          },
+          "enrolled_by_name": {
+            "type": "string",
+            "title": "Enrolled By Name"
+          },
+          "job_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Title"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "sequence_id",
+          "sequence_name",
+          "status",
+          "next_step_position",
+          "steps",
+          "next_send_at",
+          "enrolled_by_name",
+          "job_title",
+          "created_at"
+        ],
+        "title": "Enrollment"
       },
       "Estimate": {
         "properties": {
@@ -11706,6 +12845,71 @@
         ],
         "title": "LinkToken"
       },
+      "Mailbox": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "google",
+              "microsoft",
+              "test"
+            ],
+            "title": "Provider"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "expired",
+              "revoked"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "email",
+          "status"
+        ],
+        "title": "Mailbox"
+      },
+      "MailboxStatus": {
+        "properties": {
+          "mailbox": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mailbox"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "providers": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "google",
+                "microsoft",
+                "test"
+              ]
+            },
+            "type": "array",
+            "title": "Providers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mailbox",
+          "providers"
+        ],
+        "title": "MailboxStatus"
+      },
       "MappingIn": {
         "properties": {
           "mapping": {
@@ -12194,6 +13398,119 @@
         "title": "MemberUpdate",
         "description": "Only the fields sent change; send place_id or timezone as null to clear it."
       },
+      "Message": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "outbound",
+              "inbound"
+            ],
+            "title": "Direction"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "sent",
+              "failed",
+              "received"
+            ],
+            "title": "Status"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "body_preview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Preview"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "sender_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Name"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "job_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Title"
+          },
+          "sequence_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "direction",
+          "status",
+          "subject",
+          "body_preview",
+          "at",
+          "sender_name",
+          "job_id",
+          "job_title",
+          "sequence_name"
+        ],
+        "title": "Message"
+      },
       "MoveIn": {
         "properties": {
           "stage_id": {
@@ -12568,7 +13885,8 @@
               "quota_80",
               "quota_100",
               "new_applicant",
-              "candidate_clash"
+              "candidate_clash",
+              "candidate_replied"
             ],
             "title": "Type"
           },
@@ -13865,6 +15183,30 @@
         "type": "object",
         "title": "ReadIn"
       },
+      "RecentContact": {
+        "properties": {
+          "by_name": {
+            "type": "string",
+            "title": "By Name"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "mine": {
+            "type": "boolean",
+            "title": "Mine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "by_name",
+          "at",
+          "mine"
+        ],
+        "title": "RecentContact"
+      },
       "ReferralLink": {
         "properties": {
           "path": {
@@ -14595,6 +15937,83 @@
         ],
         "title": "ScoredEntry"
       },
+      "Sequence": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "owner_name": {
+            "type": "string",
+            "title": "Owner Name"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "running": {
+            "type": "integer",
+            "title": "Running"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "active",
+          "owner_name",
+          "can_edit",
+          "steps",
+          "running"
+        ],
+        "title": "Sequence"
+      },
+      "SequenceIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "default": true
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepIn"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Steps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "steps"
+        ],
+        "title": "SequenceIn"
+      },
       "SharedBankAccess": {
         "properties": {
           "shared_bank_access": {
@@ -15279,6 +16698,58 @@
           "category"
         ],
         "title": "StatusIn"
+      },
+      "Step": {
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Template Id"
+          },
+          "delay_days": {
+            "type": "integer",
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Delay Days"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "template_name": {
+            "type": "string",
+            "title": "Template Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "template_id",
+          "delay_days",
+          "position",
+          "template_name"
+        ],
+        "title": "Step"
+      },
+      "StepIn": {
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Template Id"
+          },
+          "delay_days": {
+            "type": "integer",
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Delay Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "template_id",
+          "delay_days"
+        ],
+        "title": "StepIn"
       },
       "SwitchWorkspace": {
         "properties": {
