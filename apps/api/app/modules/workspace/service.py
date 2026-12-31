@@ -826,6 +826,36 @@ def move(s: Session, current: CurrentSession, entry_id: UUID, body: MoveIn) -> P
     return PipelineEntry(**_entry(s, " WHERE id = :id", {"id": entry_id})._mapping)
 
 
+_CATEGORY_ORDER = ("not_started", "in_progress", "completed")
+
+
+def advance_status(s: Session, entry_id: UUID, category: str, note: str) -> bool:
+    """Set the entry's status, inside its current stage, to the first one of this category
+    (the candidate portal: a step done). Never moves backwards, never changes the stage, and
+    does nothing when the stage has no such status. Recorded as a move by nobody."""
+    e = s.execute(text(
+        "SELECT e.id, e.tenant_id, e.stage_id, e.status_id, su.category FROM"
+        " workspace.pipeline_entries e JOIN workspace.statuses su ON su.id = e.status_id"
+        " WHERE e.id = :id FOR UPDATE OF e"), {"id": entry_id}).first()
+    if e is None or e.category not in _CATEGORY_ORDER \
+            or _CATEGORY_ORDER.index(category) <= _CATEGORY_ORDER.index(e.category):
+        return False
+    to = s.execute(text("SELECT id FROM workspace.statuses WHERE stage_id = :st"
+                        " AND category = :c ORDER BY position LIMIT 1"),
+                   {"st": e.stage_id, "c": category}).scalar()
+    if to is None:
+        return False
+    s.execute(text("UPDATE workspace.pipeline_entries SET status_id = :su,"
+                   " last_activity_at = now() WHERE id = :id"), {"su": to, "id": entry_id})
+    s.execute(text(
+        "INSERT INTO workspace.stage_moves (tenant_id, pipeline_entry_id, from_stage_id,"
+        " from_status_id, to_stage_id, to_status_id, moved_by, note)"
+        " VALUES (:t, :e, :st, :fsu, :st, :su, NULL, :n)"),
+        {"t": e.tenant_id, "e": entry_id, "st": e.stage_id, "fsu": e.status_id, "su": to,
+         "n": note})
+    return True
+
+
 def candidate_entries(s: Session, current: CurrentSession,
                       candidate_id: UUID) -> list[CandidateEntry]:
     """The candidate's jobs that the member can see."""

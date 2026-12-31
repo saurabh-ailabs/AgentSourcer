@@ -1,9 +1,12 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse
+from pydantic import ValidationError
 
 from app.api.deps import Current
+from app.core import files
 from app.core.config import settings
 from app.modules.comms import service as comms
 from app.modules.comms.schemas import (
@@ -25,6 +28,12 @@ from app.modules.comms.schemas import (
     InterviewOutcome,
     MailboxStatus,
     Message,
+    PortalContext,
+    PortalDetailsIn,
+    PortalInvite,
+    PortalInviteIn,
+    PortalSlotPick,
+    PortalView,
     Provider,
     Sequence,
     SequenceIn,
@@ -32,6 +41,8 @@ from app.modules.comms.schemas import (
 from app.modules.identity.service import Conflict, Forbidden
 
 router = APIRouter(tags=["comms"])
+# The candidate portal: no session (the link is the key), so no CSRF check either.
+public = APIRouter(tags=["portal-public"])
 
 
 @router.get("/me/mailbox")
@@ -188,3 +199,58 @@ def cancel_interview(interview_id: UUID, current: Current) -> Interview:
 @router.post("/interviews/{interview_id}/outcome")
 def interview_outcome(interview_id: UUID, body: InterviewOutcome, current: Current) -> Interview:
     return comms.interview_outcome(current, interview_id, body)
+
+
+@router.get("/candidates/{candidate_id}/portal")
+def portal_context(candidate_id: UUID, current: Current) -> PortalContext:
+    return comms.portal_context(current, candidate_id)
+
+
+@router.post("/candidates/{candidate_id}/portal", status_code=201)
+def send_portal_invite(candidate_id: UUID, body: PortalInviteIn, current: Current) -> PortalInvite:
+    """Emails the link from the member's mailbox; it replaces any earlier link for that job.
+    409 as for an email, or no_calendar, meeting_unavailable, unknown_interviewer,
+    slot_in_past."""
+    return comms.send_portal_invite(current, candidate_id, body)
+
+
+@router.post("/portal-invites/{invite_id}/revoke")
+def revoke_portal_invite(invite_id: UUID, current: Current) -> PortalInvite:
+    return comms.revoke_portal_invite(current, invite_id)
+
+
+def _ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return (request.headers.get("cf-connecting-ip") or forwarded
+            or (request.client.host if request.client else "unknown"))
+
+
+@public.get("/public/portal/{token}")
+def portal_view(token: str) -> PortalView:
+    """404 for an unknown link; an expired or withdrawn one comes back with that state."""
+    return comms.portal_view(token)
+
+
+@public.post("/public/portal/{token}/details")
+def portal_details(token: str, request: Request,
+                   data: Annotated[str, Form(description="PortalDetailsIn as JSON")],
+                   resume: UploadFile | None = None) -> PortalView:
+    try:
+        body = PortalDetailsIn.model_validate_json(data)
+    except ValidationError as e:
+        raise HTTPException(422, e.errors(include_url=False, include_context=False)) from None
+    file = None
+    if resume is not None and resume.filename:
+        file = (resume.filename, resume.content_type or "",
+                resume.file.read(files.MAX_BYTES["resume"] + 1))
+    return comms.portal_details(token, body, file, _ip(request))
+
+
+@public.post("/public/portal/{token}/assessment")
+def portal_assessment_done(token: str, request: Request) -> PortalView:
+    return comms.portal_assessment_done(token, _ip(request))
+
+
+@public.post("/public/portal/{token}/slot")
+def portal_pick(token: str, body: PortalSlotPick, request: Request) -> PortalView:
+    return comms.portal_pick(token, body.slot_id, _ip(request))

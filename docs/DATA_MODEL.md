@@ -401,7 +401,7 @@ bank.candidate_changes                          -- old and new value of every fi
   id PK · tenant_id · candidate_id (FK tenant) · field CHECK(full_name, current_title,
   current_company, location, experience, email, phone, link)
   old_value? · new_value? text · old_encrypted? · new_encrypted? bytea · key_id?   -- email/phone encrypted only
-  source CHECK(excel, manual) · source_ref? (the import row; undo reverts by it)
+  source CHECK(excel, manual, resume, portal) · source_ref? (the import row; undo reverts by it)
   changed_by · changed_at · reverted_at?
   IX (tenant_id, candidate_id, changed_at DESC) · IX (source_ref)
 
@@ -666,8 +666,17 @@ comms.interviews                                -- booked on the organiser's cal
   IX (tenant_id, candidate_id, starts_at desc) · IX (tenant_id, starts_at) WHERE status = 'scheduled'
   -- candidate and pipeline entry FKs ON DELETE CASCADE; Meet comes from a Google mailbox, Teams from Microsoft
 
-comms.portal_tokens                             -- candidate self-service portal (§15)
-  id PK · tenant_id · candidate_id · pipeline_entry_id? · token_hash U · purpose · expires_at · used_at?
+comms.portal_invites                            -- candidate self-service portal (§15): one emailed link
+  id PK · tenant_id · candidate_id · job_id · pipeline_entry_id · created_by · token_hash U (sha256)
+  expires_at (14 days) · revoked_at? · opened_at? · completed_at? · created_at
+  ask_details bool · details_at? · consent_version? (hash of the notice they agreed to)
+  assessment_name? · assessment_url? · assessment_at?   -- a pasted link; they say when they've finished
+  slot_minutes? · slot_interviewer_ids uuid[] · slot_meeting? · slot_location? · slot_notes? · interview_id? (FK SET NULL)
+  CHECK at least one step · U (tenant_id, pipeline_entry_id) WHERE revoked_at IS NULL
+  -- candidate and pipeline entry FKs ON DELETE CASCADE; a new invite revokes the old one
+  -- the token starts with the tenant id (hex), then 24 random bytes; only its hash is stored
+comms.portal_slots          id PK · tenant_id · invite_id (FK CASCADE) · starts_at · U (invite_id, starts_at)
+                            -- 1–6 times the recruiter offers; the pick books on the inviter's calendar
 
 comms.assessments                               -- external assessment tools (§15)
   id PK · tenant_id · pipeline_entry_id · provider · external_id · status · score? · report_url? · updated_at
@@ -749,6 +758,7 @@ Event and tenant dashboards add these up over `workspace.event_jobs` and BU/team
 | Notes, scorecards, messages | `workspace.notes`, `workspace.scorecards`, `comms.messages` | RLS | Delete |
 | Sequence enrollments | `comms.sequence_enrollments` | RLS | Deleted with the candidate (cascade) |
 | Interviews (title, time, notes) | `comms.interviews` | RLS; included in the export | Deleted with the candidate (cascade); the events stay in the organisers' calendars |
+| Portal invites (link hash, consent version, step times) | `comms.portal_invites`, `comms.portal_slots` | RLS; only the link's hash is stored; included in the export | Deleted with the candidate (cascade) |
 | Connected mailbox (address, OAuth tokens) | `comms.mailbox_connections` | Tokens encrypted (AES-256-GCM); cleared on disconnect | Disconnect: status revoked, tokens cleared |
 | Applications and answers | `careers.applications` | RLS; included in the export | Delete |
 | Notifications about a candidate | `notifications.notifications.payload` | RLS; ids only (names looked up when shown) | Delete the rows that name the candidate |
@@ -808,7 +818,7 @@ The `compliance` module runs each delete through the owning module's service (Ar
 
 **A.4 Job statuses:** `draft`, `open`, `on_hold`, `closed_filled`, `closed_cancelled`.
 
-**A.5 Notification types (§5.7):** `run_finished`, `import_finished`, `mention`, `candidate_moved`, `sla_breached`, `quota_80`, `quota_100`, `new_applicant`, `candidate_clash`, `candidate_replied`.
+**A.5 Notification types (§5.7):** `run_finished`, `import_finished`, `mention`, `candidate_moved`, `sla_breached`, `quota_80`, `quota_100`, `new_applicant`, `candidate_clash`, `candidate_replied`, `portal_step`.
 
 **A.6 Permissions** (stored in `identity.roles.permissions`; defaults follow the table in PRD §3.2):
 

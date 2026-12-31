@@ -7414,6 +7414,333 @@
         }
       }
     },
+    "/candidates/{candidate_id}/portal": {
+      "get": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Portal Context",
+        "operationId": "portal_context_candidates__candidate_id__portal_get",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalContext"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Send Portal Invite",
+        "description": "Emails the link from the member's mailbox; it replaces any earlier link for that job.\n409 as for an email, or no_calendar, meeting_unavailable, unknown_interviewer,\nslot_in_past.",
+        "operationId": "send_portal_invite_candidates__candidate_id__portal_post",
+        "parameters": [
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalInviteIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalInvite"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/portal-invites/{invite_id}/revoke": {
+      "post": {
+        "tags": [
+          "comms"
+        ],
+        "summary": "Revoke Portal Invite",
+        "operationId": "revoke_portal_invite_portal_invites__invite_id__revoke_post",
+        "parameters": [
+          {
+            "name": "invite_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invite Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalInvite"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/portal/{token}": {
+      "get": {
+        "tags": [
+          "portal-public"
+        ],
+        "summary": "Portal View",
+        "description": "404 for an unknown link; an expired or withdrawn one comes back with that state.",
+        "operationId": "portal_view_public_portal__token__get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/portal/{token}/details": {
+      "post": {
+        "tags": [
+          "portal-public"
+        ],
+        "summary": "Portal Details",
+        "operationId": "portal_details_public_portal__token__details_post",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_portal_details_public_portal__token__details_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/portal/{token}/assessment": {
+      "post": {
+        "tags": [
+          "portal-public"
+        ],
+        "summary": "Portal Assessment Done",
+        "operationId": "portal_assessment_done_public_portal__token__assessment_post",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/portal/{token}/slot": {
+      "post": {
+        "tags": [
+          "portal-public"
+        ],
+        "summary": "Portal Pick",
+        "operationId": "portal_pick_public_portal__token__slot_post",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalSlotPick"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -8446,6 +8773,33 @@
         ],
         "title": "Body_apply_public_careers__slug__jobs__job_slug__apply_post"
       },
+      "Body_portal_details_public_portal__token__details_post": {
+        "properties": {
+          "data": {
+            "type": "string",
+            "title": "Data",
+            "description": "PortalDetailsIn as JSON"
+          },
+          "resume": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Body_portal_details_public_portal__token__details_post"
+      },
       "Breakdown": {
         "properties": {
           "id": {
@@ -9280,6 +9634,13 @@
             },
             "type": "array",
             "title": "Interviews"
+          },
+          "portal_invites": {
+            "items": {
+              "$ref": "#/components/schemas/PortalInvite"
+            },
+            "type": "array",
+            "title": "Portal Invites"
           }
         },
         "type": "object",
@@ -9290,7 +9651,8 @@
           "notes",
           "applications",
           "emails",
-          "interviews"
+          "interviews",
+          "portal_invites"
         ],
         "title": "CandidateExport",
         "description": "Everything the workspace holds on one person (a subject access request)."
@@ -9525,7 +9887,8 @@
             "enum": [
               "excel",
               "manual",
-              "resume"
+              "resume",
+              "portal"
             ],
             "title": "Source"
           },
@@ -9577,7 +9940,8 @@
               "quota_100",
               "new_applicant",
               "candidate_clash",
-              "candidate_replied"
+              "candidate_replied",
+              "portal_step"
             ],
             "title": "Type"
           },
@@ -14528,7 +14892,8 @@
               "quota_100",
               "new_applicant",
               "candidate_clash",
-              "candidate_replied"
+              "candidate_replied",
+              "portal_step"
             ],
             "title": "Type"
           },
@@ -15086,6 +15451,486 @@
         ],
         "title": "PoolRemoveIn"
       },
+      "PortalContext": {
+        "properties": {
+          "invites": {
+            "items": {
+              "$ref": "#/components/schemas/PortalInvite"
+            },
+            "type": "array",
+            "title": "Invites"
+          },
+          "can_invite": {
+            "type": "boolean",
+            "title": "Can Invite"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "no_permission",
+                  "not_in_pipeline",
+                  "no_mailbox",
+                  "mailbox_expired",
+                  "no_email",
+                  "suppressed",
+                  "recently_contacted"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "meetings": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "google_meet",
+                "teams",
+                "link",
+                "in_person",
+                "phone"
+              ]
+            },
+            "type": "array",
+            "title": "Meetings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invites",
+          "can_invite",
+          "reason",
+          "meetings"
+        ],
+        "title": "PortalContext"
+      },
+      "PortalInvite": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "job_title": {
+            "type": "string",
+            "title": "Job Title"
+          },
+          "sent_by_name": {
+            "type": "string",
+            "title": "Sent By Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "completed",
+              "expired",
+              "revoked"
+            ],
+            "title": "State"
+          },
+          "opened_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened At"
+          },
+          "ask_details": {
+            "type": "boolean",
+            "title": "Ask Details"
+          },
+          "details_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details At"
+          },
+          "consent_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Version"
+          },
+          "assessment_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment Name"
+          },
+          "assessment_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment Url"
+          },
+          "assessment_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment At"
+          },
+          "slot_times": {
+            "items": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "type": "array",
+            "title": "Slot Times"
+          },
+          "slot_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Minutes"
+          },
+          "interview_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Id"
+          },
+          "picked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picked At"
+          },
+          "can_revoke": {
+            "type": "boolean",
+            "title": "Can Revoke"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "job_id",
+          "job_title",
+          "sent_by_name",
+          "created_at",
+          "expires_at",
+          "state",
+          "opened_at",
+          "ask_details",
+          "details_at",
+          "consent_version",
+          "assessment_name",
+          "assessment_url",
+          "assessment_at",
+          "slot_times",
+          "slot_minutes",
+          "interview_id",
+          "picked_at",
+          "can_revoke"
+        ],
+        "title": "PortalInvite",
+        "description": "What the recruiter sees of an invite."
+      },
+      "PortalInviteIn": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Job Id"
+          },
+          "ask_details": {
+            "type": "boolean",
+            "title": "Ask Details",
+            "default": true
+          },
+          "assessment_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment Name"
+          },
+          "assessment_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "pattern": "^https://\\S+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment Url"
+          },
+          "slots": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalSlotsIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Message",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id"
+        ],
+        "title": "PortalInviteIn"
+      },
+      "PortalSlotPick": {
+        "properties": {
+          "slot_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Slot Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slot_id"
+        ],
+        "title": "PortalSlotPick"
+      },
+      "PortalSlotsIn": {
+        "properties": {
+          "times": {
+            "items": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Times"
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "maximum": 480.0,
+            "minimum": 15.0,
+            "title": "Duration Minutes"
+          },
+          "interviewer_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Interviewer Ids"
+          },
+          "meeting": {
+            "type": "string",
+            "enum": [
+              "google_meet",
+              "teams",
+              "link",
+              "in_person",
+              "phone"
+            ],
+            "title": "Meeting"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 5000,
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "times",
+          "duration_minutes",
+          "meeting"
+        ],
+        "title": "PortalSlotsIn",
+        "description": "Times offered for the candidate to pick from; the one they pick books like any\ninterview, on the inviter's calendar."
+      },
+      "PortalView": {
+        "properties": {
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "job_title": {
+            "type": "string",
+            "title": "Job Title"
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "completed",
+              "expired",
+              "revoked"
+            ],
+            "title": "State"
+          },
+          "privacy_notice_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Notice Url"
+          },
+          "ai_notice_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Notice Text"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicAssessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "interview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicInterview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "job_title",
+          "first_name",
+          "expires_at",
+          "state",
+          "privacy_notice_url",
+          "ai_notice_text",
+          "details",
+          "assessment",
+          "interview"
+        ],
+        "title": "PortalView"
+      },
       "Posting": {
         "properties": {
           "is_public": {
@@ -15518,6 +16363,159 @@
         ],
         "title": "ProfileUpdate"
       },
+      "PublicAssessment": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "done": {
+            "type": "boolean",
+            "title": "Done"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "url",
+          "done"
+        ],
+        "title": "PublicAssessment"
+      },
+      "PublicBooked": {
+        "properties": {
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "meeting": {
+            "type": "string",
+            "enum": [
+              "google_meet",
+              "teams",
+              "link",
+              "in_person",
+              "phone"
+            ],
+            "title": "Meeting"
+          },
+          "where": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Where"
+          }
+        },
+        "type": "object",
+        "required": [
+          "starts_at",
+          "ends_at",
+          "meeting",
+          "where"
+        ],
+        "title": "PublicBooked"
+      },
+      "PublicDetails": {
+        "properties": {
+          "done": {
+            "type": "boolean",
+            "title": "Done"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "current_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Title"
+          },
+          "current_company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Company"
+          }
+        },
+        "type": "object",
+        "required": [
+          "done",
+          "full_name",
+          "current_title",
+          "current_company"
+        ],
+        "title": "PublicDetails"
+      },
+      "PublicInterview": {
+        "properties": {
+          "meeting": {
+            "type": "string",
+            "enum": [
+              "google_meet",
+              "teams",
+              "link",
+              "in_person",
+              "phone"
+            ],
+            "title": "Meeting"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/PublicSlot"
+            },
+            "type": "array",
+            "title": "Slots"
+          },
+          "booked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicBooked"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "meeting",
+          "minutes",
+          "slots",
+          "booked"
+        ],
+        "title": "PublicInterview"
+      },
       "PublicJob": {
         "properties": {
           "slug": {
@@ -15795,6 +16793,32 @@
           "jobs"
         ],
         "title": "PublicPage"
+      },
+      "PublicSlot": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "PublicSlot"
       },
       "Question": {
         "properties": {
