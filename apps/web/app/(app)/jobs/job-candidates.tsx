@@ -20,6 +20,7 @@ import { api } from "@/lib/api";
 import { ImportPanel } from "../candidates/import-panel";
 import { AddCandidateSheet } from "./add-candidate-sheet";
 import { ExplainSheet } from "./explain-sheet";
+import { JobBoard } from "./job-board";
 import { ResumeUploads, type UploadHandle } from "./resume-uploads";
 
 type Job = Schemas["Job"];
@@ -27,8 +28,8 @@ type Entry = Schemas["JobCandidate"];
 type Stage = Job["process"]["stages"][number];
 
 // A job's candidates as a table or a board (one column per stage), switched in place. Moving
-// someone is one Move button (a sheet with stage and status), so it works by tap and keyboard;
-// drag-and-drop on the board comes later.
+// someone: drag a card to another column on the board, or the Move button (a sheet with stage
+// and status), which works by tap and keyboard.
 export function JobCandidates({
   job,
   entries,
@@ -75,11 +76,17 @@ export function JobCandidates({
   const day = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
 
   async function move(e: Entry, stageId: string, statusId: string | null, undo = true) {
+    // Shown in the new stage at once (a dropped card stays where it was dropped); put back if refused.
+    const status = statusId ?? stage(stageId)?.statuses.find((x) => x.is_default)?.id ?? e.status_id;
+    setEntries((all) => all.map((x) => (x.id === e.id ? { ...x, stage_id: stageId, status_id: status } : x)));
     const { data, response } = await api.PATCH("/pipeline-entries/{entry_id}", {
       params: { path: { entry_id: e.id } },
       body: { stage_id: stageId, status_id: statusId },
     });
-    if (!data) return toast.error(t(response.status === 409 ? "errors.invalid_stage" : "errors.generic"));
+    if (!data) {
+      setEntries((all) => all.map((x) => (x.id === e.id ? e : x)));
+      return toast.error(t(response.status === 409 ? "errors.invalid_stage" : "errors.generic"));
+    }
     setEntries((all) => all.map((x) => (x.id === e.id ? data : x)));
     if (undo)
       toast.success(t("moved", { name: e.candidate.full_name, stage: stage(data.stage_id)?.name ?? "" }), {
@@ -261,42 +268,32 @@ export function JobCandidates({
           })}
         </DataTable>
       ) : (
-        // Columns scroll sideways on narrow screens; Move on each card is the tap way to change stage.
-        <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
-          {stages.map((s) => {
-            const here = shown.filter((e) => e.stage_id === s.id);
-            return (
-              <section key={s.id} aria-label={s.name} className="flex w-72 shrink-0 snap-start flex-col gap-2 rounded-lg bg-surface-subtle p-2">
-                <h3 className="flex items-center justify-between gap-2 px-1 py-1 text-sm font-medium">
-                  <StageChip name={s.name} color={s.color} />
-                  <span className="text-sm tabular-nums text-muted-foreground">{here.length}</span>
-                </h3>
-                <ul className="grid gap-2">
-                  {here.map((e) => (
-                    <li key={e.id} className="relative grid gap-2 rounded-md border bg-surface p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <RowLink href={`/candidates/${e.candidate_id}`}>{e.candidate.full_name}</RowLink>
-                          {where(e) && <p className="mt-0.5 text-sm break-words text-muted-foreground">{where(e)}</p>}
-                          {e.clashes.length > 0 && (
-                            <span className="mt-1 flex">
-                              <ClashBadge clashes={e.clashes} />
-                            </span>
-                          )}
-                        </div>
-                        <MatchScore match={e.match} className="shrink-0" />
-                      </div>
-                      <div className="relative z-1 flex items-center justify-between gap-2">
-                        <span className="text-sm text-muted-foreground">{statusName(e)}</span>
-                        {moveButton(e)}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
+        <JobBoard
+          stages={stages}
+          entries={shown}
+          canDrag={canMove && open}
+          onDrop={(e, stageId) => void move(e, stageId, null)}
+          card={(e) => (
+            <>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <RowLink href={`/candidates/${e.candidate_id}`}>{e.candidate.full_name}</RowLink>
+                  {where(e) && <p className="mt-0.5 text-sm break-words text-muted-foreground">{where(e)}</p>}
+                  {e.clashes.length > 0 && (
+                    <span className="mt-1 flex">
+                      <ClashBadge clashes={e.clashes} />
+                    </span>
+                  )}
+                </div>
+                <MatchScore match={e.match} className="shrink-0" />
+              </div>
+              <div className="relative z-1 flex items-center justify-between gap-2">
+                <span className="text-sm text-muted-foreground">{statusName(e)}</span>
+                {moveButton(e)}
+              </div>
+            </>
+          )}
+        />
       )}
       {moving && (
         <MoveSheet
