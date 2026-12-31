@@ -261,8 +261,8 @@ def estimate(tenant_id: UUID, n: int) -> Estimate:
 
 
 _RUN = ("SELECT r.id, r.job_id, r.status, r.current_step, r.stage_counts, r.requested_count,"
-        " r.depth, r.ai_used, r.parent_run_id, r.started_by, r.created_at, r.finished_at"
-        " FROM sourcing.runs r")
+        " r.depth, r.connectors, r.ai_used, r.parent_run_id, r.started_by, r.created_at,"
+        " r.finished_at FROM sourcing.runs r")
 
 
 def _runs(s: Session, where: str, params: dict[str, Any]) -> list[Run]:
@@ -270,7 +270,8 @@ def _runs(s: Session, where: str, params: dict[str, Any]) -> list[Run]:
     names = identity.names(s, list({r.started_by for r in rows if r.started_by}))
     return [Run(id=r.id, job_id=r.job_id, status=r.status, current_step=r.current_step,
                 stage_counts=r.stage_counts, requested_count=r.requested_count, depth=r.depth,
-                ai_used=r.ai_used, parent_run_id=r.parent_run_id,
+                sources=[k for k in r.connectors if k != "bank"], ai_used=r.ai_used,
+                parent_run_id=r.parent_run_id,
                 started_by_name=names.get(r.started_by, ""), created_at=r.created_at,
                 finished_at=r.finished_at) for r in rows]
 
@@ -313,9 +314,17 @@ def overview(current: CurrentSession, job_id: UUID) -> SourcingView:
     cost = estimate(tenant_id, 50)
     if not identity.is_platform_admin(current.user_id):  # cost is the platform owner's business
         cost = cost.model_copy(update={"cost_usd": None, "tokens": None})
-    return SourcingView(brief=brief_of(job), estimate=cost, runs=runs,
+    brief = brief_of(job)
+    return SourcingView(brief=brief, estimate=cost, runs=runs,
+                        sources=connectors.choices(tenant_id, _countries(brief), brief.title),
                         can_run=identity.has_permission(current, "sourcing.run")
                         and not job.status.startswith("closed"))
+
+
+def _countries(b: Brief) -> list[str]:
+    """The countries of the job's places, in order."""
+    coords = taxonomy.place_coords([x.place_id for x in b.locations])
+    return list(dict.fromkeys(c.country_code for c in coords.values()))
 
 
 def start_run(current: CurrentSession, job_id: UUID, body: RunIn,
@@ -331,6 +340,12 @@ def start_run(current: CurrentSession, job_id: UUID, body: RunIn,
                           " AND status IN ('queued', 'running')"), {"j": job_id}).first():
             raise Conflict("run_active")
         brief_id, _ = _save_brief(s, current, job)
+        chosen: list[str] = []
+        if body.depth != "bank":
+            b = brief_of(job)
+            chosen = list(body.sources) if body.sources is not None else [
+                c.key for c in connectors.choices(tenant_id, _countries(b), b.title)
+                if c.recommended and c.needs is None]
         run_id = uuid7()
         s.execute(text(
             "INSERT INTO sourcing.runs (id, tenant_id, job_id, brief_id, depth, requested_count,"
@@ -339,7 +354,7 @@ def start_run(current: CurrentSession, job_id: UUID, body: RunIn,
             {"id": run_id, "t": tenant_id, "j": job_id, "b": brief_id, "n": body.requested_count,
              "cost": estimate(tenant_id, body.requested_count).cost_usd, "u": current.user_id,
              "parent": parent, "depth": body.depth,
-             "conns": ["bank"] + (connectors.KEYS if body.depth != "bank" else [])})
+             "conns": ["bank", *chosen]})
         identity.audit(s, current, "sourcing.run_started", "job", job_id,
                        {"run_id": str(run_id), "requested": str(body.requested_count),
                         "continues": str(parent) if parent else ""})
@@ -381,7 +396,9 @@ def find_more(current: CurrentSession, run_id: UUID) -> Run:
     if run.status != "completed" or latest != run.id:
         raise Conflict("not_latest_run")
     return start_run(current, run.job_id,
-                     RunIn(requested_count=run.requested_count, depth=run.depth), run.id)
+                     RunIn.model_validate({"requested_count": run.requested_count,
+                                           "depth": run.depth, "sources": run.sources
+                                           if run.depth != "bank" else None}), run.id)
 
 
 def _chain(s: Session, run_id: UUID) -> list[UUID]:
@@ -610,7 +627,7 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
     with tenant_session(tenant_id) as s:
         r = s.execute(text(
             "SELECT r.job_id, r.status, r.requested_count, r.parent_run_id, r.depth,"
-            " r.started_by, b.content"
+            " r.connectors, r.started_by, b.content"
             " FROM sourcing.runs r"
             " JOIN sourcing.briefs b ON b.id = r.brief_id WHERE r.id = :id"),
             {"id": run_id}).first()
@@ -661,11 +678,14 @@ def _execute(tenant_id: UUID, run_id: UUID) -> None:
     strong = sum(1 for f, _ in scored if f >= 0.70)
     if r.depth != "bank" and r.started_by and strong < n:
         _step(tenant_id, run_id, "searching_external", counts)
+        countries = {coords[x.place_id].country_code for x in b.locations if x.place_id in coords}
         q = SearchQuery(title=b.title, cities=[(x.place_id, x.label) for x in b.locations],
+                        country_code=next(iter(countries)) if len(countries) == 1 else None,
                         skills=[QuerySkill(skill_id=k.skill_id, label=k.label,
                                            must=k in b.must_have)
                                 for k in b.must_have + b.nice_to_have if k.skill_id])
-        found, per = connectors.search(tenant_id, q, 2 * (n - strong))
+        found, per = connectors.search(tenant_id, q, 2 * (n - strong),
+                                       [k for k in r.connectors if k != "bank"])
         counts["external_found"] = len(found)
         counts |= {f"from_{k}": v for k, v in per.items()}
         with tenant_session(tenant_id) as s:

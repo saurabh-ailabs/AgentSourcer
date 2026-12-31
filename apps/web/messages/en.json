@@ -1625,7 +1625,7 @@
     "depth": "Where to search",
     "depthBank": "Your talent bank only",
     "depthStandard": "Talent bank, then free public sources",
-    "depthStandardHint": "If your bank has too few strong matches, public sources are searched too: GitHub, Stack Overflow and ORCID (technical and research roles), and LinkedIn through X-ray search when your admin added its key (any role). People found are added to your talent bank with their public profile link; contact details aren't collected.",
+    "depthStandardHint": "If your bank has too few strong matches, the sources ticked below are searched too. People found are added to your talent bank with their public profile link; contact details aren't collected.",
     "foundOn": "Found via {sources}",
     "source": {
       "github": "GitHub",
@@ -1634,6 +1634,22 @@
       "bank": "Talent bank",
       "common": "Common talent bank",
       "xray": "LinkedIn search result"
+    },
+    "whereTitle": "Sources",
+    "sourceName": {
+      "github": "GitHub",
+      "stackexchange": "Stack Overflow",
+      "orcid": "ORCID",
+      "xray": "LinkedIn (X-ray search)",
+      "naukri": "Naukri",
+      "indeed": "Indeed",
+      "dice": "Dice"
+    },
+    "suggested": "Suggested for this job's location and role",
+    "notSuggested": "Not usually useful for this job",
+    "needs": {
+      "key": "Needs an API key. An admin can add it in Settings → Sources.",
+      "account": "Needs your workspace's own account. Not available yet."
     }
   },
   "sources": {

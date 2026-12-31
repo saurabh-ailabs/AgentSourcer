@@ -189,11 +189,15 @@ export function Fairness({ flags }: { flags: View["brief"]["fairness_flags"] }) 
   );
 }
 
+type SourceKey = NonNullable<Schemas["RunIn"]["sources"]>[number]; // boards can't be ticked
+
 function RunSheet({ open, onOpenChange, view, jobId, onStarted }: { open: boolean; onOpenChange: (o: boolean) => void; view: View; jobId: string; onStarted: (r: Run) => void }) {
   const t = useTranslations("sourcing");
   const locale = useLocale();
   const [count, setCount] = useState(50);
   const [depth, setDepth] = useState<Run["depth"]>("bank");
+  // Suggested for the job's country and role (PRD §9.3); only sources that can run now.
+  const [picked, setPicked] = useState(() => view.sources.filter((c) => c.recommended && !c.needs).map((c) => c.key));
   const [pending, setPending] = useState(false);
   // The estimate is for 50; cost grows with the count (the AI reads up to twice as many).
   // Only the platform admin gets a cost from the API; nobody else sees one.
@@ -202,7 +206,7 @@ function RunSheet({ open, onOpenChange, view, jobId, onStarted }: { open: boolea
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setPending(true);
-    const { data, error } = await api.POST("/jobs/{job_id}/sourcing/runs", { params: { path: { job_id: jobId } }, body: { requested_count: count, depth } });
+    const { data, error } = await api.POST("/jobs/{job_id}/sourcing/runs", { params: { path: { job_id: jobId } }, body: { requested_count: count, depth, sources: depth === "standard" ? (picked as SourceKey[]) : null } });
     setPending(false);
     if (!data) return toast.error(t(`errors.${errorCode(error)}`));
     onStarted(data);
@@ -227,6 +231,23 @@ function RunSheet({ open, onOpenChange, view, jobId, onStarted }: { open: boolea
         </Select>
         {depth === "standard" && <p className="text-sm text-muted-foreground">{t("depthStandardHint")}</p>}
       </div>
+      {depth === "standard" && (
+        <fieldset className="grid gap-1">
+          <legend className="mb-1 text-sm font-medium">{t("whereTitle")}</legend>
+          {view.sources.map((c) => (
+            <label key={c.key} className={cn("flex min-h-11 items-start gap-3 rounded-md px-2 py-2", c.needs ? "text-muted-foreground" : "cursor-pointer hover:bg-surface-subtle")}>
+              <input type="checkbox" className="mt-0.5 size-4 accent-primary" disabled={!!c.needs} checked={!c.needs && picked.includes(c.key)}
+                onChange={() => setPicked((p) => (p.includes(c.key) ? p.filter((k) => k !== c.key) : [...p, c.key]))} />
+              <span className="grid gap-0.5">
+                <span className="text-sm font-medium">{t(`sourceName.${c.key}`)}</span>
+                <span className="text-xs text-muted-foreground">
+                  {c.needs ? t(`needs.${c.needs}`) : c.recommended ? t("suggested") : t("notSuggested")}
+                </span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <Fairness flags={view.brief.fairness_flags} />
       {cost !== null && (
         <div className="grid gap-1 rounded-md border bg-surface-subtle p-3 text-sm">

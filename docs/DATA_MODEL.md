@@ -548,7 +548,10 @@ connectors.connector_configs                    -- tenant_id NULL = platform def
 
 connectors.region_connector_map                 -- §9.3; tenant_id NULL = global default
   id PK · tenant_id? · region_code · connector_key · position smallint · weight real
-  role_family?                                  -- tech, design, research, ... (role-aware boosts)
+  region_code CHECK ('*' or ISO alpha-2)        -- '*' = any country (fallback when a country has no rows)
+  role_family? CHECK (tech, design, research)   -- NULL = base list for the region; set = boost for that role
+  -- seeded (0025): IN naukri, xray · US xray, indeed · * xray · * tech github, stackexchange · US tech dice · * research orcid
+  -- a workspace's own rows for a (region, role_family) replace the global ones
   U (tenant_id, region_code, role_family, connector_key) NULLS NOT DISTINCT
 
 connectors.connector_health                     -- global, daily
