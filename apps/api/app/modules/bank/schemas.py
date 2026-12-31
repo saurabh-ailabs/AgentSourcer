@@ -79,7 +79,7 @@ class Change(BaseModel):
     old_value: str | None
     new_value: str | None
     hidden: bool
-    source: Literal["excel", "manual", "resume"]
+    source: Literal["excel", "manual", "resume", "portal"]
     changed_by: UUID
     changed_by_name: str
     changed_at: datetime

@@ -646,6 +646,11 @@ def tenant_slug(s: Session) -> str:
     """The workspace's slug (its careers address), in the caller's tenant session."""
     return str(s.execute(text("SELECT slug FROM identity.tenants")).scalar_one())
 
+def tenant_active(s: Session) -> bool:
+    """False for a paused or closed workspace, in the caller's tenant session."""
+    return s.execute(text("SELECT status FROM identity.tenants")).scalar() == "active"
+
+
 def tenant_name(s: Session) -> str:
     """The workspace's name, in the caller's tenant session."""
     return str(s.execute(text("SELECT name FROM identity.tenants")).scalar_one())

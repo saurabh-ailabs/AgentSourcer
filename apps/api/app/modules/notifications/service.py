@@ -111,6 +111,9 @@ def handle(event: Event) -> None:
             case "comms.replied":
                 _notify(s, {UUID(p["user_id"])}, "candidate_replied", job_id=p.get("job_id"),
                         candidate_id=p["candidate_id"])
+            case "comms.portal":
+                _notify(s, {UUID(p["user_id"])}, "portal_step", job_id=p.get("job_id"),
+                        candidate_id=p["candidate_id"])
             case "application.received":
                 _notify(s, {_owner(s, UUID(p["job_id"]))}, "new_applicant",
                         job_id=p["job_id"], candidate_id=p["candidate_id"])
@@ -260,6 +263,7 @@ _SUBJECT = {
     "new_applicant": "New applicant for {job}: {candidate}",
     "candidate_clash": "{candidate}, in your job, was added to {job}",
     "candidate_replied": "{candidate} replied to your email",
+    "portal_step": "{candidate} finished a step in their portal for {job}",
     "mention": "You were mentioned",
 }
 

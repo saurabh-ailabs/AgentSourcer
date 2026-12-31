@@ -66,6 +66,13 @@ def _settings_row(s: Session) -> Any:
     return s.execute(text("SELECT * FROM careers.settings")).first()
 
 
+def notice(s: Session) -> tuple[str | None, str | None]:
+    """The workspace's privacy notice link and AI notice (None: the default), for the
+    candidate portal."""
+    r = _settings_row(s)
+    return (r.privacy_notice_url, r.ai_notice_text) if r else (None, None)
+
+
 # --- Staff: the page ------------------------------------------------------------------------
 
 def get_settings(current: CurrentSession) -> CareersSettings:

@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, model_validator
+from pydantic import AfterValidator, AwareDatetime, BaseModel, EmailStr, Field, model_validator
 
 Provider = Literal["google", "microsoft", "test"]
 # What a template or email may fill in: {{first_name}} and so on.
@@ -226,3 +226,138 @@ class Availability(BaseModel):
 
 class InterviewOutcome(BaseModel):
     status: Literal["completed", "no_show"]
+
+
+# --- Candidate portal (PRD §15) --------------------------------------------------------------
+
+class PortalSlotsIn(BaseModel):
+    """Times offered for the candidate to pick from; the one they pick books like any
+    interview, on the inviter's calendar."""
+
+    times: list[AwareDatetime] = Field(min_length=1, max_length=6)
+    duration_minutes: int = Field(ge=15, le=480)
+    interviewer_ids: list[UUID] = Field(default_factory=list, max_length=20)
+    meeting: MeetingKind
+    location: str | None = Field(default=None, max_length=500)
+    notes: str = Field(default="", max_length=5000)
+
+    @model_validator(mode="after")
+    def _needs_location(self) -> "PortalSlotsIn":
+        if self.meeting in ("link", "in_person") and not (self.location or "").strip():
+            raise ValueError("location is required for this kind of meeting")
+        if self.meeting == "link" and not (self.location or "").startswith("https://"):
+            raise ValueError("the meeting link must start with https://")
+        return self
+
+
+class PortalInviteIn(BaseModel):
+    job_id: UUID
+    ask_details: bool = True
+    assessment_name: str | None = Field(default=None, max_length=200)
+    assessment_url: str | None = Field(default=None, max_length=1000, pattern=r"^https://\S+$")
+    slots: PortalSlotsIn | None = None
+    message: str = Field(default="", max_length=2000)  # a personal line in the email
+
+    @model_validator(mode="after")
+    def _something(self) -> "PortalInviteIn":
+        if not (self.ask_details or self.assessment_url or self.slots):
+            raise ValueError("pick at least one step")
+        return self
+
+
+class PortalInvite(BaseModel):
+    """What the recruiter sees of an invite."""
+
+    id: UUID
+    job_id: UUID
+    job_title: str
+    sent_by_name: str
+    created_at: datetime
+    expires_at: datetime
+    state: Literal["open", "completed", "expired", "revoked"]
+    opened_at: datetime | None
+    ask_details: bool
+    details_at: datetime | None
+    consent_version: str | None  # the notice text they agreed to (a hash)
+    assessment_name: str | None
+    assessment_url: str | None
+    assessment_at: datetime | None
+    slot_times: list[datetime]
+    slot_minutes: int | None
+    interview_id: UUID | None
+    picked_at: datetime | None  # the booked interview's start
+    can_revoke: bool
+
+
+class PortalContext(BaseModel):
+    invites: list[PortalInvite]
+    can_invite: bool
+    reason: SendBlock | None  # why an invite email can't go now
+    meetings: list[MeetingKind]  # [] without a calendar: then times can't be offered
+
+
+# What the candidate sees (no session: the link is the key).
+
+class PublicSlot(BaseModel):
+    id: UUID
+    starts_at: datetime
+    ends_at: datetime
+
+
+class PublicBooked(BaseModel):
+    starts_at: datetime
+    ends_at: datetime
+    meeting: MeetingKind
+    where: str | None  # the join link, place or number
+
+
+class PortalView(BaseModel):
+    company: str
+    job_title: str
+    first_name: str
+    expires_at: datetime
+    state: Literal["open", "completed", "expired", "revoked"]
+    privacy_notice_url: str | None
+    ai_notice_text: str | None  # None: the web app shows its default notice
+    details: "PublicDetails | None"  # None: not asked
+    assessment: "PublicAssessment | None"
+    interview: "PublicInterview | None"
+
+
+class PublicDetails(BaseModel):
+    done: bool
+    full_name: str
+    current_title: str | None
+    current_company: str | None
+
+
+class PublicAssessment(BaseModel):
+    name: str
+    url: str
+    done: bool
+
+
+class PublicInterview(BaseModel):
+    meeting: MeetingKind
+    minutes: int
+    slots: list[PublicSlot]  # those still in the future
+    booked: PublicBooked | None
+
+
+class PortalDetailsIn(BaseModel):
+    """Empty email or phone keeps what we have (we don't show them back on the page)."""
+
+    full_name: str = Field(min_length=1, max_length=200)
+    email: EmailStr | None = None
+    phone: str | None = Field(default=None, max_length=30, pattern=r"^\+?[0-9 ()\-.]{6,30}$")
+    current_title: str | None = Field(default=None, max_length=200)
+    current_company: str | None = Field(default=None, max_length=200)
+    link: str | None = Field(default=None, max_length=500)
+    consent: bool
+
+
+class PortalSlotPick(BaseModel):
+    slot_id: UUID
+
+
+PortalView.model_rebuild()

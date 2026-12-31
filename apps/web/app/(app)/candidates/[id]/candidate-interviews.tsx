@@ -19,10 +19,10 @@ import { withUndo } from "@/lib/undo";
 
 type Context = Schemas["InterviewContext"];
 type Interview = Schemas["Interview"];
-type Meeting = Schemas["InterviewIn"]["meeting"];
+export type Meeting = Schemas["InterviewIn"]["meeting"];
 type Entry = { job_id: string; job_title: string };
 const DURATIONS = [15, 30, 45, 60, 90, 120];
-const MEETING_ICON = { google_meet: VideoIcon, teams: VideoIcon, link: VideoIcon, in_person: MapPinIcon, phone: PhoneIcon } as const;
+export const MEETING_ICON = { google_meet: VideoIcon, teams: VideoIcon, link: VideoIcon, in_person: MapPinIcon, phone: PhoneIcon } as const;
 const CLOSED_ICON = { completed: CalendarCheckIcon, cancelled: CalendarXIcon, no_show: UserXIcon } as const;
 
 function useErrorText() {
@@ -39,7 +39,7 @@ function offsetMs(at: number, timeZone: string) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(at).map((x) => [x.type, x.value]));
   return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - at;
 }
-function toInstant(date: string, time: string, timeZone: string) {
+export function toInstant(date: string, time: string, timeZone: string) {
   const [y, m, d] = date.split("-").map(Number);
   const [h, mi] = time.split(":").map(Number);
   const wall = Date.UTC(y, m - 1, d, h, mi);
@@ -47,7 +47,7 @@ function toInstant(date: string, time: string, timeZone: string) {
   at = wall - offsetMs(at, timeZone);
   return new Date(at).toISOString();
 }
-function toWall(iso: string, timeZone: string) {
+export function toWall(iso: string, timeZone: string) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
@@ -234,7 +234,7 @@ function ScheduleSheet({ candidateId, name, entries, timezone, ctx, now, intervi
   const [clock, setClock] = useState(start.time);
   const [duration, setDuration] = useState(interview ? Math.round((new Date(interview.ends_at).getTime() - new Date(interview.starts_at).getTime()) / 60000) : 45);
   const [people, setPeople] = useState<string[]>(interview?.interviewers.map((p) => p.id) ?? []);
-  const [members, setMembers] = useState<Schemas["Member"][] | null>(null);
+  const members = useMembers();
   const [meeting, setMeeting] = useState<Meeting>(interview?.meeting ?? ctx.meetings[0] ?? "phone");
   const video = meeting === "google_meet" || meeting === "teams";
   const [location, setLocation] = useState(interview && !video ? (interview.location_or_link ?? "") : "");
@@ -245,9 +245,6 @@ function ScheduleSheet({ candidateId, name, entries, timezone, ctx, now, intervi
   const [pending, setPending] = useState(false);
   const meetings = interview ? [interview.meeting] : ctx.meetings;
 
-  useEffect(() => {
-    void api.GET("/members").then(({ data }) => setMembers((data ?? []).filter((m) => m.status === "active")));
-  }, []);
 
   // Who's taken at the chosen time: booked here, or busy on their calendar when it's visible.
   const startsAt = date && clock ? toInstant(date, clock, timezone) : null;
@@ -289,8 +286,6 @@ function ScheduleSheet({ candidateId, name, entries, timezone, ctx, now, intervi
     onDone();
     onClose();
   }
-
-  const placeLabel = meeting === "link" ? t("linkLabel") : meeting === "in_person" ? t("placeLabel") : t("phoneLabel");
 
   return (
     <FormSheet open onOpenChange={(o) => !o && onClose()} title={interview ? t("reschedule") : t("schedule")} description={t("sheetBody")} submitLabel={interview ? t("saveMove") : t("book")} pending={pending} onSubmit={submit}>
@@ -364,54 +359,19 @@ function ScheduleSheet({ candidateId, name, entries, timezone, ctx, now, intervi
         </p>
         <FieldError id="iv-when-error" text={errors.when} />
       </fieldset>
-      <fieldset className="grid gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">{t("interviewers")}</legend>
-        {members === null ? (
-          <div className="skeleton h-11 rounded-md" aria-busy="true" />
-        ) : (
-          <ul className="grid max-h-56 gap-0.5 overflow-y-auto rounded-md border p-1">
-            {members.map((m) => (
-              <li key={m.user_id}>
-                <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 hover:bg-surface-subtle">
-                  <input type="checkbox" className="size-4 accent-primary" checked={people.includes(m.user_id)} onChange={() => setPeople((p) => (p.includes(m.user_id) ? p.filter((x) => x !== m.user_id) : [...p, m.user_id]))} />
-                  <span className="min-w-0 flex-1 truncate text-sm">{m.full_name || m.email}</span>
-                  {busyIds.has(m.user_id) && (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-warning">
-                      <CircleAlertIcon className="size-3.5" aria-hidden />
-                      {t("busy")}
-                    </span>
-                  )}
-                </label>
-              </li>
-            ))}
-          </ul>
-        )}
-        {busy && peopleKey && !busy.calendar_checked && <p className="text-xs text-muted-foreground">{t("onlyBookedHere")}</p>}
-      </fieldset>
-      <fieldset className="grid gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">{t("how")}</legend>
-        <div className="grid gap-1 sm:grid-cols-2">
-          {meetings.map((m) => {
-            const Icon = MEETING_ICON[m];
-            return (
-              <label key={m} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 has-[:checked]:border-primary has-[:disabled]:cursor-default">
-                <input type="radio" name="iv-meeting" className="size-4 accent-primary" value={m} checked={meeting === m} disabled={!!interview} onChange={() => setMeeting(m)} />
-                <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                <span className="text-sm">{t(`meeting.${m}`)}</span>
-              </label>
-            );
-          })}
-        </div>
-        {video ? (
-          <p className="text-xs text-muted-foreground">{interview ? t("linkKept") : t("linkMade", { kind: t(`meeting.${meeting}`) })}</p>
-        ) : (
-          <div className="mt-2 grid gap-1.5">
-            <Label htmlFor="iv-place">{placeLabel}</Label>
-            <Input id="iv-place" type={meeting === "link" ? "url" : meeting === "phone" ? "tel" : "text"} maxLength={500} value={location} onChange={(e) => setLocation(e.target.value)} aria-invalid={!!errors.location} aria-describedby={errors.location ? "iv-place-error" : undefined} placeholder={meeting === "link" ? "https://" : undefined} />
-            <FieldError id="iv-place-error" text={errors.location} />
-          </div>
-        )}
-      </fieldset>
+      <PeoplePicker members={members} value={people} onChange={setPeople} busy={busyIds} />
+      {busy && peopleKey && !busy.calendar_checked && <p className="-mt-2 text-xs text-muted-foreground">{t("onlyBookedHere")}</p>}
+      <MeetingFields
+        id="iv"
+        meetings={meetings}
+        meeting={meeting}
+        onMeeting={setMeeting}
+        fixed={!!interview}
+        location={location}
+        onLocation={setLocation}
+        error={errors.location}
+        hint={interview ? t("linkKept") : t("linkMade", { kind: t(`meeting.${meeting}`) })}
+      />
       <div className="grid gap-1.5">
         <Label htmlFor="iv-notes">{t("notes")}</Label>
         <Textarea id="iv-notes" rows={4} maxLength={5000} value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -432,11 +392,81 @@ function ScheduleSheet({ candidateId, name, entries, timezone, ctx, now, intervi
   );
 }
 
-function FieldError({ id, text }: { id: string; text?: string }) {
+export function FieldError({ id, text }: { id: string; text?: string }) {
   if (!text) return null;
   return (
     <p id={id} className="text-sm text-danger">
       {text}
     </p>
+  );
+}
+
+export function useMembers() {
+  const [members, setMembers] = useState<Schemas["Member"][] | null>(null);
+  useEffect(() => {
+    void api.GET("/members").then(({ data }) => setMembers((data ?? []).filter((m) => m.status === "active")));
+  }, []);
+  return members;
+}
+
+export function PeoplePicker({ members, value, onChange, busy }: { members: Schemas["Member"][] | null; value: string[]; onChange: (ids: string[]) => void; busy?: Set<string> }) {
+  const t = useTranslations("interview");
+  return (
+    <fieldset className="grid gap-1.5">
+      <legend className="mb-1.5 text-sm font-medium">{t("interviewers")}</legend>
+      {members === null ? (
+        <div className="skeleton h-11 rounded-md" aria-busy="true" />
+      ) : (
+        <ul className="grid max-h-56 gap-0.5 overflow-y-auto rounded-md border p-1">
+          {members.map((m) => (
+            <li key={m.user_id}>
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 hover:bg-surface-subtle">
+                <input type="checkbox" className="size-4 accent-primary" checked={value.includes(m.user_id)} onChange={() => onChange(value.includes(m.user_id) ? value.filter((x) => x !== m.user_id) : [...value, m.user_id])} />
+                <span className="min-w-0 flex-1 truncate text-sm">{m.full_name || m.email}</span>
+                {busy?.has(m.user_id) && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-warning">
+                    <CircleAlertIcon className="size-3.5" aria-hidden />
+                    {t("busy")}
+                  </span>
+                )}
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </fieldset>
+  );
+}
+
+// How they'll meet, and the link, place or number when the calendar doesn't make one.
+export function MeetingFields({ id, meetings, meeting, onMeeting, fixed, location, onLocation, error, hint }: { id: string; meetings: Meeting[]; meeting: Meeting; onMeeting: (m: Meeting) => void; fixed?: boolean; location: string; onLocation: (v: string) => void; error?: string; hint: string }) {
+  const t = useTranslations("interview");
+  const video = meeting === "google_meet" || meeting === "teams";
+  const placeLabel = meeting === "link" ? t("linkLabel") : meeting === "in_person" ? t("placeLabel") : t("phoneLabel");
+  return (
+    <fieldset className="grid gap-1.5">
+      <legend className="mb-1.5 text-sm font-medium">{t("how")}</legend>
+      <div className="grid gap-1 sm:grid-cols-2">
+        {meetings.map((m) => {
+          const Icon = MEETING_ICON[m];
+          return (
+            <label key={m} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 has-[:checked]:border-primary has-[:disabled]:cursor-default">
+              <input type="radio" name={`${id}-meeting`} className="size-4 accent-primary" value={m} checked={meeting === m} disabled={fixed} onChange={() => onMeeting(m)} />
+              <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="text-sm">{t(`meeting.${m}`)}</span>
+            </label>
+          );
+        })}
+      </div>
+      {video ? (
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      ) : (
+        <div className="mt-2 grid gap-1.5">
+          <Label htmlFor={`${id}-place`}>{placeLabel}</Label>
+          <Input id={`${id}-place`} type={meeting === "link" ? "url" : meeting === "phone" ? "tel" : "text"} maxLength={500} value={location} onChange={(e) => onLocation(e.target.value)} aria-invalid={!!error} aria-describedby={error ? `${id}-place-error` : undefined} placeholder={meeting === "link" ? "https://" : undefined} />
+          <FieldError id={`${id}-place-error`} text={error} />
+        </div>
+      )}
+    </fieldset>
   );
 }

@@ -1025,7 +1025,8 @@
       "source": {
         "excel": "from an Excel import",
         "manual": "by hand",
-        "resume": "from their resume"
+        "resume": "from their resume",
+        "portal": "from their portal"
       },
       "reverted": "undone",
       "hidden": "Contact details are hidden for your role.",
@@ -1118,7 +1119,8 @@
       "empty": "Drop a card here to move them to this stage."
     },
     "emails": "Emails",
-    "interviews": "Interviews"
+    "interviews": "Interviews",
+    "portal": "Candidate portal"
   },
   "ai": {
     "title": "AI provider",
@@ -1914,7 +1916,8 @@
       "quota_100": "AI use reached today's limit",
       "new_applicant": "New applicant for my job",
       "candidate_clash": "Someone added a candidate from my job to theirs",
-      "candidate_replied": "A candidate replied to my email"
+      "candidate_replied": "A candidate replied to my email",
+      "portal_step": "A candidate finishes a portal step"
     },
     "digest": "One email a day instead",
     "digestHint": "Emails wait and arrive together each morning.",
@@ -1958,7 +1961,8 @@
       "new_applicant": "New applicant for {job}: {candidate}.",
       "candidate_clash": "{actor} added {candidate}, who is in your job, to {job}.",
       "mention": "{actor} mentioned you.",
-      "candidate_replied": "{candidate} replied to your email."
+      "candidate_replied": "{candidate} replied to your email.",
+      "portal_step": "{candidate} finished a step in their portal"
     }
   },
   "audit": {
@@ -2599,6 +2603,123 @@
       "no_email": "This candidate has no email address to invite.",
       "calendar_failed": "Your calendar didn't respond. Try again.",
       "not_scheduled": "This interview is no longer scheduled.",
+      "generic": "Something went wrong. Try again."
+    }
+  },
+  "portal": {
+    "send": "Send portal invite",
+    "sendButton": "Send invite",
+    "sheetBody": "{name} gets a private link by email from your mailbox. It works for 14 days.",
+    "sent": "Portal invite sent to {name}",
+    "revoked": "Link withdrawn. It stops working now.",
+    "revoke": "Withdraw link",
+    "none": "No portal invites yet.",
+    "assessment": "assessment",
+    "sentBy": "Sent by {name} on {date}",
+    "until": "Works until {date}",
+    "opened": "Opened",
+    "notOpened": "Not opened yet",
+    "state": {
+      "open": "Open",
+      "completed": "All done",
+      "expired": "Expired",
+      "revoked": "Withdrawn"
+    },
+    "step": {
+      "details": "Waiting for their details",
+      "detailsDone": "Details confirmed on {date}",
+      "assessment": "{name}: not finished yet",
+      "assessmentDone": "{name}: they say it's finished",
+      "pick": "{count, plural, one {# time offered, not picked yet} other {# times offered, none picked yet}}",
+      "picked": "Interview booked for {when}"
+    },
+    "doneSr": "Done:",
+    "waitingSr": "Waiting:",
+    "steps": "What they'll do",
+    "required": "Required",
+    "pickStep": "Pick at least one step.",
+    "askDetails": "Confirm their details",
+    "askDetailsHint": "Name, contact details, current role and a new resume if they have one, with consent to your privacy notice.",
+    "askTest": "Take an assessment",
+    "askTestHint": "A test on another site. They open it from the portal and tell you when they've finished.",
+    "testName": "Assessment name",
+    "testNamePlaceholder": "e.g. SQL test",
+    "testUrl": "Assessment link",
+    "askTimes": "Pick an interview time",
+    "askTimesHint": "Offer a few times; the one they pick goes on your calendar with the invitations.",
+    "needsCalendar": "Connect your calendar in your profile to offer times.",
+    "times": "Times to offer",
+    "option": "Option {n}",
+    "optionTime": "Option {n} start time",
+    "removeOption": "Remove option {n}",
+    "addOption": "Add a time",
+    "message": "Personal note (optional)",
+    "messageHint": "Added to the top of the email.",
+    "errors": {
+      "no_mailbox": "Connect your email account first.",
+      "mailbox_expired": "Your email account needs connecting again.",
+      "no_email": "This candidate has no email address.",
+      "suppressed": "This person asked not to be contacted.",
+      "recently_contacted": "A colleague emailed them recently, and the workspace rule blocks this for now.",
+      "no_calendar": "Connect your email account again to add your calendar.",
+      "meeting_unavailable": "Your calendar can't make that kind of meeting. Pick another.",
+      "unknown_interviewer": "One of the interviewers is no longer in this workspace.",
+      "slot_in_past": "One of the times has already passed.",
+      "send_failed": "Your mailbox didn't send it. Try again.",
+      "generic": "Something went wrong. Try again."
+    }
+  },
+  "portalPublic": {
+    "intro": "Hi {name}, there {count, plural, one {is one thing} other {are # things}} to do here. It takes a few minutes.",
+    "allDone": "Thanks, {name}. You're all done here. We'll be in touch.",
+    "doneSr": "(done)",
+    "expiredTitle": "This link has expired",
+    "revokedTitle": "This link no longer works",
+    "closedBody": "Ask your contact at {company} to send you a new one.",
+    "details": "Confirm your details",
+    "detailsBody": "Check these are right. We keep them only to consider you for roles.",
+    "detailsDone": "Thanks, your details are saved.",
+    "name": "Full name",
+    "email": "Email",
+    "phone": "Phone",
+    "title": "Current job title",
+    "company": "Current company",
+    "link": "LinkedIn or portfolio link",
+    "optional": "Optional",
+    "keepHint": "Leave empty to keep the one we have.",
+    "resume": "Latest resume (optional)",
+    "resumeHint": "PDF, Word or a photo, up to {mb} MB.",
+    "aiNotice": "We use software, including AI, to help match applications to roles. A person on our team reviews every application and makes every decision.",
+    "consent": "I agree that {company} keeps my details to consider me for roles, as the <notice>privacy notice</notice> explains.",
+    "consentPlain": "I agree that {company} keeps my details to consider me for roles.",
+    "saveDetails": "Save my details",
+    "required": "Required",
+    "emailInvalid": "Enter an email address like name@example.com.",
+    "tooLarge": "The file is over {mb} MB.",
+    "consentRequired": "Tick this to continue.",
+    "assessment": "Assessment",
+    "assessmentBody": "Open the {name} on its own site. When you've finished, come back and press \"I've finished\".",
+    "assessmentDone": "Thanks, we've let the team know.",
+    "openAssessment": "Open the assessment",
+    "finished": "I've finished",
+    "opensNewTab": "(opens in a new tab)",
+    "interview": "Pick your interview time",
+    "interviewBody": "{minutes} minutes, by {how}. Choose the time that suits you.",
+    "pickOne": "Choose a time.",
+    "book": "Book this time",
+    "yourZone": "Times are in your timezone ({zone}).",
+    "noTimes": "None of the offered times are left. Ask your contact at {company} for new ones.",
+    "join": "Join link",
+    "invitationSent": "A calendar invitation is on its way to your email.",
+    "errors": {
+      "too_many": "Too many tries. Wait a little and try again.",
+      "link_closed": "This link no longer works. Ask for a new one.",
+      "consent_required": "Tick the consent box to continue.",
+      "unsupported_type": "That file type isn't supported. Use PDF, Word or a photo.",
+      "too_large": "The file is too large.",
+      "already_done": "This step is already done. Reload the page.",
+      "slot_gone": "That time has passed. Pick another.",
+      "cant_book": "We couldn't book that time. The team has been told; try another time or try again later.",
       "generic": "Something went wrong. Try again."
     }
   }

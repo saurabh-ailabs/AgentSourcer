@@ -2573,6 +2573,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/candidates/{candidate_id}/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Portal Context */
+        get: operations["portal_context_candidates__candidate_id__portal_get"];
+        put?: never;
+        /**
+         * Send Portal Invite
+         * @description Emails the link from the member's mailbox; it replaces any earlier link for that job.
+         *     409 as for an email, or no_calendar, meeting_unavailable, unknown_interviewer,
+         *     slot_in_past.
+         */
+        post: operations["send_portal_invite_candidates__candidate_id__portal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal-invites/{invite_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Portal Invite */
+        post: operations["revoke_portal_invite_portal_invites__invite_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Portal View
+         * @description 404 for an unknown link; an expired or withdrawn one comes back with that state.
+         */
+        get: operations["portal_view_public_portal__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/{token}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Portal Details */
+        post: operations["portal_details_public_portal__token__details_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/{token}/assessment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Portal Assessment Done */
+        post: operations["portal_assessment_done_public_portal__token__assessment_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/{token}/slot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Portal Pick */
+        post: operations["portal_pick_public_portal__token__slot_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -2994,6 +3105,16 @@ export interface components {
              */
             data: string;
         };
+        /** Body_portal_details_public_portal__token__details_post */
+        Body_portal_details_public_portal__token__details_post: {
+            /**
+             * Data
+             * @description PortalDetailsIn as JSON
+             */
+            data: string;
+            /** Resume */
+            resume?: string | null;
+        };
         /**
          * Breakdown
          * @description Jobs grouped by a place or a business unit (a job in two places counts in both).
@@ -3280,6 +3401,8 @@ export interface components {
             emails: components["schemas"]["Message"][];
             /** Interviews */
             interviews: components["schemas"]["Interview"][];
+            /** Portal Invites */
+            portal_invites: components["schemas"]["PortalInvite"][];
         };
         /**
          * CandidateIn
@@ -3349,7 +3472,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "excel" | "manual" | "resume";
+            source: "excel" | "manual" | "resume" | "portal";
             /**
              * Changed By
              * Format: uuid
@@ -3371,7 +3494,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "run_finished" | "import_finished" | "mention" | "candidate_moved" | "sla_breached" | "quota_80" | "quota_100" | "new_applicant" | "candidate_clash" | "candidate_replied";
+            type: "run_finished" | "import_finished" | "mention" | "candidate_moved" | "sla_breached" | "quota_80" | "quota_100" | "new_applicant" | "candidate_clash" | "candidate_replied" | "portal_step";
             /** In App */
             in_app: boolean;
             /** Email */
@@ -5094,7 +5217,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "run_finished" | "import_finished" | "mention" | "candidate_moved" | "sla_breached" | "quota_80" | "quota_100" | "new_applicant" | "candidate_clash" | "candidate_replied";
+            type: "run_finished" | "import_finished" | "mention" | "candidate_moved" | "sla_breached" | "quota_80" | "quota_100" | "new_applicant" | "candidate_clash" | "candidate_replied" | "portal_step";
             /**
              * Created At
              * Format: date-time
@@ -5286,6 +5409,158 @@ export interface components {
             /** Ids */
             ids: string[];
         };
+        /** PortalContext */
+        PortalContext: {
+            /** Invites */
+            invites: components["schemas"]["PortalInvite"][];
+            /** Can Invite */
+            can_invite: boolean;
+            /** Reason */
+            reason: ("no_permission" | "not_in_pipeline" | "no_mailbox" | "mailbox_expired" | "no_email" | "suppressed" | "recently_contacted") | null;
+            /** Meetings */
+            meetings: ("google_meet" | "teams" | "link" | "in_person" | "phone")[];
+        };
+        /**
+         * PortalInvite
+         * @description What the recruiter sees of an invite.
+         */
+        PortalInvite: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /** Sent By Name */
+            sent_by_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "completed" | "expired" | "revoked";
+            /** Opened At */
+            opened_at: string | null;
+            /** Ask Details */
+            ask_details: boolean;
+            /** Details At */
+            details_at: string | null;
+            /** Consent Version */
+            consent_version: string | null;
+            /** Assessment Name */
+            assessment_name: string | null;
+            /** Assessment Url */
+            assessment_url: string | null;
+            /** Assessment At */
+            assessment_at: string | null;
+            /** Slot Times */
+            slot_times: string[];
+            /** Slot Minutes */
+            slot_minutes: number | null;
+            /** Interview Id */
+            interview_id: string | null;
+            /** Picked At */
+            picked_at: string | null;
+            /** Can Revoke */
+            can_revoke: boolean;
+        };
+        /** PortalInviteIn */
+        PortalInviteIn: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Ask Details
+             * @default true
+             */
+            ask_details: boolean;
+            /** Assessment Name */
+            assessment_name?: string | null;
+            /** Assessment Url */
+            assessment_url?: string | null;
+            slots?: components["schemas"]["PortalSlotsIn"] | null;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** PortalSlotPick */
+        PortalSlotPick: {
+            /**
+             * Slot Id
+             * Format: uuid
+             */
+            slot_id: string;
+        };
+        /**
+         * PortalSlotsIn
+         * @description Times offered for the candidate to pick from; the one they pick books like any
+         *     interview, on the inviter's calendar.
+         */
+        PortalSlotsIn: {
+            /** Times */
+            times: string[];
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Interviewer Ids */
+            interviewer_ids?: string[];
+            /**
+             * Meeting
+             * @enum {string}
+             */
+            meeting: "google_meet" | "teams" | "link" | "in_person" | "phone";
+            /** Location */
+            location?: string | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+        };
+        /** PortalView */
+        PortalView: {
+            /** Company */
+            company: string;
+            /** Job Title */
+            job_title: string;
+            /** First Name */
+            first_name: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "completed" | "expired" | "revoked";
+            /** Privacy Notice Url */
+            privacy_notice_url: string | null;
+            /** Ai Notice Text */
+            ai_notice_text: string | null;
+            details: components["schemas"]["PublicDetails"] | null;
+            assessment: components["schemas"]["PublicAssessment"] | null;
+            interview: components["schemas"]["PublicInterview"] | null;
+        };
         /**
          * Posting
          * @description A job on the careers page. path is set once the job has been made public.
@@ -5426,6 +5701,59 @@ export interface components {
             /** Timezone */
             timezone?: string | null;
         };
+        /** PublicAssessment */
+        PublicAssessment: {
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+            /** Done */
+            done: boolean;
+        };
+        /** PublicBooked */
+        PublicBooked: {
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Meeting
+             * @enum {string}
+             */
+            meeting: "google_meet" | "teams" | "link" | "in_person" | "phone";
+            /** Where */
+            where: string | null;
+        };
+        /** PublicDetails */
+        PublicDetails: {
+            /** Done */
+            done: boolean;
+            /** Full Name */
+            full_name: string;
+            /** Current Title */
+            current_title: string | null;
+            /** Current Company */
+            current_company: string | null;
+        };
+        /** PublicInterview */
+        PublicInterview: {
+            /**
+             * Meeting
+             * @enum {string}
+             */
+            meeting: "google_meet" | "teams" | "link" | "in_person" | "phone";
+            /** Minutes */
+            minutes: number;
+            /** Slots */
+            slots: components["schemas"]["PublicSlot"][];
+            booked: components["schemas"]["PublicBooked"] | null;
+        };
         /** PublicJob */
         PublicJob: {
             /** Slug */
@@ -5484,6 +5812,24 @@ export interface components {
             theme_key: ("indigo" | "ocean" | "violet" | "graphite" | "plum") | null;
             /** Jobs */
             jobs: components["schemas"]["PublicJob"][];
+        };
+        /** PublicSlot */
+        PublicSlot: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
         };
         /**
          * Question
@@ -11806,6 +12152,235 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Interview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_context_candidates__candidate_id__portal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalContext"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_portal_invite_candidates__candidate_id__portal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalInviteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalInvite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_portal_invite_portal_invites__invite_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalInvite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_view_public_portal__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_details_public_portal__token__details_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_portal_details_public_portal__token__details_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_assessment_done_public_portal__token__assessment_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_pick_public_portal__token__slot_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalSlotPick"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalView"];
                 };
             };
             /** @description Validation Error */
