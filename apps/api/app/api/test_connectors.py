@@ -11,9 +11,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
 from app.api.test_auth import browser
+from app.api.test_candidates import job
 from app.api.test_jobs import setup
 from app.api.test_jobs import taxonomy as taxonomy  # noqa: F401 (fixture)
-from app.api.test_org import add_member, sign_in
+from app.api.test_org import LONDON, add_member, sign_in
 from app.api.test_org import places as places  # noqa: F401 (fixture)
 from app.api.test_processes import set_role
 from app.api.test_sourcing import PERMS, by_name, sourcing_job
@@ -261,3 +262,51 @@ def test_a_source_that_says_stop_does_not_fail_the_run(
     ws = setup(client, ADMIN)
     results = standard_run(client, sourcing_job(client, ws, nice_skill_ids=[python_skill]))
     assert results["matches"] == [] and results["run"]["stage_counts"]["external_found"] == 0
+
+
+def test_sources_follow_the_job_country_and_role(
+        client: TestClient, web: list[httpx.Request], python_skill: str) -> None:
+    ws = setup(client, ADMIN)
+    mumbai = sourcing_job(client, ws, nice_skill_ids=[python_skill])  # Data Engineer, India
+
+    def suggested(job_id: str) -> list[tuple[str, str | None]]:
+        view = client.get(f"/jobs/{job_id}/sourcing").json()
+        return [(c["key"], c["needs"]) for c in view["sources"] if c["recommended"]]
+
+    # India first (Naukri needs the workspace's account, X-ray a key), then the tech boosts.
+    assert suggested(mumbai) == [("naukri", "account"), ("xray", "key"), ("github", None),
+                                 ("stackexchange", None)]
+    r = client.post(f"/jobs/{mumbai}/sourcing/runs",
+                    json={"requested_count": 10, "depth": "standard", "sources": ["naukri"]})
+    assert r.status_code == 422  # not connected: it can't run
+
+    # Only the sources picked for the run are asked.
+    r = client.post(f"/jobs/{mumbai}/sourcing/runs",
+                    json={"requested_count": 10, "depth": "standard", "sources": ["github"]})
+    assert r.status_code == 201 and r.json()["sources"] == ["github"]
+    assert {q.url.host for q in web} == {"api.github.com"}
+
+    # With a key X-ray is suggested and searches in the job's country.
+    assert client.put("/settings/sources/xray", json={"token": BRAVE}).status_code == 200
+    assert ("xray", None) in suggested(mumbai)
+    web.clear()
+    standard_run(client, sourcing_job(client, ws, title="Account manager"))
+    brave = [q for q in web if q.url.host == "api.search.brave.com"]
+    assert brave and all(q.url.params["country"] == "IN" for q in brave)
+    assert not any(q.url.host == "api.github.com" for q in web)  # not a tech role
+
+    # A country without its own row falls back to the default; research roles add ORCID.
+    london = job(client, ws, title="Research scientist", status="open", description="Study.",
+                 exp_min=2, exp_max=6, work_mode="hybrid", location_ids=[LONDON])
+    assert [k for k, _ in suggested(london)] == ["xray", "orcid"]
+
+    # A workspace's own rows for a region replace the defaults.
+    with tenant_session(ws["tenant"]) as s:
+        s.execute(text("INSERT INTO connectors.region_connector_map (id, tenant_id, region_code,"
+                       " connector_key, position) VALUES (gen_random_uuid(), :t, 'IN', 'github',"
+                       " 1)"), {"t": ws["tenant"]})
+    assert suggested(mumbai)[0] == ("github", None) and ("naukri", "account") not in \
+        suggested(mumbai)
+
+    setup(client, ADMIN)  # another workspace: not its job, and not its rows
+    assert client.get(f"/jobs/{mumbai}/sourcing").status_code == 404

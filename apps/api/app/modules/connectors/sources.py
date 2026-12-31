@@ -182,6 +182,16 @@ def _unescape(v: str) -> str:
 
 RESEARCH = re.compile(r"\b(research|researcher|scientist|professor|postdoc|post-doctoral|"
                       r"phd|lecturer|academic|fellow)\b", re.IGNORECASE)
+TECH = re.compile(r"\b(engineer|engineering|developer|programmer|software|devops|sre|data|"
+                  r"machine learning|ml|ai|qa|tester|architect|full[- ]?stack|front[- ]?end|"
+                  r"back[- ]?end|mobile|android|ios|cloud|security|it)\b", re.IGNORECASE)
+DESIGN = re.compile(r"\b(designer|design|ux|ui|illustrator|animator)\b", re.IGNORECASE)
+
+
+def role_families(title: str) -> list[str]:
+    """Role families for the role-aware source boosts (§9.3), from the title's words."""
+    return [f for f, rx in (("tech", TECH), ("research", RESEARCH), ("design", DESIGN))
+            if rx.search(title)]
 
 
 def orcid(q: SearchQuery, want: int) -> list[ExternalProfile]:
@@ -240,7 +250,10 @@ def xray(q: SearchQuery, want: int, key: str) -> list[ExternalProfile]:
         for query in xray_queries(q):
             if len(out) >= want:
                 break
-            r = c.get(BRAVE_URL, params={"q": query, "count": 20},
+            params: dict[str, Any] = {"q": query, "count": 20}
+            if q.country_code:  # the search API's own region setting (§9.3)
+                params["country"] = q.country_code
+            r = c.get(BRAVE_URL, params=params,
                       headers={"X-Subscription-Token": key, "Accept": "application/json"})
             if r.status_code in (402, 429):
                 break  # out of credits or calls for now: stop for this run

@@ -12287,6 +12287,13 @@
             ],
             "title": "Depth"
           },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
           "ai_used": {
             "type": "boolean",
             "title": "Ai Used"
@@ -12338,6 +12345,7 @@
           "stage_counts",
           "requested_count",
           "depth",
+          "sources",
           "ai_used",
           "parent_run_id",
           "started_by_name",
@@ -14093,6 +14101,13 @@
             ],
             "title": "Depth"
           },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
           "ai_used": {
             "type": "boolean",
             "title": "Ai Used"
@@ -14140,6 +14155,7 @@
           "stage_counts",
           "requested_count",
           "depth",
+          "sources",
           "ai_used",
           "parent_run_id",
           "started_by_name",
@@ -14165,6 +14181,26 @@
             ],
             "title": "Depth",
             "default": "bank"
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "github",
+                    "stackexchange",
+                    "orcid",
+                    "xray"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources"
           }
         },
         "type": "object",
@@ -14656,6 +14692,59 @@
         ],
         "title": "SkillRow"
       },
+      "SourceChoice": {
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "github",
+                  "stackexchange",
+                  "orcid",
+                  "xray"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "naukri",
+                  "indeed",
+                  "dice"
+                ]
+              }
+            ],
+            "title": "Key"
+          },
+          "recommended": {
+            "type": "boolean",
+            "title": "Recommended"
+          },
+          "needs": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "key",
+                  "account"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "recommended",
+          "needs"
+        ],
+        "title": "SourceChoice",
+        "description": "A source for a job's run: suggested from its countries and role (PRD \u00a79.3)."
+      },
       "SourceRecord": {
         "properties": {
           "connector_key": {
@@ -14762,6 +14851,13 @@
             },
             "type": "array",
             "title": "Runs"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceChoice"
+            },
+            "type": "array",
+            "title": "Sources"
           }
         },
         "type": "object",
@@ -14769,7 +14865,8 @@
           "brief",
           "estimate",
           "can_run",
-          "runs"
+          "runs",
+          "sources"
         ],
         "title": "SourcingView",
         "description": "The Sourcing tab: what a run would search for, what it costs, and recent runs."

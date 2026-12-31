@@ -17,6 +17,7 @@ from app.modules.connectors import sources
 from app.modules.connectors.schemas import (
     KeyedSource,
     SearchQuery,
+    SourceChoice,
     SourcesStatus,
     TokenIn,
     TokenStatus,
@@ -26,6 +27,7 @@ from app.modules.identity.service import Conflict, CurrentSession, Forbidden
 
 log = logging.getLogger(__name__)
 KEYS = list(sources.SOURCES)
+BOARDS = ["naukri", "indeed", "dice"]  # need the workspace's own account; none connected yet
 
 
 def _admin(current: CurrentSession) -> UUID:
@@ -107,10 +109,43 @@ def _tokens(tenant_id: UUID) -> dict[str, str]:
             for r in rows}
 
 
-def search(tenant_id: UUID, q: SearchQuery, want: int
+def choices(tenant_id: UUID, countries: list[str], title: str) -> list[SourceChoice]:
+    """Every source, the ones suited to the job's countries and role first (PRD §9.3). A
+    workspace's own rows for a region replace the global ones; a country with no rows falls
+    back to '*'. Role boosts add to the region's list."""
+    families = sources.role_families(title)
+    with tenant_session(tenant_id) as s:
+        rows = s.execute(text(
+            "SELECT tenant_id, region_code, role_family, connector_key, position"
+            " FROM connectors.region_connector_map WHERE region_code = ANY(:r)"
+            " AND (role_family IS NULL OR role_family = ANY(:f))"),
+            {"r": [*countries, "*"], "f": families}).all()
+        keyed = set(s.execute(text(
+            "SELECT connector_key FROM connectors.connector_configs WHERE tenant_id IS NOT NULL"
+            " AND credentials_encrypted IS NOT NULL")).scalars())
+    own = {(r.region_code, r.role_family) for r in rows if r.tenant_id}
+    rows = [r for r in rows if r.tenant_id or (r.region_code, r.role_family) not in own]
+    here = [c for c in countries if any(r.region_code == c and r.role_family is None
+                                         for r in rows)] or ["*"]
+    picked = sorted((r for r in rows if r.region_code in here
+                     or (r.role_family and r.region_code == "*")),
+                    key=lambda r: (r.role_family is not None, r.position))
+    order = list(dict.fromkeys([r.connector_key for r in picked if r.connector_key in
+                                KEYS + BOARDS]))
+
+    def needs(key: str) -> str | None:
+        return "account" if key in BOARDS else "key" if key == "xray" and key not in keyed \
+            else None
+    return [SourceChoice.model_validate({"key": k, "recommended": k in order,
+                                         "needs": needs(k)})
+            for k in order + [k for k in KEYS + BOARDS if k not in order]]
+
+
+def search(tenant_id: UUID, q: SearchQuery, want: int, keys: list[str] | None = None
            ) -> tuple[list[ExternalProfile], dict[str, int]]:
     """Ask each source in turn, cheapest first, until there are `want` people (§4.1 stopping
     rule). A source that fails or says stop is skipped for this run; the run carries on.
+    Only the sources in `keys` (all when None), still cheapest first.
     Returns the people and how many each source gave.
     shortcut: sources run one after another, not in parallel, and results aren't cached;
     parallel calls and a query cache come when runs feel slow or limits are reached."""
@@ -118,6 +153,8 @@ def search(tenant_id: UUID, q: SearchQuery, want: int
     found: list[ExternalProfile] = []
     counts: dict[str, int] = {}
     for key, fn in sources.SOURCES.items():
+        if keys is not None and key not in keys:
+            continue
         if len(found) >= want:
             break
         try:

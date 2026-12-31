@@ -21,6 +21,19 @@ class SearchQuery(BaseModel):
     country_code: str | None = None
 
 
+# Sources a run can use now (sources.SOURCES), and job boards that need the workspace's own
+# account (PRD §9.1; none is connected yet).
+SourceKey = Literal["github", "stackexchange", "orcid", "xray"]
+BoardKey = Literal["naukri", "indeed", "dice"]
+
+
+class SourceChoice(BaseModel):
+    """A source for a job's run: suggested from its countries and role (PRD §9.3)."""
+    key: SourceKey | BoardKey
+    recommended: bool
+    needs: Literal["key", "account"] | None  # None: it can run now
+
+
 # Sources a workspace can give a key: GitHub (optional, higher limits) and X-ray (a Brave
 # Search API key; without one X-ray doesn't run).
 KeyedSource = Literal["github", "xray"]

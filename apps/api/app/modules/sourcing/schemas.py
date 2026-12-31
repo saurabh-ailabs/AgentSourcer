@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.modules.connectors.schemas import SourceChoice, SourceKey
 from app.modules.taxonomy.schemas import Place, Skill
 from app.modules.workspace.schemas import Clash
 
@@ -120,6 +121,8 @@ class RunIn(BaseModel):
     # bank: the talent bank only. standard: also the free public sources when the bank has
     # too few strong matches. deep comes with the deep review.
     depth: Depth = "bank"
+    # The public sources to use (standard depth); None = the ones suggested for the job.
+    sources: list[SourceKey] | None = None
 
 
 class Run(BaseModel):
@@ -130,6 +133,7 @@ class Run(BaseModel):
     stage_counts: dict[str, int]
     requested_count: int
     depth: Depth
+    sources: list[str]  # the public sources it may use (empty for a bank-only run)
     ai_used: bool
     parent_run_id: UUID | None  # set on a "Find more" run: it continues that run
     started_by_name: str
@@ -151,6 +155,7 @@ class SourcingView(BaseModel):
     estimate: Estimate
     can_run: bool
     runs: list[Run]
+    sources: list[SourceChoice]  # for the job's countries and role (PRD §9.3)
 
 
 class Match(BaseModel):

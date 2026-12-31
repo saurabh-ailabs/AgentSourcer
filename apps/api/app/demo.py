@@ -46,6 +46,16 @@ JOBS = [
     ("Data analyst", "Platform", "Platform hiring", 2, "closed_filled", 130, 15, 0, 70),
     ("Site reliability engineer", "Platform", "Platform hiring", 1, "open", 35, None, 0, 30),
 ]
+# Each job's city (name, country); most in India, a few in the US (the launch regions).
+CITY = {"Backend engineer (Python)": ("Bengaluru", "IN"),
+        "Senior frontend engineer": ("Pune", "IN"),
+        "DevOps engineer": ("Hyderabad", "IN"), "QA automation engineer": ("Pune", "IN"),
+        "Machine learning engineer": ("San Francisco", "US"),
+        "Product designer": ("Bengaluru", "IN"),
+        "Sales development rep": ("Gurugram", "IN"), "Account executive": ("New York City", "US"),
+        "Customer success manager": ("Austin", "US"), "HR business partner": ("Bengaluru", "IN"),
+        "Graduate engineer trainee": ("Hyderabad", "IN"), "Data analyst": ("Pune", "IN"),
+        "Site reliability engineer": ("Bengaluru", "IN")}
 EVENTS = [("Campus hiring 2027", "campus",
            ["Graduate engineer trainee", "Backend engineer (Python)"]),
           ("Sales hiring sprint", "hiring_drive", ["Sales development rep", "Account executive"])]
@@ -182,6 +192,13 @@ def main() -> None:
               st=status, bu=units[unit], tm=teams[team], ow=owner, v=version, at=_at(opened),
               cl=_at(closed) if closed else None, emin=0 if is_campus else 2,
               emax=1 if is_campus else 8)
+            place = s.execute(text(
+                "SELECT geonames_id FROM taxonomy.places WHERE name = :n AND country_code = :c"
+                " ORDER BY population DESC LIMIT 1"),
+                {"n": CITY[title][0], "c": CITY[title][1]}).scalar()
+            if place:  # skipped when the cities aren't loaded (load_places)
+                q("INSERT INTO workspace.job_locations (tenant_id, job_id, place_id, position)"
+                  " VALUES (:t, :j, :p, 0)", t=t, j=jid, p=place)
             steps = [x for x in flow[version] if x.type != "rejected"]
             rejected = next((x for x in flow[version] if x.type == "rejected"), None)
             end_days = closed if closed else (20 if status == "on_hold" else 0)

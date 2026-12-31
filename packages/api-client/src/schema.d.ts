@@ -4298,6 +4298,8 @@ export interface components {
              * @enum {string}
              */
             depth: "bank" | "standard";
+            /** Sources */
+            sources: string[];
             /** Ai Used */
             ai_used: boolean;
             /** Parent Run Id */
@@ -4909,6 +4911,8 @@ export interface components {
              * @enum {string}
              */
             depth: "bank" | "standard";
+            /** Sources */
+            sources: string[];
             /** Ai Used */
             ai_used: boolean;
             /** Parent Run Id */
@@ -4936,6 +4940,8 @@ export interface components {
              * @enum {string}
              */
             depth: "bank" | "standard";
+            /** Sources */
+            sources?: ("github" | "stackexchange" | "orcid" | "xray")[] | null;
         };
         /** RunResults */
         RunResults: {
@@ -5107,6 +5113,18 @@ export interface components {
             evidence: string | null;
         };
         /**
+         * SourceChoice
+         * @description A source for a job's run: suggested from its countries and role (PRD §9.3).
+         */
+        SourceChoice: {
+            /** Key */
+            key: ("github" | "stackexchange" | "orcid" | "xray") | ("naukri" | "indeed" | "dice");
+            /** Recommended */
+            recommended: boolean;
+            /** Needs */
+            needs: ("key" | "account") | null;
+        };
+        /**
          * SourceRecord
          * @description Where a sourced profile came from (PRD §9.5: source and legal basis on the profile).
          */
@@ -5151,6 +5169,8 @@ export interface components {
             can_run: boolean;
             /** Runs */
             runs: components["schemas"]["Run"][];
+            /** Sources */
+            sources: components["schemas"]["SourceChoice"][];
         };
         /** Stage */
         Stage: {
