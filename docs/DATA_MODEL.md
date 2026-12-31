@@ -658,9 +658,13 @@ comms.messages
   IX (tenant_id, candidate_id, created_at desc) · IX (thread_id) · U (tenant_id, mailbox_id, provider_message_id)
   -- writing an outbound message updates bank.candidates.last_contacted_at (clash rule, §6.8)
 
-comms.interviews
-  id PK · tenant_id · pipeline_entry_id · stage_id · starts_at · ends_at · interviewer_ids uuid[]
-  calendar_event_id? · location_or_link? · status CHECK(scheduled, completed, cancelled, no_show)
+comms.interviews                                -- booked on the organiser's calendar (§15)
+  id PK · tenant_id · candidate_id · job_id · pipeline_entry_id · mailbox_id? · organizer_id
+  title · starts_at · ends_at (CHECK > starts_at) · interviewer_ids uuid[] · invite_candidate bool
+  meeting CHECK(google_meet, teams, link, in_person, phone) · location_or_link? · notes?
+  calendar_event_id? · status CHECK(scheduled, completed, cancelled, no_show) · created_at · updated_at
+  IX (tenant_id, candidate_id, starts_at desc) · IX (tenant_id, starts_at) WHERE status = 'scheduled'
+  -- candidate and pipeline entry FKs ON DELETE CASCADE; Meet comes from a Google mailbox, Teams from Microsoft
 
 comms.portal_tokens                             -- candidate self-service portal (§15)
   id PK · tenant_id · candidate_id · pipeline_entry_id? · token_hash U · purpose · expires_at · used_at?
@@ -744,6 +748,7 @@ Event and tenant dashboards add these up over `workspace.event_jobs` and BU/team
 | Change history (old and new values) | `bank.candidate_changes` | RLS; email/phone values encrypted | Delete the rows for the candidate |
 | Notes, scorecards, messages | `workspace.notes`, `workspace.scorecards`, `comms.messages` | RLS | Delete |
 | Sequence enrollments | `comms.sequence_enrollments` | RLS | Deleted with the candidate (cascade) |
+| Interviews (title, time, notes) | `comms.interviews` | RLS; included in the export | Deleted with the candidate (cascade); the events stay in the organisers' calendars |
 | Connected mailbox (address, OAuth tokens) | `comms.mailbox_connections` | Tokens encrypted (AES-256-GCM); cleared on disconnect | Disconnect: status revoked, tokens cleared |
 | Applications and answers | `careers.applications` | RLS; included in the export | Delete |
 | Notifications about a candidate | `notifications.notifications.payload` | RLS; ids only (names looked up when shown) | Delete the rows that name the candidate |

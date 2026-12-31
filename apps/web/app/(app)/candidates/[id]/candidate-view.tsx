@@ -9,6 +9,7 @@ import { BriefcaseIcon, DownloadIcon, FileTextIcon, LinkIcon, LockIcon, MailIcon
 import type { Schemas } from "api-client";
 import { ClashNote } from "@/components/clash";
 import { CandidateEmails } from "./candidate-emails";
+import { CandidateInterviews } from "./candidate-interviews";
 import { placeLabel } from "@/components/location-fields";
 import { FormSheet } from "@/components/form-sheet";
 import { CoverageChips, MatchScore } from "@/components/match-score";
@@ -195,6 +196,9 @@ export function CandidateView({ candidate, applications, canNote, canPrivacy, ti
             </Card>
             <Card title={t("emails")}>
               <CandidateEmails candidateId={candidate.id} name={candidate.full_name} entries={candidate.entries} timezone={timezone} />
+            </Card>
+            <Card title={t("interviews")}>
+              <CandidateInterviews candidateId={candidate.id} name={candidate.full_name} entries={candidate.entries} timezone={timezone} />
             </Card>
             {applications.length > 0 && (
               // How they applied (PRD §6.7): which page or whose referral, and their answers.

@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from app.modules.bank.schemas import Candidate
 from app.modules.careers.schemas import ApplicationRecord
-from app.modules.comms.schemas import Message
+from app.modules.comms.schemas import Interview, Message
 from app.modules.workspace.schemas import CandidateEntry, Note
 
 BlockKind = Literal["email", "phone", "url"]
@@ -49,6 +49,7 @@ class CandidateExport(BaseModel):
     notes: list[Note]
     applications: list[ApplicationRecord]
     emails: list[Message]
+    interviews: list[Interview]
 
 
 ActorType = Literal["user", "system", "platform_support", "api_key"]

@@ -29,9 +29,11 @@ from app.core.config import settings
 from app.core.tenant import tenant_session
 from app.modules.bank import service as bank
 from app.modules.comms import providers
-from app.modules.comms.providers import Expired, Failed, Sent, Tokens
+from app.modules.comms.providers import Event, Expired, Failed, Sent, Tokens
 from app.modules.comms.schemas import (
     FIELD,
+    Availability,
+    AvailabilityIn,
     ConnectUrl,
     ContactRule,
     EmailContext,
@@ -42,9 +44,16 @@ from app.modules.comms.schemas import (
     EmailTemplateIn,
     EnrollIn,
     Enrollment,
+    Interview,
+    InterviewBlock,
+    InterviewContext,
+    InterviewIn,
+    InterviewOutcome,
     Mailbox,
     MailboxStatus,
+    MeetingKind,
     Message,
+    Person,
     Provider,
     RecentContact,
     SendBlock,
@@ -76,7 +85,7 @@ def _tenant(current: CurrentSession, *permissions: str) -> UUID:
 
 # --- Mailbox -------------------------------------------------------------------------------
 
-_BOX = ("SELECT id, user_id, provider, email, tokens_encrypted, key_id, status"
+_BOX = ("SELECT id, user_id, provider, email, tokens_encrypted, key_id, status, scopes"
         " FROM comms.mailbox_connections")
 
 
@@ -87,7 +96,8 @@ def _box(s: Session, user_id: UUID) -> Any:
 def mailbox(current: CurrentSession) -> MailboxStatus:
     with tenant_session(_tenant(current)) as s:
         r = _box(s, current.user_id)
-    box = (Mailbox(provider=r.provider, email=r.email, status=r.status)
+    box = (Mailbox(provider=r.provider, email=r.email, status=r.status,
+                   calendar=providers.has_calendar(r.provider, r.scopes))
            if r and r.status != "revoked" else None)
     return MailboxStatus(mailbox=box, providers=providers.available())
 
@@ -582,6 +592,253 @@ def set_contact_rule(current: CurrentSession, body: ContactRule) -> ContactRule:
     return contact_rule(current)
 
 
+# --- Interviews (PRD §15 calendar) ----------------------------------------------------------
+# Booked on the organiser's calendar through their connected mailbox; the calendar sends the
+# invitations. Only the organiser moves, cancels or closes one, since it sits in their calendar.
+
+_IV = ("SELECT id, candidate_id, job_id, mailbox_id, organizer_id, title, starts_at, ends_at,"
+       " interviewer_ids, invite_candidate, meeting, location_or_link, notes, calendar_event_id,"
+       " status FROM comms.interviews")
+VIDEO = ("google_meet", "teams")
+
+
+def _interviews(s: Session, me: UUID | None, rows: list[Any]) -> list[Interview]:
+    names = identity.names(s, list({u for r in rows for u in [r.organizer_id,
+                                                               *r.interviewer_ids]}))
+    jobs = {j.id: j.title for j in workspace.job_basics(s, list({r.job_id for r in rows}))}
+    return [Interview(
+        id=r.id, job_id=r.job_id, job_title=jobs.get(r.job_id, ""), title=r.title,
+        starts_at=r.starts_at, ends_at=r.ends_at,
+        interviewers=[Person(id=u, name=names.get(u, "")) for u in r.interviewer_ids],
+        organizer_name=names.get(r.organizer_id, ""), meeting=r.meeting,
+        location_or_link=r.location_or_link, notes=r.notes or "",
+        invite_candidate=r.invite_candidate, status=r.status,
+        on_calendar=r.calendar_event_id is not None,
+        can_edit=r.organizer_id == me) for r in rows]
+
+
+def _interview_reason(current: CurrentSession, entries: list[CandidateEntry],
+                      box: Any) -> InterviewBlock | None:
+    if not (identity.has_permission(current, "comms.send")
+            and identity.has_permission(current, "contacts.view")):
+        return "no_permission"
+    if not entries:
+        return "not_in_pipeline"
+    if box is None or box.status == "revoked":
+        return "no_mailbox"
+    if box.status == "expired":
+        return "mailbox_expired"
+    if not providers.has_calendar(box.provider, box.scopes):
+        return "no_calendar"
+    return None
+
+
+def _candidate_address(s: Session, candidate_id: UUID) -> str | None:
+    """Their email, unless they're on the block list."""
+    address = bank.primary_contacts(s, [candidate_id]).get(candidate_id, {}).get("email")
+    return address if address and not compliance.is_blocked(s, "email", address) else None
+
+
+def interview_context(current: CurrentSession, candidate_id: UUID) -> InterviewContext:
+    with tenant_session(_tenant(current, "candidates.view")) as s:
+        entries = _visible(s, current, candidate_id)
+        box = _box(s, current.user_id)
+        reason = _interview_reason(current, entries, box)
+        rows = s.execute(text(_IV + " WHERE candidate_id = :c ORDER BY starts_at DESC LIMIT 100"),
+                         {"c": candidate_id}).all()
+        meetings: list[MeetingKind] = []
+        if reason is None:
+            meetings = [*providers.video(box.provider), "link", "in_person",  # type: ignore[list-item]
+                        "phone"]
+        return InterviewContext(
+            interviews=_interviews(s, current.user_id, list(rows)), can_schedule=reason is None,
+            reason=reason, meetings=meetings,
+            candidate_email=reason is None and _candidate_address(s, candidate_id) is not None)
+
+
+def _event(s: Session, candidate_id: UUID, body: InterviewIn, organizer: str) -> Event:
+    """The calendar event: interviewers (active members) and, if asked, the candidate."""
+    people = identity.emails(s, body.interviewer_ids)
+    if len(people) != len(set(body.interviewer_ids)):
+        raise Conflict("unknown_interviewer")
+    attendees = [e.lower() for e in people.values()]
+    if body.invite_candidate:
+        address = _candidate_address(s, candidate_id)
+        if not address:
+            raise Conflict("no_email")
+        attendees.append(address.lower())
+    where = None if body.meeting in VIDEO else (body.location or "").strip() or None
+    end = body.starts_at + timedelta(minutes=body.duration_minutes)
+    return Event(title=body.title, description=body.notes, start=body.starts_at, end=end,
+                 attendees=sorted(set(attendees) - {organizer.lower()}), meeting=body.meeting,
+                 location=where)
+
+
+def schedule(current: CurrentSession, candidate_id: UUID, body: InterviewIn) -> Interview:
+    """Books it on the member's calendar. 409 with why it can't: no_mailbox, mailbox_expired,
+    no_calendar, meeting_unavailable, unknown_interviewer, no_email, calendar_failed."""
+    problem: str | None = None
+    with tenant_session(_tenant(current, "comms.send", "contacts.view")) as s:
+        entries = _visible(s, current, candidate_id)
+        entry = next((e for e in entries if e.job_id == body.job_id), None)
+        if entry is None:
+            raise NotFound
+        box = _box(s, current.user_id)
+        reason = _interview_reason(current, entries, box)
+        if reason:
+            raise Conflict(reason)
+        if body.meeting in VIDEO and body.meeting not in providers.video(box.provider):
+            raise Conflict("meeting_unavailable")  # Meet needs Google, Teams needs Microsoft
+        ev = _event(s, candidate_id, body, box.email)
+        try:
+            booked = providers.book(box.provider, _tokens(s, box), box.email, ev)
+        except Expired:
+            _expire(s, box.id)
+            problem = "mailbox_expired"
+        except Failed:
+            problem = "calendar_failed"
+        if problem is None:
+            iid = uuid7()
+            s.execute(text(
+                "INSERT INTO comms.interviews (id, tenant_id, candidate_id, job_id,"
+                " pipeline_entry_id, mailbox_id, organizer_id, title, starts_at, ends_at,"
+                " interviewer_ids, invite_candidate, meeting, location_or_link, notes,"
+                " calendar_event_id) VALUES (:id, core.current_tenant_id(), :c, :j, :pe, :b, :u,"
+                " :t, :st, :en, :iv, :ic, :m, :loc, :n, :ev)"),
+                {"id": iid, "c": candidate_id, "j": body.job_id, "pe": entry.id, "b": box.id,
+                 "u": current.user_id, "t": body.title, "st": ev.start, "en": ev.end,
+                 "iv": list(dict.fromkeys(body.interviewer_ids)), "ic": body.invite_candidate,
+                 "m": body.meeting, "loc": booked.join_url or ev.location, "n": body.notes,
+                 "ev": booked.event_id})
+            identity.audit(s, current, "interview.scheduled", "candidate", candidate_id,
+                           {"meeting": body.meeting})
+            return _interviews(s, current.user_id, [s.execute(text(_IV + " WHERE id = :id"),
+                                                      {"id": iid}).one()])[0]
+    raise Conflict(problem)  # outside the transaction, so an expired mailbox is saved as such
+
+
+def _mine(s: Session, current: CurrentSession, interview_id: UUID) -> tuple[Any, Any]:
+    """The interview (locked) and its mailbox; only its organiser, while it's scheduled."""
+    r = s.execute(text(_IV + " WHERE id = :id FOR UPDATE"), {"id": interview_id}).first()
+    if r is None:
+        raise NotFound
+    _visible(s, current, r.candidate_id)
+    if r.organizer_id != current.user_id:
+        raise Forbidden
+    box = (s.execute(text(_BOX + " WHERE id = :id"), {"id": r.mailbox_id}).first()
+           if r.mailbox_id else None)
+    return r, box
+
+
+def reschedule(current: CurrentSession, interview_id: UUID, body: InterviewIn) -> Interview:
+    """New time, interviewers or details; the job and kind of meeting stay (cancel and book
+    again to change them). Everyone invited gets the update."""
+    problem: str | None = None
+    with tenant_session(_tenant(current, "comms.send", "contacts.view")) as s:
+        r, box = _mine(s, current, interview_id)
+        if r.status != "scheduled":
+            raise Conflict("not_scheduled")
+        if box is None or box.status != "active":
+            raise Conflict("mailbox_expired" if box and box.status == "expired" else "no_mailbox")
+        body = body.model_copy(update={"job_id": r.job_id, "meeting": r.meeting})
+        ev = _event(s, r.candidate_id, body, box.email)
+        join = r.location_or_link if r.meeting in VIDEO else None
+        try:
+            if r.calendar_event_id:
+                providers.rebook(box.provider, _tokens(s, box), box.email, r.calendar_event_id,
+                                 ev, join)
+        except Expired:
+            _expire(s, box.id)
+            problem = "mailbox_expired"
+        except Failed:
+            problem = "calendar_failed"
+        if problem is None:
+            s.execute(text(
+                "UPDATE comms.interviews SET title = :t, starts_at = :st, ends_at = :en,"
+                " interviewer_ids = :iv, invite_candidate = :ic, location_or_link = :loc,"
+                " notes = :n, updated_at = now() WHERE id = :id"),
+                {"id": r.id, "t": body.title, "st": ev.start, "en": ev.end,
+                 "iv": list(dict.fromkeys(body.interviewer_ids)), "ic": body.invite_candidate,
+                 "loc": join or ev.location, "n": body.notes})
+            identity.audit(s, current, "interview.rescheduled", "candidate", r.candidate_id)
+            return _interviews(s, current.user_id, [s.execute(text(_IV + " WHERE id = :id"),
+                                                      {"id": r.id}).one()])[0]
+    raise Conflict(problem)
+
+
+def cancel_interview(current: CurrentSession, interview_id: UUID) -> Interview:
+    """Removed from the calendar, which tells everyone invited. If the mailbox is no longer
+    connected it is cancelled here only (it can't be reached)."""
+    with tenant_session(_tenant(current, "comms.send")) as s:
+        r, box = _mine(s, current, interview_id)
+        if r.status != "scheduled":
+            raise Conflict("not_scheduled")
+        if box is not None and box.status == "active" and r.calendar_event_id:
+            ev = Event(title=r.title, description=r.notes or "", start=r.starts_at,
+                       end=r.ends_at, attendees=[], meeting=r.meeting, location=None)
+            try:
+                providers.cancel(box.provider, _tokens(s, box), box.email,
+                                 r.calendar_event_id, ev)
+            except Expired:
+                pass  # can't reach the calendar any more; cancel it here
+            except Failed as e:
+                raise Conflict("calendar_failed") from e
+        s.execute(text("UPDATE comms.interviews SET status = 'cancelled', updated_at = now()"
+                       " WHERE id = :id"), {"id": r.id})
+        identity.audit(s, current, "interview.cancelled", "candidate", r.candidate_id)
+        return _interviews(s, current.user_id, [s.execute(text(_IV + " WHERE id = :id"),
+                                                  {"id": r.id}).one()])[0]
+
+
+def interview_outcome(current: CurrentSession, interview_id: UUID,
+                      body: InterviewOutcome) -> Interview:
+    """It happened, or the candidate didn't come. Moving them on is still the recruiter's
+    own step on the job board."""
+    with tenant_session(_tenant(current, "comms.send")) as s:
+        r, _ = _mine(s, current, interview_id)
+        if r.status == "cancelled":
+            raise Conflict("not_scheduled")
+        s.execute(text("UPDATE comms.interviews SET status = :st, updated_at = now()"
+                       " WHERE id = :id"), {"id": r.id, "st": body.status})
+        identity.audit(s, current, "interview.closed", "candidate", r.candidate_id,
+                       {"status": body.status})
+        return _interviews(s, current.user_id, [s.execute(text(_IV + " WHERE id = :id"),
+                                                  {"id": r.id}).one()])[0]
+
+
+def availability(current: CurrentSession, candidate_id: UUID,
+                 body: AvailabilityIn) -> Availability:
+    """Interviewers who are taken then: another interview booked here, or (when the
+    member's calendar can see theirs, usually same company) busy on their calendar."""
+    start = body.starts_at
+    end = start + timedelta(minutes=body.duration_minutes)
+    wanted = list(dict.fromkeys(body.interviewer_ids))
+    with tenant_session(_tenant(current, "comms.send")) as s:
+        _visible(s, current, candidate_id)
+        taken: set[UUID] = set()
+        for r in s.execute(text(
+                "SELECT organizer_id, interviewer_ids FROM comms.interviews"
+                " WHERE status = 'scheduled' AND starts_at < :en AND ends_at > :st"
+                " AND (CAST(:x AS uuid) IS NULL OR id <> :x)"),
+                {"st": start, "en": end, "x": body.exclude}):
+            taken |= set(r.interviewer_ids)
+        busy_ids = taken & set(wanted)
+        checked = False
+        box = _box(s, current.user_id)
+        if box is not None and box.status == "active" and providers.has_calendar(box.provider,
+                                                                                  box.scopes):
+            emails = identity.emails(s, wanted)
+            try:
+                found = providers.busy(box.provider, _tokens(s, box), list(emails.values()),
+                                       start, end)
+            except (Expired, Failed):
+                found = None
+            if found is not None:
+                checked = True
+                busy_ids |= {u for u, e in emails.items() if e.lower() in found}
+    return Availability(busy=[u for u in wanted if u in busy_ids], calendar_checked=checked)
+
+
 # --- Workers -------------------------------------------------------------------------------
 
 def send_due(tenant_id: UUID) -> int:
@@ -723,3 +980,11 @@ def candidate_messages(s: Session, candidate_id: UUID) -> list[Message]:
     """For a data export. (Deleting a candidate deletes their messages: ON DELETE CASCADE.)"""
     return _messages(s, candidate_id)
 
+
+
+def candidate_interviews(s: Session, candidate_id: UUID) -> list[Interview]:
+    """For a data export. (Deleted with the candidate: ON DELETE CASCADE.)
+    shortcut: the events stay in the organisers' calendars; they remove them there."""
+    rows = s.execute(text(_IV + " WHERE candidate_id = :c ORDER BY starts_at DESC"),
+                     {"c": candidate_id}).all()
+    return _interviews(s, None, list(rows))

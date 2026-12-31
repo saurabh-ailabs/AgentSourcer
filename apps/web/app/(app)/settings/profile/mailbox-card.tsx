@@ -83,6 +83,16 @@ export function MailboxCard({ status: initial }: { status: Status }) {
           </Button>
         </div>
       )}
+      {box?.status === "active" && !box.calendar && box.provider !== "test" && (
+        // Connected before interviews existed: one more consent adds the calendar.
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <p className="min-w-0 flex-1 text-muted-foreground">{t("addCalendar")}</p>
+          <Button type="button" variant="secondary" disabled={pending !== null} onClick={() => void connect(box.provider)}>
+            {pending === box.provider && <Loader2Icon className="animate-spin" aria-hidden />}
+            {t("reconnect")}
+          </Button>
+        </div>
+      )}
       {(!box || box.status === "expired") &&
         (status.providers.length ? (
           <div className="flex flex-wrap gap-2">

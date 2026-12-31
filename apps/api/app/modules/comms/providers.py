@@ -11,6 +11,7 @@ import base64
 import logging
 import smtplib
 import time
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.message import EmailMessage
@@ -35,9 +36,16 @@ SCOPES: dict[str, list[str]] = {
     # gmail.readonly is a restricted scope: Google's app verification is needed before
     # people outside the OAuth app's test users can connect.
     "google": ["https://www.googleapis.com/auth/gmail.send",
-               "https://www.googleapis.com/auth/gmail.readonly"],
-    "microsoft": ["offline_access", "User.Read", "Mail.Send", "Mail.Read"],
+               "https://www.googleapis.com/auth/gmail.readonly",
+               "https://www.googleapis.com/auth/calendar.events",
+               "https://www.googleapis.com/auth/calendar.freebusy"],
+    "microsoft": ["offline_access", "User.Read", "Mail.Send", "Mail.Read",
+                  "Calendars.ReadWrite"],
 }
+# Connections made before interviews existed lack these: the recruiter connects again.
+CALENDAR_SCOPE = {"google": "https://www.googleapis.com/auth/calendar.events",
+                  "microsoft": "Calendars.ReadWrite"}
+GCAL = "https://www.googleapis.com/calendar/v3"
 
 
 class Expired(Exception):
@@ -251,3 +259,168 @@ def _header(m: dict[str, Any], name: str) -> str | None:
 
 def _when(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+# --- Calendar ------------------------------------------------------------------------------
+
+@dataclass
+class Event:
+    title: str
+    description: str
+    start: datetime
+    end: datetime
+    attendees: list[str]
+    meeting: str  # google_meet, teams, link, in_person, phone
+    location: str | None
+
+
+@dataclass
+class Booked:
+    event_id: str
+    join_url: str | None
+
+
+def has_calendar(provider: Provider, scopes: list[str]) -> bool:
+    return provider == "test" or CALENDAR_SCOPE.get(provider, "") in scopes
+
+
+def video(provider: Provider) -> list[str]:
+    """The video meetings this mailbox can create: Meet from Google, Teams from Microsoft.
+    The test mailbox makes pretend links for both."""
+    return {"google": ["google_meet"], "microsoft": ["teams"]}.get(provider,
+                                                                   ["google_meet", "teams"])
+
+
+def _utc(d: datetime) -> str:
+    return d.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def _google_body(ev: Event, new: bool) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "summary": ev.title, "description": ev.description,
+        "start": {"dateTime": _utc(ev.start), "timeZone": "UTC"},
+        "end": {"dateTime": _utc(ev.end), "timeZone": "UTC"},
+        "attendees": [{"email": a} for a in ev.attendees]}
+    if ev.location:
+        body["location"] = ev.location
+    if ev.meeting == "google_meet" and new:
+        body["conferenceData"] = {"createRequest": {
+            "requestId": uuid.uuid4().hex, "conferenceSolutionKey": {"type": "hangoutsMeet"}}}
+    return body
+
+
+def _graph_body(ev: Event, new: bool) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "subject": ev.title, "body": {"contentType": "text", "content": ev.description},
+        "start": {"dateTime": _utc(ev.start), "timeZone": "UTC"},
+        "end": {"dateTime": _utc(ev.end), "timeZone": "UTC"},
+        "attendees": [{"emailAddress": {"address": a}, "type": "required"} for a in ev.attendees],
+        "location": {"displayName": ev.location or ""}}
+    if ev.meeting == "teams" and new:
+        body |= {"isOnlineMeeting": True, "onlineMeetingProvider": "teamsForBusiness"}
+    return body
+
+
+def _graph_join(j: dict[str, Any]) -> str | None:
+    return (j.get("onlineMeeting") or {}).get("joinUrl")
+
+
+def book(provider: Provider, tokens: Tokens | None, organizer: str, ev: Event) -> Booked:
+    """An event on the organiser's calendar; the calendar emails the invitations."""
+    try:
+        if provider == "test":
+            join = (f"https://meet.test.local/{uuid.uuid4().hex[:10]}"
+                    if ev.meeting in ("google_meet", "teams") else None)
+            _invite_test(organizer, ev, "Invitation", join)
+            return Booked(f"test-{uuid.uuid4().hex}", join)
+        assert tokens
+        with client() as c:
+            if provider == "google":
+                j = _check(c.post(f"{GCAL}/calendars/primary/events", headers=_auth(tokens),
+                                  params={"sendUpdates": "all", "conferenceDataVersion": 1},
+                                  json=_google_body(ev, True)))
+                return Booked(j["id"], j.get("hangoutLink"))
+            j = _check(c.post(f"{GRAPH}/events", headers=_auth(tokens), json=_graph_body(ev, True)))
+            return Booked(j["id"], _graph_join(j))
+    except (httpx.HTTPError, OSError) as e:
+        raise Failed from e
+
+
+def rebook(provider: Provider, tokens: Tokens | None, organizer: str, event_id: str, ev: Event,
+           join: str | None) -> None:
+    """New time, people or details; the video link stays the same."""
+    try:
+        if provider == "test":
+            _invite_test(organizer, ev, "Updated invitation", join)
+            return
+        assert tokens
+        with client() as c:
+            if provider == "google":
+                _check(c.patch(f"{GCAL}/calendars/primary/events/{event_id}",
+                               headers=_auth(tokens), params={"sendUpdates": "all"},
+                               json=_google_body(ev, False)))
+            else:
+                _check(c.patch(f"{GRAPH}/events/{event_id}", headers=_auth(tokens),
+                               json=_graph_body(ev, False)))
+    except (httpx.HTTPError, OSError) as e:
+        raise Failed from e
+
+
+def cancel(provider: Provider, tokens: Tokens | None, organizer: str, event_id: str,
+           ev: Event) -> None:
+    try:
+        if provider == "test":
+            _invite_test(organizer, ev, "Cancelled", None)
+            return
+        assert tokens
+        with client() as c:
+            if provider == "google":
+                r = c.delete(f"{GCAL}/calendars/primary/events/{event_id}",
+                             headers=_auth(tokens), params={"sendUpdates": "all"})
+            else:
+                r = c.post(f"{GRAPH}/events/{event_id}/cancel", headers=_auth(tokens),
+                           json={"comment": ""})
+            if r.status_code not in (404, 410):  # already gone from their calendar: fine
+                _check(r)
+    except (httpx.HTTPError, OSError) as e:
+        raise Failed from e
+
+
+def busy(provider: Provider, tokens: Tokens | None, emails: list[str], start: datetime,
+         end: datetime) -> set[str] | None:
+    """Which of these people's calendars are busy then (lowercased), or None when the
+    calendar can't tell (test mailbox, or calendars outside the organiser's company)."""
+    if provider == "test" or not emails:
+        return None
+    assert tokens
+    try:
+        with client() as c:
+            if provider == "google":
+                j = _check(c.post(f"{GCAL}/freeBusy", headers=_auth(tokens), json={
+                    "timeMin": start.astimezone(UTC).isoformat(),
+                    "timeMax": end.astimezone(UTC).isoformat(),
+                    "items": [{"id": e} for e in emails]}))
+                return {e.lower() for e, v in j.get("calendars", {}).items()
+                        if v.get("busy") and not v.get("errors")}
+            j = _check(c.post(f"{GRAPH}/calendar/getSchedule", headers=_auth(tokens), json={
+                "schedules": emails, "availabilityViewInterval": 15,
+                "startTime": {"dateTime": _utc(start), "timeZone": "UTC"},
+                "endTime": {"dateTime": _utc(end), "timeZone": "UTC"}}))
+            return {v["scheduleId"].lower() for v in j.get("value", [])
+                    if any(i.get("status") != "free" for i in v.get("scheduleItems", []))}
+    except (httpx.HTTPError, Failed):
+        return None
+
+
+def _invite_test(organizer: str, ev: Event, what: str, join: str | None) -> None:
+    """The test mailbox has no calendar: it emails the attendees through Mailpit instead.
+    shortcut: plain text, no .ics attachment; real calendars send proper invitations."""
+    lines = [f"{ev.start.astimezone(UTC):%a %d %b %Y, %H:%M}–{ev.end.astimezone(UTC):%H:%M} UTC"]
+    if join or ev.location:
+        lines.append(join or ev.location or "")
+    msg = EmailMessage()
+    msg["From"], msg["To"] = organizer, ", ".join(ev.attendees) or organizer
+    msg["Subject"] = f"{what}: {ev.title}"
+    msg.set_content("\n".join([*lines, "", ev.description]))
+    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as smtp:
+        smtp.send_message(msg)

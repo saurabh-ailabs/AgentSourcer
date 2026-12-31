@@ -234,7 +234,8 @@ def export_candidate(current: CurrentSession, candidate_id: UUID) -> CandidateEx
             jobs=workspace.candidate_entries(s, current, candidate_id),
             notes=workspace.notes(s, candidate_id),
             applications=careers.candidate_records(s, candidate_id),
-            emails=comms.candidate_messages(s, candidate_id))
+            emails=comms.candidate_messages(s, candidate_id),
+            interviews=comms.candidate_interviews(s, candidate_id))
         _log(s, current, "export")
         identity.audit(s, current, "candidate.exported", "candidate", candidate_id)
         return out
