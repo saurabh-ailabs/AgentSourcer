@@ -220,7 +220,8 @@ def revoke_portal_invite(invite_id: UUID, current: Current) -> PortalInvite:
 
 
 def _ip(request: Request) -> str:
-    # shortcut: trusts forwarded headers (fine behind Cloudflare/Render), check the proxy if hosting changes
+    # shortcut: trusts forwarded headers (fine behind Cloudflare/Render);
+    # check the proxy if hosting changes.
     forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
     return (request.headers.get("cf-connecting-ip") or forwarded
             or (request.client.host if request.client else "unknown"))

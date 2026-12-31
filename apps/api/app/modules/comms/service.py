@@ -1004,7 +1004,8 @@ def send_portal_invite(current: CurrentSession, candidate_id: UUID,
                  "sk": sl.meeting if sl else None,
                  "sl": (sl.location or "").strip() or None if sl and sl.meeting not in VIDEO
                  else None, "sn": sl.notes if sl else None})
-            # shortcut: offered times aren't checked for clashes; check calendars if double-booking shows up
+            # shortcut: offered times aren't checked for clashes;
+            # check calendars if double-booking shows up.
             for at in sorted(set(sl.times)) if sl else []:
                 s.execute(text("INSERT INTO comms.portal_slots (id, tenant_id, invite_id,"
                                " starts_at) VALUES (:id, core.current_tenant_id(), :i, :at)"),
@@ -1140,7 +1141,8 @@ def portal_details(token: str, body: PortalDetailsIn, resume: tuple[str, str, by
         r = _portal_open(s, token, ip)
         if not r.ask_details or r.details_at:
             raise Conflict("already_done")
-        # shortcut: change history names the inviter (changed_by must be a member); source says portal
+        # shortcut: change history names the inviter (changed_by must be a member);
+        # the source says portal.
         actor = CurrentSession(session_id=r.id, user_id=r.created_by, tenant_id=t)
         bank.update_candidate(s, actor, r.candidate_id, CandidateIn(
             full_name=body.full_name, email=body.email, phone=body.phone,
