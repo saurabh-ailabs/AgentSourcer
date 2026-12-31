@@ -30,7 +30,7 @@ export default async function DashboardsPage() {
           units={(units.data ?? []).map((u) => ({ id: u.id, name: u.name }))}
           teams={(teams.data ?? []).map((x) => ({ id: x.id, name: x.name }))}
           myTeams={(teams.data ?? []).filter((x) => x.member_ids.includes(me.user.id)).map((x) => ({ id: x.id, name: x.name }))}
-          jobs={(jobs.data ?? []).map((j) => ({ id: j.id, name: j.title }))}
+          jobs={(jobs.data ?? []).map((j) => ({ id: j.id, name: j.title })).sort((a, b) => a.name.localeCompare(b.name))}
           events={(events.data ?? []).map((e) => ({ id: e.id, name: e.name }))}
           people={(members.data ?? []).filter((m) => m.status === "active").map((m) => ({ id: m.user_id, name: m.full_name || m.email }))}
         />
