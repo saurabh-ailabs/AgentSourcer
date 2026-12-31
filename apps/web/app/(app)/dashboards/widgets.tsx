@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { TriangleAlertIcon } from "lucide-react";
+import { ClockIcon, TriangleAlertIcon } from "lucide-react";
 import type { Schemas } from "api-client";
 import { AreaTrend, ChartCard, Columns, Donut, Funnel, GroupedColumns, heat, Legend, OTHER, SLOT, Spark } from "@/components/chart";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ export type Size = Schemas["Widget"]["size"];
 const SOURCE_SLOT: Record<string, number> = { bank: 0, sourcing: 1, careers: 2, manual: 3, resume: 4, excel: 5, referral: 6 };
 const sourceColor = (s: string) => (s in SOURCE_SLOT ? SLOT[SOURCE_SLOT[s]] : OTHER);
 const WAIT_TYPES = ["sourced", "screening", "assessment", "interview", "offer"] as const;
+const live = (jobs: Data["jobs"]) => jobs.filter((j) => j.status === "open" || j.status === "on_hold");
 
 function useFmt() {
   const locale = useLocale();
@@ -180,14 +181,14 @@ export function WaitsWidget({ data }: { data: Data }) {
   const t = useTranslations("dashboards");
   const types = useTranslations("processes.types");
   const { num } = useFmt();
-  const jobs = [...data.jobs].sort((a, b) => b.active - a.active).slice(0, 8);
+  const jobs = live(data.jobs).sort((a, b) => b.active - a.active).slice(0, 8);
   const max = Math.max(1, ...jobs.flatMap((j) => j.waits.map((w) => w.avg_days ?? 0)));
   const late = jobs.reduce((a, j) => a + j.waits.filter((w) => w.overdue).length, 0);
   return (
     <ChartCard title={t("w.waits.title")} description={t("w.waits.body")} file="waits">
       {jobs.length === 0 ? <Empty text={t("noOpenJobs")} /> : (
         <div className="grid gap-3">
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[36rem] border-separate border-spacing-1 text-sm">
               <thead>
                 <tr>
@@ -272,10 +273,11 @@ export function JobsWidget({ data }: { data: Data }) {
   const t = useTranslations("dashboards");
   const status = useTranslations("jobs.status");
   const [all, setAll] = useState(false);
-  const rows = all ? data.jobs : data.jobs.slice(0, 6);
+  const open = live(data.jobs);
+  const rows = all ? open : open.slice(0, 6);
   return (
     <ChartCard title={t("w.jobs.title")} description={t("w.jobs.body")} file="jobs">
-      {data.jobs.length === 0 ? <Empty text={t("noOpenJobs")} /> : (
+      {open.length === 0 ? <Empty text={t("noOpenJobs")} /> : (
         <div className="grid gap-2">
           <div className="-mx-4 overflow-x-auto">
             <table className="w-full min-w-[36rem] text-sm">
@@ -311,7 +313,7 @@ export function JobsWidget({ data }: { data: Data }) {
               </tbody>
             </table>
           </div>
-          {data.jobs.length > 6 && <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => setAll(!all)}>{all ? t("showFewer") : t("showAll", { count: data.jobs.length })}</Button>}
+          {open.length > 6 && <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => setAll(!all)}>{all ? t("showFewer") : t("showAll", { count: open.length })}</Button>}
         </div>
       )}
     </ChartCard>
@@ -348,8 +350,125 @@ export function SourcingWidget({ data }: { data: Data }) {
   );
 }
 
+// Every job side by side (an event's jobs, say): pipeline, conversion, fill rate, age.
+export function CompareWidget({ data }: { data: Data }) {
+  const t = useTranslations("dashboards");
+  const status = useTranslations("jobs.status");
+  const { pct } = useFmt();
+  const rows = [...data.jobs].sort((a, b) => a.title.localeCompare(b.title));
+  const rate = (a: number, b: number) => (b ? pct.format(a / b) : "–");
+  return (
+    <ChartCard title={t("w.compare.title")} description={t("w.compare.body")} file="job-comparison" rows={{ head: [t("job"), t("statusHead"), t("activeHead"), t("addedHead"), t("hires"), t("conversionHead"), t("openingsHead"), t("daysOpen")], body: rows.map((j) => [j.title, status(j.status), j.active, j.added, j.hired, rate(j.hired, j.added), j.openings, j.days_open]) }}>
+      {rows.length === 0 ? <Empty text={t("noJobs")} /> : (
+        <div className="-mx-4 overflow-x-auto">
+          <table className="w-full min-w-[40rem] text-sm">
+            <thead className="bg-surface-subtle text-xs text-muted-foreground">
+              <tr>
+                <th scope="col" className="h-9 px-4 text-start font-medium">{t("job")}</th>
+                <th scope="col" className="h-9 px-3 text-end font-medium">{t("activeHead")}</th>
+                <th scope="col" className="h-9 px-3 text-end font-medium">{t("conversionHead")}</th>
+                <th scope="col" className="h-9 px-3 text-start font-medium">{t("filledHead")}</th>
+                <th scope="col" className="h-9 px-4 text-end font-medium">{t("daysOpen")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {rows.map((j) => (
+                <tr key={j.job_id}>
+                  <th scope="row" className="px-4 py-2.5 text-start font-medium">
+                    <Link href={`/jobs/${j.job_id}?tab=dashboard`} className="underline-offset-2 hover:underline">{j.title}</Link>
+                    {j.status !== "open" && <span className="ms-2 text-xs font-normal text-muted-foreground">{status(j.status)}</span>}
+                  </th>
+                  <td className="px-3 py-2.5 text-end tabular-nums">{j.active}</td>
+                  <td className="px-3 py-2.5 text-end tabular-nums">
+                    {rate(j.hired, j.added)}
+                    <span className="block text-xs text-muted-foreground">{t("hiredOf", { hired: j.hired, added: j.added })}</span>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="h-1.5 w-16 rounded-full bg-surface-subtle"><div className="h-full rounded-full bg-chart-1" style={{ width: `${Math.min(100, (j.hired / j.openings) * 100)}%` }} /></div>
+                      <span className="text-xs tabular-nums">{t("ofOpenings", { hired: j.hired, openings: j.openings })}</span>
+                    </div>
+                  </td>
+                  <td className="px-4 py-2.5 text-end tabular-nums">{j.days_open}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </ChartCard>
+  );
+}
+
+function Bars({ title, rows }: { title: string; rows: Data["places"] }) {
+  const t = useTranslations("dashboards");
+  const max = Math.max(1, ...rows.map((r) => r.active));
+  return (
+    <section className="grid content-start gap-2.5" aria-label={title}>
+      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
+      {rows.length === 0 ? <p className="text-sm text-muted-foreground">{t("noPlaces")}</p> : (
+        <ul className="grid gap-2.5">
+          {rows.slice(0, 8).map((r) => (
+            <li key={r.id} className="grid gap-1">
+              <div className="flex items-baseline gap-2 text-sm">
+                <span className="min-w-0 flex-1 truncate font-medium">{r.name || "–"}</span>
+                <span className="font-semibold tabular-nums">{r.active}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{t("whereHint", { jobs: r.jobs, hired: r.hired })}</span>
+              </div>
+              <div className="h-2 rounded-full bg-surface-subtle"><div className="h-full rounded-full bg-chart-1" style={{ width: `${Math.max(1, (r.active / max) * 100)}%` }} /></div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function WhereWidget({ data }: { data: Data }) {
+  const t = useTranslations("dashboards");
+  const table = (kind: string, rows: Data["places"]) => rows.map((r) => [kind, r.name, r.jobs, r.active, r.hired]);
+  return (
+    <ChartCard title={t("w.where.title")} description={t("w.where.body")} file="locations-and-units" rows={{ head: [t("groupHead"), t("nameHead"), t("jobsHead"), t("activeHead"), t("hires")], body: [...table(t("byPlace"), data.places), ...table(t("byUnit"), data.units)] }}>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Bars title={t("byPlace")} rows={data.places} />
+        <Bars title={t("byUnit")} rows={data.units} />
+      </div>
+    </ChartCard>
+  );
+}
+
+export function DueWidget({ data }: { data: Data }) {
+  const t = useTranslations("dashboards");
+  const h = useTranslations("home");
+  const locale = useLocale();
+  const when = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  return (
+    <ChartCard title={t("w.due.title")} description={t("w.due.body")} file="needs-action">
+      {data.due.length === 0 ? <Empty text={h("nothingDue")} /> : (
+        <ul className="-mx-4 divide-y">
+          {data.due.map((d) => (
+            <li key={`${d.job_id}-${d.candidate_id}`}>
+              <Link href={`/candidates/${d.candidate_id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 hover:bg-surface-subtle">
+                <span>
+                  <span className="font-medium">{d.candidate_name}</span>
+                  <span className="block text-xs text-muted-foreground">{h("inStage", { stage: d.stage_name, job: d.job_title })}</span>
+                </span>
+                <span className={d.overdue ? "flex items-center gap-1.5 text-xs font-medium text-warning" : "flex items-center gap-1.5 text-xs text-muted-foreground"}>
+                  {d.overdue ? <TriangleAlertIcon className="size-3.5" aria-hidden /> : <ClockIcon className="size-3.5" aria-hidden />}
+                  {h(d.overdue ? "overdueSince" : "dueAt", { when: when.format(new Date(d.due_at)) })}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </ChartCard>
+  );
+}
+
 export const WIDGETS: Record<WidgetId, (p: { data: Data }) => React.ReactNode> = {
   kpis: Kpis, funnel: FunnelWidget, trend: TrendWidget, sources: SourcesWidget, conversion: ConversionWidget,
   scores: ScoresWidget, waits: WaitsWidget, team: TeamWidget, jobs: JobsWidget, bank: BankWidget, sourcing: SourcingWidget,
+  compare: CompareWidget, where: WhereWidget, due: DueWidget,
 };
 export const WIDGET_IDS = Object.keys(WIDGETS) as WidgetId[];

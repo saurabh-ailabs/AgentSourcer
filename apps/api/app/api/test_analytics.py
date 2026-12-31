@@ -85,6 +85,11 @@ def test_funnel_times_sources_and_home(client: TestClient) -> None:
     assert sum(p["hires"] for p in w["trend"]) == 1 and sum(p["added"] for p in w["trend"]) == 4
     row = w["jobs"][0]
     assert (row["title"], row["active"], row["overdue"], row["hired"]) == ("Data Engineer", 2, 1, 1)
+    assert row["added"] == 4
+    assert [x["candidate_name"] for x in w["due"]] == ["Dev Sample"]
+    assert [(b["name"], b["jobs"], b["active"], b["hired"]) for b in w["places"]] \
+        == [("Mumbai", 1, 2, 1)]
+    assert [(b["jobs"], b["active"]) for b in w["units"]] == [(1, 2)] and w["units"][0]["name"]
     wait = {c["type"]: c for c in row["waits"]}
     assert wait["sourced"]["avg_days"] is not None and wait["screening"]["overdue"] == 1
     assert w["bank_trend"][-1]["total"] == 4
@@ -106,6 +111,8 @@ def test_funnel_times_sources_and_home(client: TestClient) -> None:
     assert client.get("/dashboards/workspace").json()["hires"] == 0
     other = client.get("/home").json()
     assert other["jobs"] == [] and other["due"] == []
+    theirs = client.get("/dashboards/workspace").json()
+    assert theirs["jobs"] == [] and theirs["due"] == [] and theirs["places"] == []
 
 
 def test_dashboard_layouts(client: TestClient) -> None:

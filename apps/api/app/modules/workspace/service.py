@@ -928,7 +928,9 @@ def scoped_jobs(s: Session, current: CurrentSession, bu_id: UUID | None, team_id
                 event_id: UUID | None = None) -> list[ScopedJob]:
     """The jobs the member can see, narrowed by business unit, team, owner, job and event."""
     rows = s.execute(text(
-        "SELECT j.id, j.title, j.status, j.owner_id, j.openings, j.created_at, j.closed_at"
+        "SELECT j.id, j.title, j.status, j.owner_id, j.openings, j.created_at, j.closed_at,"
+        " j.bu_id, ARRAY(SELECT l.place_id FROM workspace.job_locations l WHERE l.job_id = j.id"
+        "  ORDER BY l.position) AS place_ids"
         " FROM workspace.jobs j WHERE " + _JOB_SEES +
         " AND (CAST(:bu AS uuid) IS NULL OR j.bu_id = :bu)"
         " AND (CAST(:team AS uuid) IS NULL OR j.team_id = :team)"
@@ -988,16 +990,19 @@ def my_jobs(s: Session, current: CurrentSession) -> list[MyJob]:
     return [MyJob(**r._mapping) for r in rows]
 
 
-def due_entries(s: Session, current: CurrentSession, limit: int) -> list[DueEntry]:
-    """Active candidates in the member's open jobs past, or within a day of, a time limit."""
+def due_entries(s: Session, current: CurrentSession, limit: int,
+                job_ids: list[UUID] | None = None) -> list[DueEntry]:
+    """Active candidates past, or within a day of, a stage's time limit: in the member's open
+    jobs, or in these open jobs (the caller checked they are visible)."""
     rows = s.execute(text(
         "SELECT e.job_id, j.title AS job_title, e.candidate_id, st.name AS stage_name,"
         " " + _OVERDUE + " AS due_at, " + _OVERDUE + " < now() AS overdue"
         " FROM workspace.pipeline_entries e JOIN workspace.jobs j ON j.id = e.job_id"
         " JOIN workspace.stages st ON st.id = e.stage_id"
-        " WHERE j.owner_id = :me AND j.status = 'open' AND e.outcome = 'active'"
+        " WHERE (CASE WHEN CAST(:ids AS uuid[]) IS NULL THEN j.owner_id = :me"
+        "  ELSE j.id = ANY(:ids) END) AND j.status = 'open' AND e.outcome = 'active'"
         "  AND st.sla_days IS NOT NULL AND " + _OVERDUE + " < now() + interval '1 day'"
-        " ORDER BY due_at LIMIT :n"), {"me": current.user_id, "n": limit}).all()
+        " ORDER BY due_at LIMIT :n"), {"me": current.user_id, "ids": job_ids, "n": limit}).all()
     return [DueEntry(**r._mapping) for r in rows]
 
 

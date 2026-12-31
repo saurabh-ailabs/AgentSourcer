@@ -411,6 +411,8 @@ class ScopedJob(BaseModel):
     openings: int
     created_at: datetime
     closed_at: datetime | None
+    bu_id: UUID
+    place_ids: list[int]  # the job's places, in order
 
 
 class PipelineMove(BaseModel):

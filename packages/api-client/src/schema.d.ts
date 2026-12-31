@@ -2604,6 +2604,22 @@ export interface components {
             data: string;
         };
         /**
+         * Breakdown
+         * @description Jobs grouped by a place or a business unit (a job in two places counts in both).
+         */
+        Breakdown: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Jobs */
+            jobs: number;
+            /** Active */
+            active: number;
+            /** Hired */
+            hired: number;
+        };
+        /**
          * Brief
          * @description What a run searches for (§3.3), built from the job's own fields. jd.parse only suggests
          *     values for those fields (JdSuggestions); the job form is the editor.
@@ -3853,7 +3869,7 @@ export interface components {
         };
         /**
          * JobRow
-         * @description An open or on-hold job, for the jobs that need attention and the waits heatmap.
+         * @description A job (not a draft): jobs that need attention, the waits heatmap, the job comparison.
          */
         JobRow: {
             /**
@@ -3872,6 +3888,8 @@ export interface components {
             days_open: number;
             /** Openings */
             openings: number;
+            /** Added */
+            added: number;
             /** Hired */
             hired: number;
             /** Active */
@@ -5536,7 +5554,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "kpis" | "funnel" | "trend" | "sources" | "conversion" | "scores" | "waits" | "team" | "jobs" | "bank" | "sourcing";
+            id: "kpis" | "funnel" | "trend" | "sources" | "conversion" | "scores" | "waits" | "team" | "jobs" | "bank" | "sourcing" | "compare" | "where" | "due";
             /**
              * Size
              * @enum {string}
@@ -5600,6 +5618,12 @@ export interface components {
             scores: number[];
             /** Jobs */
             jobs: components["schemas"]["JobRow"][];
+            /** Places */
+            places: components["schemas"]["Breakdown"][];
+            /** Units */
+            units: components["schemas"]["Breakdown"][];
+            /** Due */
+            due: components["schemas"]["DueCandidate"][];
             /** People */
             people: components["schemas"]["MemberActivity"][];
             sourcing: components["schemas"]["RunStats"];

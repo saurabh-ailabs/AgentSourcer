@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.tenant import tenant_session
 from app.modules.analytics.schemas import (
     BankPoint,
+    Breakdown,
     DueCandidate,
     FunnelStage,
     JobDashboard,
@@ -38,6 +39,7 @@ from app.modules.bank import service as bank
 from app.modules.identity import service as identity
 from app.modules.identity.service import CurrentSession, Forbidden, NotFound
 from app.modules.sourcing import service as sourcing
+from app.modules.taxonomy import service as taxonomy
 from app.modules.workspace import service as workspace
 from app.modules.workspace.schemas import (
     EntryHistory,
@@ -232,6 +234,8 @@ def workspace_dashboard(current: CurrentSession, since: datetime | None, until: 
         growth = bank.growth(s, since, until)
         before, added_per = bank.added_per(s, unit, since, until)
         names = identity.names(s, list({m.moved_by for m in moves if m.moved_by}))
+        due = workspace.due_entries(s, current, SHOWN, ids)
+        who = {k: v.full_name for k, v in bank.cards(s, [d.candidate_id for d in due]).items()}
         added_ids: dict[UUID, list[UUID]] = {}
         for m in moves:
             if m.is_add and _in(m.added_at, since, until):
@@ -294,19 +298,40 @@ def workspace_dashboard(current: CurrentSession, since: datetime | None, until: 
     for e in hired_at:
         jid = by_entry[e][0].job_id
         hired_in[jid] = hired_in.get(jid, 0) + 1
+    added_in: dict[UUID, int] = {}
+    for ms in by_entry.values():
+        added_in[ms[0].job_id] = added_in.get(ms[0].job_id, 0) + 1
     rows = []
     for j in jobs:
-        if j.status not in ("open", "on_hold"):
+        if j.status == "draft":
             continue
         cells = [WaitCell(type=t, avg_days=_avg_days(stays.get((j.id, t), [])),
                           active=(x.active if (x := loads.get((j.id, t))) else 0),
                           overdue=(x.overdue if x else 0)) for t in WAIT_TYPES]
         mine = [x for x in load if x.job_id == j.id]
         rows.append(JobRow(job_id=j.id, title=j.title, status=j.status,
-                           days_open=(now - j.created_at).days, openings=j.openings,
+                           days_open=((j.closed_at or now) - j.created_at).days,
+                           openings=j.openings, added=added_in.get(j.id, 0),
                            hired=hired_in.get(j.id, 0), active=sum(x.active for x in mine),
                            overdue=sum(x.overdue for x in mine), waits=cells))
     rows.sort(key=lambda r: (-r.overdue, -r.active, r.title.lower()))
+
+    # Where: the same jobs by place and by business unit.
+    place_names = {k: p.name for k, p in
+                   taxonomy.get_places(list({p for j in jobs for p in j.place_ids})).items()}
+    unit_names = {u.id: u.name for u in identity.list_business_units(current)}
+    places: dict[str, Breakdown] = {}
+    units: dict[str, Breakdown] = {}
+    by_job = {j.id: j for j in jobs}
+    for jr in rows:
+        sj = by_job[jr.job_id]
+        groups = [(places, str(p), place_names.get(p, "")) for p in sj.place_ids]
+        groups.append((units, str(sj.bu_id), unit_names.get(sj.bu_id, "")))
+        for into, key, name in groups:
+            bd = into.setdefault(key, Breakdown(id=key, name=name, jobs=0, active=0, hired=0))
+            bd.jobs += 1
+            bd.active += jr.active
+            bd.hired += jr.hired
 
     people: dict[UUID, MemberActivity] = {}
     for m in moves:
@@ -331,6 +356,10 @@ def workspace_dashboard(current: CurrentSession, since: datetime | None, until: 
         health=Health(active=sum(x.active for x in load), overdue=sum(x.overdue for x in load)),
         unit=unit, trend=list(trend.values()), funnel=funnel,
         sources=sorted(sources.values(), key=lambda r: -r.added), scores=scores, jobs=rows,
+        places=sorted(places.values(), key=lambda b: (-b.active, b.name)),
+        units=sorted(units.values(), key=lambda b: (-b.active, b.name)),
+        due=[DueCandidate(**d.model_dump(), candidate_name=who.get(d.candidate_id, ""))
+             for d in due],
         people=sorted(people.values(), key=lambda p: (-p.moved - p.added, p.name)),
         sourcing=runs, bank=growth, bank_trend=bank_trend)
 

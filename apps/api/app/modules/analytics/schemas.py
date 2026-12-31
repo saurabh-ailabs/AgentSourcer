@@ -121,16 +121,26 @@ class WaitCell(BaseModel):
 
 
 class JobRow(BaseModel):
-    """An open or on-hold job, for the jobs that need attention and the waits heatmap."""
+    """A job (not a draft): jobs that need attention, the waits heatmap, the job comparison."""
     job_id: UUID
     title: str
     status: JobStatus
-    days_open: int
+    days_open: int  # until closed, else until now
     openings: int
+    added: int  # all time
     hired: int  # all time
     active: int
     overdue: int
     waits: list[WaitCell]
+
+
+class Breakdown(BaseModel):
+    """Jobs grouped by a place or a business unit (a job in two places counts in both)."""
+    id: str
+    name: str
+    jobs: int
+    active: int
+    hired: int  # all time
 
 
 class BankPoint(BaseModel):
@@ -150,7 +160,10 @@ class WorkspaceDashboard(Kpis):
     funnel: list[TypeStep]
     sources: list[SourceRow]  # candidates added in the range, by where they came from
     scores: list[int]  # match scores of candidates added in the range, 10 buckets
-    jobs: list[JobRow]  # open and on hold, most overdue first
+    jobs: list[JobRow]  # every job but drafts, most overdue first
+    places: list[Breakdown]
+    units: list[Breakdown]
+    due: list[DueCandidate]  # at or near a stage's time limit, soonest first
     people: list[MemberActivity]
     sourcing: RunStats
     bank: BankGrowth
@@ -160,7 +173,7 @@ class WorkspaceDashboard(Kpis):
 # --- Saved dashboard layouts --------------------------------------------------------------
 
 WidgetId = Literal["kpis", "funnel", "trend", "sources", "conversion", "scores", "waits",
-                   "team", "jobs", "bank", "sourcing"]
+                   "team", "jobs", "bank", "sourcing", "compare", "where", "due"]
 Size = Literal["s", "m", "l", "xl"]  # a third, a half, two thirds, or the full width
 
 
