@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { ArrowDownIcon, ArrowUpIcon, CheckIcon, ChevronDownIcon, LayoutGridIcon, LockIcon, PlusIcon, SlidersHorizontalIcon, Trash2Icon, XIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, CheckIcon, ChevronDownIcon, FileImageIcon, LayoutGridIcon, LockIcon, PlusIcon, SlidersHorizontalIcon, Trash2Icon, XIcon } from "lucide-react";
 import type { Schemas } from "api-client";
+import { downloadPng } from "@/components/chart";
 import { EmptyState } from "@/components/empty-state";
 import { FormSheet } from "@/components/form-sheet";
 import { Button } from "@/components/ui/button";
@@ -73,6 +74,8 @@ const SPAN: Record<Size, string> = { s: "xl:col-span-2", m: "xl:col-span-3", l: 
 // read-only with a team if they like) and arrange the widgets with buttons, not dragging.
 export function WorkspaceDashboard({ allowed, units, teams, myTeams, people, jobs, events }: { allowed: boolean; units: Option[]; teams: Option[]; myTeams: Option[]; people: Option[]; jobs: Option[]; events: Option[] }) {
   const t = useTranslations("dashboards");
+  const board = useRef<HTMLDivElement>(null);
+  const [saving, setSaving] = useState(false);
   const [range, setRange] = useState<Range>("90");
   const [scope, setScope] = useState<Scope>({});
   const [sheet, setSheet] = useState<null | "filters" | "save" | "edit">(null);
@@ -147,6 +150,18 @@ export function WorkspaceDashboard({ allowed, units, teams, myTeams, people, job
     });
   }
 
+  async function image() {
+    if (!board.current) return;
+    setSaving(true);
+    try {
+      const slug = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      await downloadPng(board.current, [slug(name) || "dashboard", slug(t(`rangesShort.${range}`))].join("-"), t("imageMaking"));
+    } catch {
+      toast.error(t("imageFailed"));
+    } finally {
+      setSaving(false);
+    }
+  }
   const mine = saved.filter((l) => l.mine);
   const shared = saved.filter((l) => !l.mine);
 
@@ -191,6 +206,12 @@ export function WorkspaceDashboard({ allowed, units, teams, myTeams, people, job
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+          {!draft && (
+            <Button variant="secondary" disabled={!data || !widgets.length || saving} onClick={() => void image()}>
+              <FileImageIcon aria-hidden />
+              {t("downloadImage")}
+            </Button>
+          )}
           {!draft && <Button variant="secondary" onClick={() => setDraft(widgets)}>{t("customize")}</Button>}
         </div>
       </div>
@@ -237,7 +258,7 @@ export function WorkspaceDashboard({ allowed, units, teams, myTeams, people, job
       ) : widgets.length === 0 ? (
         <EmptyState icon={LayoutGridIcon} title={t("emptyTitle")} body={t("emptyBody")} />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
+        <div ref={board} className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
           {widgets.map((w, i) => {
             const Widget = WIDGETS[w.id];
             const title = t(`w.${w.id}.title`);

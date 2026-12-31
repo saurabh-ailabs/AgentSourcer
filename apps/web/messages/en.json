@@ -2071,7 +2071,11 @@
   "charts": {
     "showTable": "View as table",
     "showChart": "View as chart",
-    "download": "Download {name} as CSV"
+    "download": "Download {name}",
+    "csv": "Table (CSV)",
+    "png": "Image (PNG)",
+    "imageFailed": "Couldn't make the image. Try again, or download the table.",
+    "imageMaking": "Making the image…"
   },
   "jobDashboard": {
     "noAccessTitle": "You can't see dashboards",
@@ -2352,6 +2356,9 @@
     "byPlace": "By location",
     "byUnit": "By business unit",
     "eventDates": "Event dates",
-    "eventDays": "{start} to {end}"
+    "eventDays": "{start} to {end}",
+    "downloadImage": "Download image",
+    "imageFailed": "Couldn't make the image. Try again in a moment.",
+    "imageMaking": "Making the image…"
   }
 }
