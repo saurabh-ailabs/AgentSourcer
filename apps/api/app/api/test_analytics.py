@@ -78,7 +78,19 @@ def test_funnel_times_sources_and_home(client: TestClient) -> None:
     assert (w["open_jobs"], w["hires"], w["offers"], w["offer_acceptance"]) == (1, 1, 1, 1.0)
     assert w["health"] == {"active": 2, "overdue": 1}
     assert [(p["added"], p["moved"], p["hired"]) for p in w["people"]] == [(4, 7, 1)]
-    assert w["hires_by_source"] == [{"source": "manual", "hired": 1}]
+    assert w["sources"] == [{"source": "manual", "added": 4, "advanced": 3, "hired": 1}]
+    steps = {f["type"]: f["reached"] for f in w["funnel"]}
+    assert (steps["sourced"], steps["screening"], steps["offer"], steps["hired"]) == (4, 3, 1, 1)
+    assert sum(w["scores"]) == 4 and w["unit"] == "month" and w["previous"] is None
+    assert sum(p["hires"] for p in w["trend"]) == 1 and sum(p["added"] for p in w["trend"]) == 4
+    row = w["jobs"][0]
+    assert (row["title"], row["active"], row["overdue"], row["hired"]) == ("Data Engineer", 2, 1, 1)
+    wait = {c["type"]: c for c in row["waits"]}
+    assert wait["sourced"]["avg_days"] is not None and wait["screening"]["overdue"] == 1
+    assert w["bank_trend"][-1]["total"] == 4
+    recent = client.get("/dashboards/workspace", params={"since": "2020-01-01T00:00:00Z"}).json()
+    assert recent["previous"]["hires"] == 0 and recent["hires"] == 1
+    assert client.get("/dashboards/workspace", params={"job_id": j}).json()["hires"] == 1
     assert (w["bank"]["total"], w["bank"]["added"]) == (4, 4)
     assert w["time_to_hire_days"] is not None
     nobody = client.get("/dashboards/workspace", params={"owner_id": a["candidate_id"]}).json()
@@ -94,3 +106,28 @@ def test_funnel_times_sources_and_home(client: TestClient) -> None:
     assert client.get("/dashboards/workspace").json()["hires"] == 0
     other = client.get("/home").json()
     assert other["jobs"] == [] and other["due"] == []
+
+
+def test_dashboard_layouts(client: TestClient) -> None:
+    ws = full_setup(client)
+    set_role(ws["tenant"], ws["user"], "tenant", [*PERMS, "dashboards.view"])
+    widgets = [{"id": "kpis", "size": "xl"}, {"id": "funnel", "size": "m"}]
+    r = client.post("/dashboards/layouts", json={"name": "  My  view ", "widgets": widgets})
+    assert r.status_code == 201, r.text
+    lay = r.json()
+    assert (lay["name"], lay["widgets"], lay["mine"]) == ("My view", widgets, True)
+    assert client.post("/dashboards/layouts", json={
+        "name": "x", "widgets": [{"id": "nope", "size": "m"}]}).status_code == 422
+    lid = lay["id"]
+    assert client.patch(f"/dashboards/layouts/{lid}", json={
+        "widgets": widgets[:1], "name": "Mine"}).status_code == 204
+    assert client.get("/dashboards/layouts").json()[0]["widgets"] == widgets[:1]
+    # A saved search is not a layout.
+    search = client.post("/bank/saved-searches", json={"name": "s", "filter": {}}).json()
+    assert client.delete(f"/dashboards/layouts/{search['id']}").status_code == 404
+
+    other_ws = full_setup(client)  # another workspace can't see or change it
+    set_role(other_ws["tenant"], other_ws["user"], "tenant", [*PERMS, "dashboards.view"])
+    assert client.get("/dashboards/layouts").json() == []
+    assert client.patch(f"/dashboards/layouts/{lid}", json={"name": "x"}).status_code == 404
+    assert client.delete(f"/dashboards/layouts/{lid}").status_code == 404

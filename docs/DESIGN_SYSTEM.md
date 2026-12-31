@@ -304,7 +304,9 @@ Validator results: light — all hard checks pass (worst adjacent CVD ΔE 12.5, 
 - Hues assigned in slot order and **follow the entity** (a source keeps its colour when filters change).
 - Sequential (e.g. time-in-stage heatmap): one hue, indigo light → dark. Diverging: not needed so far.
 - Status colours (§2.3) are never used as series colours.
-- Funnels (stage conversion): horizontal bars in a single hue (indigo) with counts and % labels — not a decorative funnel shape.
+- Funnels (stage conversion): centred horizontal bars in a single hue (indigo), each width **to scale** with its count, joined by a tapered connector in a light tint of the same hue. Every step shows its count and % of the first step; every connector shows the % that moved on. The biggest drop gets `warning-soft` fill plus an icon and words (never colour alone). Never a decorative shape whose widths are not to scale.
+- Donut (share of a whole): only when parts add up to one total and there are ≤ 8 slices (more fold into "Other"). Total in the centre; the legend carries each share as text. Never for comparing totals across groups (use bars).
+- Histogram (distribution, e.g. match scores): equal-width bins separated only by the 2 px surface gap, a named band under the axis when bands mean something.
 - One y-axis only. Gridlines `border`, axis text `text-subtle` 12 px, values in text colours (never series colour).
 - Every chart: hover tooltip, legend for ≥ 2 series (direct labels when ≤ 4), and a "View as table" toggle.
 

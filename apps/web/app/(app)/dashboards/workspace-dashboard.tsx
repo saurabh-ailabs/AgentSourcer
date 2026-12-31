@@ -1,34 +1,90 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
-import { Loader2Icon, LockIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
+import { cn } from "cn";
+import { ArrowDownIcon, ArrowUpIcon, CheckIcon, ChevronDownIcon, LayoutGridIcon, LockIcon, PlusIcon, SlidersHorizontalIcon, Trash2Icon, XIcon } from "lucide-react";
 import type { Schemas } from "api-client";
-import { ChartCard, HBars } from "@/components/chart";
 import { EmptyState } from "@/components/empty-state";
 import { FormSheet } from "@/components/form-sheet";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
+import { withUndo } from "@/lib/undo";
+import { type Data, type Size, type WidgetId, WIDGET_IDS, WIDGETS } from "./widgets";
 
-type Data = Schemas["WorkspaceDashboard"];
+type Widget = { id: WidgetId; size: Size };
+type Layout = Schemas["Layout"];
 type Option = { id: string; name: string };
-type Scope = { bu_id?: string; team_id?: string; owner_id?: string };
+type Scope = { bu_id?: string; team_id?: string; owner_id?: string; job_id?: string; event_id?: string };
 const RANGES = ["30", "90", "365", "all"] as const;
 type Range = (typeof RANGES)[number];
+const SIZES: Size[] = ["s", "m", "l", "xl"];
+const KEY = "dashboard.layout";
 
-// Dashboards (PRD §11.3): how hiring is going across the jobs this person can see, narrowed by
-// business unit, team and owner. Times and counts cover the chosen range.
-export function WorkspaceDashboard({ allowed, units, teams, people }: { allowed: boolean; units: Option[]; teams: Option[]; people: Option[] }) {
+// Built-in starting points; anyone can copy one into a layout of their own.
+const TEMPLATES: Record<string, Widget[]> = {
+  leadership: [
+    { id: "kpis", size: "xl" }, { id: "funnel", size: "m" }, { id: "trend", size: "m" },
+    { id: "sources", size: "s" }, { id: "conversion", size: "s" }, { id: "scores", size: "s" },
+    { id: "waits", size: "l" }, { id: "team", size: "s" }, { id: "jobs", size: "l" }, { id: "bank", size: "s" },
+  ],
+  recruiter: [
+    { id: "kpis", size: "xl" }, { id: "jobs", size: "l" }, { id: "team", size: "s" },
+    { id: "waits", size: "xl" }, { id: "funnel", size: "m" }, { id: "sources", size: "m" },
+  ],
+  sourcing: [
+    { id: "kpis", size: "xl" }, { id: "sources", size: "s" }, { id: "conversion", size: "s" }, { id: "sourcing", size: "s" },
+    { id: "scores", size: "m" }, { id: "bank", size: "m" }, { id: "funnel", size: "xl" },
+  ],
+  drive: [
+    { id: "kpis", size: "xl" }, { id: "trend", size: "xl" }, { id: "funnel", size: "m" }, { id: "jobs", size: "m" },
+    { id: "team", size: "m" }, { id: "sources", size: "m" },
+  ],
+};
+
+// The last layout picked. shortcut: remembered per browser, not per person; store it on the
+// member when people ask for it to follow them between devices.
+const listeners = new Set<() => void>();
+function useChosen(): [string, (key: string) => void] {
+  const value = useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => localStorage.getItem(KEY) ?? "t:leadership",
+    () => "t:leadership",
+  );
+  return [value, (key) => {
+    localStorage.setItem(KEY, key);
+    listeners.forEach((l) => l());
+  }];
+}
+
+// Six columns on desktop, two on iPad, one on phone (PRD §12.1).
+const SPAN: Record<Size, string> = { s: "xl:col-span-2", m: "xl:col-span-3", l: "md:col-span-2 xl:col-span-4", xl: "md:col-span-2 xl:col-span-6" };
+
+// Dashboards (PRD §11): how hiring is going across the jobs this person can see, narrowed by
+// unit, team, owner, job or event. People pick a built-in layout or save their own (shared
+// read-only with a team if they like) and arrange the widgets with buttons, not dragging.
+export function WorkspaceDashboard({ allowed, units, teams, myTeams, people, jobs, events }: { allowed: boolean; units: Option[]; teams: Option[]; myTeams: Option[]; people: Option[]; jobs: Option[]; events: Option[] }) {
   const t = useTranslations("dashboards");
-  const src = useTranslations("candidates.source");
-  const locale = useLocale();
   const [range, setRange] = useState<Range>("90");
   const [scope, setScope] = useState<Scope>({});
-  const [sheet, setSheet] = useState(false);
+  const [sheet, setSheet] = useState<null | "filters" | "save" | "edit">(null);
   const [data, setData] = useState<Data | null>(null);
+  const [saved, setSaved] = useState<Layout[]>([]);
+  const [chosen, setChosen] = useChosen();
+  const [draft, setDraft] = useState<Widget[] | null>(null);
 
+  const reload = useCallback(() => api.GET("/dashboards/layouts").then(({ data: d }) => setSaved(d ?? [])), []);
+  useEffect(() => {
+    if (allowed) void api.GET("/dashboards/layouts").then(({ data: d }) => setSaved(d ?? []));
+  }, [allowed]);
   useEffect(() => {
     if (!allowed) return;
     const since = range === "all" ? undefined : new Date(Date.now() - Number(range) * 86_400_000).toISOString();
@@ -42,140 +98,243 @@ export function WorkspaceDashboard({ allowed, units, teams, people }: { allowed:
   }, [allowed, range, scope]);
 
   if (!allowed) return <EmptyState icon={LockIcon} title={t("noAccessTitle")} body={t("noAccessBody")} />;
-  const pct = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 });
-  const num = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-  const days = (v: number | null | undefined) => (v == null ? "–" : t("days", { n: num.format(v) }));
+
+  const own = chosen.startsWith("v:") ? saved.find((l) => l.id === chosen.slice(2)) : undefined;
+  const template = own ? null : chosen.startsWith("t:") && TEMPLATES[chosen.slice(2)] ? chosen.slice(2) : "leadership";
+  const name = own ? own.name : t(`templates.${template}`);
+  const widgets: Widget[] = draft ?? (own ? own.widgets : TEMPLATES[template ?? "leadership"]);
+  const pick = (key: string) => {
+    setDraft(null);
+    setChosen(key);
+  };
+
   const nameOf = (list: Option[], id?: string) => list.find((o) => o.id === id)?.name ?? "";
-  const chips = (
-    [
-      ["bu_id", units],
-      ["team_id", teams],
-      ["owner_id", people],
-    ] as const
-  )
+  const chips = ([["bu_id", units], ["team_id", teams], ["owner_id", people], ["job_id", jobs], ["event_id", events]] as const)
     .filter(([key]) => scope[key])
     .map(([key, list]) => ({ key, label: t(`chip.${key}`, { name: nameOf(list, scope[key]) }) }));
 
+  const move = (i: number, by: number) => setDraft((d) => {
+    const w = [...(d ?? widgets)];
+    [w[i], w[i + by]] = [w[i + by], w[i]];
+    return w;
+  });
+  const resize = (i: number, size: Size) => setDraft((d) => (d ?? widgets).map((w, j) => (j === i ? { ...w, size } : w)));
+  const remove = (i: number) => setDraft((d) => (d ?? widgets).filter((_, j) => j !== i));
+  const hidden = WIDGET_IDS.filter((id) => !widgets.some((w) => w.id === id));
+
+  async function saveOwn() {
+    if (!own || !draft) return;
+    const { error } = await api.PATCH("/dashboards/layouts/{layout_id}", { params: { path: { layout_id: own.id } }, body: { widgets: draft } });
+    if (error) return toast.error(t("errors.save"));
+    await reload();
+    setDraft(null);
+    toast.success(t("savedLayout", { name: own.name }));
+  }
+
+  function removeLayout(l: Layout) {
+    setSaved((s) => s.filter((x) => x.id !== l.id));
+    pick("t:leadership");
+    withUndo({
+      message: t("deletedLayout", { name: l.name }),
+      undoLabel: t("undo"),
+      commit: async () => {
+        await api.DELETE("/dashboards/layouts/{layout_id}", { params: { path: { layout_id: l.id } } });
+      },
+      undo: () => {
+        setSaved((s) => [...s, l].sort((a, b) => a.name.localeCompare(b.name)));
+        pick(`v:${l.id}`);
+      },
+    });
+  }
+
+  const mine = saved.filter((l) => l.mine);
+  const shared = saved.filter((l) => !l.mine);
+
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor="ws-range">{t("range")}</Label>
-          <Select id="ws-range" value={range} onChange={(e) => { setData(null); setRange(e.target.value as Range); }} className="w-44">
-            {RANGES.map((r) => <option key={r} value={r}>{t(`ranges.${r}`)}</option>)}
-          </Select>
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="radiogroup" aria-label={t("range")} className="flex rounded-md bg-surface-subtle p-0.5">
+          {RANGES.map((r) => (
+            <button key={r} type="button" role="radio" aria-checked={range === r} onClick={() => { setData(null); setRange(r); }}
+              className={cn("h-8 rounded-sm px-3 text-sm font-medium transition-colors duration-(--duration-fast) ease-standard pointer-coarse:h-11",
+                range === r ? "bg-surface text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground")}>
+              {t(`rangesShort.${r}`)}
+            </button>
+          ))}
         </div>
-        <Button variant="secondary" onClick={() => setSheet(true)} aria-haspopup="dialog">
+        <Button variant="secondary" onClick={() => setSheet("filters")} aria-haspopup="dialog">
           <SlidersHorizontalIcon aria-hidden />
-          {t("filters")}
+          {chips.length ? t("filtersCount", { count: chips.length }) : t("filters")}
         </Button>
-        {chips.length > 0 && (
-          <ul aria-label={t("activeFilters")} className="flex flex-wrap items-center gap-2">
-            {chips.map((ch) => (
-              <li key={ch.key}>
-                <button type="button" onClick={() => { setData(null); setScope({ ...scope, [ch.key]: undefined }); }} aria-label={t("removeFilter", { name: ch.label })} className="flex h-8 items-center gap-1 rounded-full border bg-surface ps-3 pe-2 text-xs transition-colors duration-(--duration-fast) ease-standard hover:bg-surface-subtle pointer-coarse:h-11">
-                  {ch.label}
-                  <XIcon className="size-3.5 text-muted-foreground" aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="ms-auto flex flex-wrap gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="secondary" disabled={!!draft} aria-label={t("layoutPicker", { name })}>
+                <LayoutGridIcon aria-hidden />
+                <span className="max-w-48 truncate">{name}</span>
+                <ChevronDownIcon aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuLabel>{t("templatesLabel")}</DropdownMenuLabel>
+              {Object.keys(TEMPLATES).map((k) => <LayoutItem key={k} label={t(`templates.${k}`)} on={template === k} onSelect={() => pick(`t:${k}`)} />)}
+              {mine.length > 0 && <><DropdownMenuSeparator /><DropdownMenuLabel>{t("myLayouts")}</DropdownMenuLabel></>}
+              {mine.map((l) => <LayoutItem key={l.id} label={l.name} on={own?.id === l.id} onSelect={() => pick(`v:${l.id}`)} />)}
+              {shared.length > 0 && <><DropdownMenuSeparator /><DropdownMenuLabel>{t("sharedLayouts")}</DropdownMenuLabel></>}
+              {shared.map((l) => <LayoutItem key={l.id} label={l.name} on={own?.id === l.id} onSelect={() => pick(`v:${l.id}`)} />)}
+              {own?.mine && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setSheet("edit")}>{t("renameShare")}</DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onSelect={() => removeLayout(own)}><Trash2Icon aria-hidden />{t("deleteLayout")}</DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {!draft && <Button variant="secondary" onClick={() => setDraft(widgets)}>{t("customize")}</Button>}
+        </div>
       </div>
 
-      {!data ? (
-        <div className="flex justify-center py-16" role="status">
-          <Loader2Icon className="size-5 animate-spin text-muted-foreground" aria-hidden />
-          <span className="sr-only">{t("loading")}</span>
-        </div>
-      ) : (
-        <>
-          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-            <Stat label={t("openJobs")} value={String(data.open_jobs)} hint={t("onHold", { count: data.on_hold_jobs })} />
-            <Stat label={t("timeToFill")} value={days(data.time_to_fill_days)} hint={t("filled", { count: data.filled_jobs })} />
-            <Stat label={t("hires")} value={String(data.hires)} hint={t("timeToHire", { value: days(data.time_to_hire_days) })} />
-            <Stat label={t("offerAcceptance")} value={data.offer_acceptance == null ? "–" : pct.format(data.offer_acceptance)} hint={t("offers", { count: data.offers })} />
-            <Stat label={t("activeCandidates")} value={String(data.health.active)} hint={t("overdue", { count: data.health.overdue })} warn={data.health.overdue > 0} />
-            <Stat label={t("bank")} value={String(data.bank.total)} hint={t("bankHint", { added: data.bank.added, fresh: data.bank.total ? pct.format(data.bank.fresh / data.bank.total) : "–" })} />
-          </dl>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <ChartCard title={t("hiresBySource")} file="hires-by-source" rows={{ head: [t("source"), t("hires")], body: data.hires_by_source.map((h) => [src(h.source), h.hired]) }}>
-              {data.hires_by_source.length ? (
-                <HBars data={data.hires_by_source.map((h) => ({ name: src(h.source), value: h.hired, label: String(h.hired) }))} format={(v) => t("hiresTip", { count: v })} />
-              ) : (
-                <p className="py-8 text-center text-sm text-muted-foreground">{t("noHires")}</p>
-              )}
-            </ChartCard>
-
-            <section className="grid content-start gap-3 rounded-lg border bg-surface p-4">
-              <h3 className="text-sm font-semibold">{t("sourcing")}</h3>
-              <dl className="grid grid-cols-3 gap-3">
-                <Mini label={t("runs")} value={data.sourcing.runs} />
-                <Mini label={t("found")} value={data.sourcing.found} />
-                <Mini label={t("accepted")} value={data.sourcing.accepted} />
-              </dl>
-              <p className="text-xs text-muted-foreground">{data.sourcing.found ? t("acceptRate", { rate: pct.format(data.sourcing.accepted / data.sourcing.found) }) : data.sourcing.runs ? t("noneFound") : t("noRuns")}</p>
-            </section>
-          </div>
-
-          <section className="overflow-hidden rounded-lg border bg-surface">
-            <h3 className="border-b px-4 py-3 text-sm font-semibold">{t("people")}</h3>
-            {data.people.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-muted-foreground">{t("noActivity")}</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-surface-subtle text-xs text-muted-foreground">
-                    <tr>
-                      <th scope="col" className="h-9 px-4 text-start font-medium">{t("person")}</th>
-                      <th scope="col" className="h-9 px-4 text-end font-medium">{t("added")}</th>
-                      <th scope="col" className="h-9 px-4 text-end font-medium">{t("moved")}</th>
-                      <th scope="col" className="h-9 px-4 text-end font-medium">{t("hires")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {data.people.map((p) => (
-                      <tr key={p.user_id}>
-                        <th scope="row" className="px-4 py-2.5 text-start font-medium">{p.name}</th>
-                        <td className="px-4 py-2.5 text-end tabular-nums">{p.added}</td>
-                        <td className="px-4 py-2.5 text-end tabular-nums">{p.moved}</td>
-                        <td className="px-4 py-2.5 text-end tabular-nums">{p.hired}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        </>
+      {chips.length > 0 && (
+        <ul aria-label={t("activeFilters")} className="flex flex-wrap items-center gap-2">
+          {chips.map((ch) => (
+            <li key={ch.key}>
+              <button type="button" onClick={() => { setData(null); setScope({ ...scope, [ch.key]: undefined }); }} aria-label={t("removeFilter", { name: ch.label })} className="flex h-8 items-center gap-1 rounded-full border bg-surface ps-3 pe-2 text-xs transition-colors duration-(--duration-fast) ease-standard hover:bg-surface-subtle pointer-coarse:h-11">
+                {ch.label}
+                <XIcon className="size-3.5 text-muted-foreground" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
 
-      {sheet && <ScopeSheet scope={scope} units={units} teams={teams} people={people} onClose={() => setSheet(false)} onApply={(s) => { setSheet(false); setData(null); setScope(s); }} />}
+      {draft && (
+        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-surface-raised p-3 shadow-sm" role="region" aria-label={t("customizing", { name })}>
+          <p className="me-auto text-sm"><span className="font-medium">{t("customizing", { name })}</span> <span className="text-muted-foreground">{t("customizeHint")}</span></p>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="secondary" disabled={!hidden.length}><PlusIcon aria-hidden />{t("addWidget")}</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-72">
+              {hidden.map((id) => (
+                <DropdownMenuItem key={id} onSelect={() => setDraft([...widgets, { id, size: id === "kpis" ? "xl" : "m" }])} className="grid items-start gap-0.5">
+                  <span className="font-medium">{t(`w.${id}.title`)}</span>
+                  <span className="text-xs text-muted-foreground">{t(`w.${id}.pick`)}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button variant="ghost" onClick={() => setDraft(null)}>{t("cancel")}</Button>
+          {own?.mine && <Button variant="secondary" onClick={() => void saveOwn()}>{t("save")}</Button>}
+          <Button onClick={() => setSheet("save")} disabled={!draft.length}>{t("saveAsNew")}</Button>
+        </div>
+      )}
+
+      {!data ? (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6" role="status" aria-label={t("loading")}>
+          {widgets.map((w, i) => <div key={i} className={cn("h-48 animate-pulse rounded-lg bg-surface-subtle motion-reduce:animate-none", SPAN[w.size], w.id === "kpis" && "h-28")} />)}
+        </div>
+      ) : widgets.length === 0 ? (
+        <EmptyState icon={LayoutGridIcon} title={t("emptyTitle")} body={t("emptyBody")} />
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
+          {widgets.map((w, i) => {
+            const Widget = WIDGETS[w.id];
+            const title = t(`w.${w.id}.title`);
+            return (
+              <div key={w.id} className={cn("grid min-w-0 content-start gap-2", SPAN[w.size], draft && "rounded-lg border border-dashed border-border-control p-2")}>
+                {draft && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="me-auto truncate text-sm font-medium">{title}</span>
+                    <Button variant="ghost" size="icon" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t("moveUp", { name: title })}><ArrowUpIcon aria-hidden /></Button>
+                    <Button variant="ghost" size="icon" disabled={i === widgets.length - 1} onClick={() => move(i, 1)} aria-label={t("moveDown", { name: title })}><ArrowDownIcon aria-hidden /></Button>
+                    <Select value={w.size} onChange={(e) => resize(i, e.target.value as Size)} aria-label={t("width", { name: title })} className="h-8 w-32 pointer-coarse:h-11">
+                      {SIZES.map((s) => <option key={s} value={s}>{t(`sizes.${s}`)}</option>)}
+                    </Select>
+                    <Button variant="ghost" size="icon" onClick={() => remove(i)} aria-label={t("removeWidget", { name: title })}><XIcon aria-hidden /></Button>
+                  </div>
+                )}
+                <Widget data={data} />
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {sheet === "filters" && <ScopeSheet scope={scope} lists={{ units, teams, people, jobs, events }} onClose={() => setSheet(null)} onApply={(s) => { setSheet(null); setData(null); setScope(s); }} />}
+      {(sheet === "save" || (sheet === "edit" && own)) && (
+        <LayoutSheet
+          layout={sheet === "edit" ? own : undefined}
+          defaultName={own?.mine ? t("copyOf", { name }) : name}
+          widgets={widgets}
+          teams={myTeams}
+          onClose={() => setSheet(null)}
+          onDone={async (id) => {
+            setSheet(null);
+            await reload();
+            pick(`v:${id}`);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function Stat({ label, value, hint, warn = false }: { label: string; value: string; hint?: string; warn?: boolean }) {
+function LayoutItem({ label, on, onSelect }: { label: string; on: boolean; onSelect: () => void }) {
   return (
-    <div className="rounded-lg border bg-surface p-4">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
-      {hint && <dd className={warn ? "mt-0.5 text-xs font-medium text-warning" : "mt-0.5 text-xs text-muted-foreground"}>{hint}</dd>}
-    </div>
+    <DropdownMenuItem onSelect={onSelect} aria-current={on || undefined}>
+      <CheckIcon aria-hidden className={on ? "" : "invisible"} />
+      <span className="truncate">{label}</span>
+    </DropdownMenuItem>
   );
 }
 
-function Mini({ label, value }: { label: string; value: number }) {
+function LayoutSheet({ layout, defaultName, widgets, teams, onClose, onDone }: { layout?: Layout; defaultName: string; widgets: Widget[]; teams: Option[]; onClose: () => void; onDone: (id: string) => void }) {
+  const t = useTranslations("dashboards");
+  const [name, setName] = useState(layout?.name ?? defaultName);
+  const [team, setTeam] = useState(layout?.shared_team_id ?? "");
+  const [pending, setPending] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setPending(true);
+    const body = { name: name.trim(), shared_team_id: team || null };
+    if (layout) {
+      const { error } = await api.PATCH("/dashboards/layouts/{layout_id}", { params: { path: { layout_id: layout.id } }, body });
+      setPending(false);
+      if (error) return toast.error(t("errors.save"));
+      toast.success(t("savedLayout", { name: body.name }));
+      return onDone(layout.id);
+    }
+    const { data } = await api.POST("/dashboards/layouts", { body: { ...body, widgets } });
+    setPending(false);
+    if (!data) return toast.error(t("errors.save"));
+    toast.success(t("savedLayout", { name: data.name }));
+    onDone(data.id);
+  }
   return (
-    <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-xl font-semibold tabular-nums">{value}</dd>
-    </div>
+    <FormSheet open onOpenChange={(v) => !v && onClose()} title={layout ? t("renameShare") : t("saveAsNew")} description={layout ? undefined : t("saveBody")} submitLabel={t("save")} pending={pending} disabled={!name.trim()} onSubmit={submit}>
+      <div className="grid gap-1.5">
+        <Label htmlFor="layout-name">{t("layoutName")}</Label>
+        <Input id="layout-name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+      </div>
+      {teams.length > 0 && (
+        <div className="grid gap-1.5">
+          <Label htmlFor="layout-team">{t("shareWith")}</Label>
+          <Select id="layout-team" value={team} onChange={(e) => setTeam(e.target.value)} aria-describedby="layout-team-hint">
+            <option value="">{t("onlyMe")}</option>
+            {teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </Select>
+          <p id="layout-team-hint" className="text-xs text-muted-foreground">{t("shareHint")}</p>
+        </div>
+      )}
+    </FormSheet>
   );
 }
 
-function ScopeSheet({ scope, units, teams, people, onClose, onApply }: { scope: Scope; units: Option[]; teams: Option[]; people: Option[]; onClose: () => void; onApply: (s: Scope) => void }) {
+type Lists = { units: Option[]; teams: Option[]; people: Option[]; jobs: Option[]; events: Option[] };
+
+function ScopeSheet({ scope, lists, onClose, onApply }: { scope: Scope; lists: Lists; onClose: () => void; onApply: (s: Scope) => void }) {
   const t = useTranslations("dashboards");
   const [s, setS] = useState(scope);
   const field = (key: keyof Scope, label: string, any: string, list: Option[]) => (
@@ -190,9 +349,11 @@ function ScopeSheet({ scope, units, teams, people, onClose, onApply }: { scope: 
   return (
     <FormSheet open onOpenChange={(v) => !v && onClose()} title={t("filters")} submitLabel={t("apply")} pending={false} onSubmit={(e) => { e.preventDefault(); onApply(s); }}>
       <div className="grid gap-4">
-        {field("bu_id", t("unit"), t("anyUnit"), units)}
-        {field("team_id", t("team"), t("anyTeam"), teams)}
-        {field("owner_id", t("owner"), t("anyOwner"), people)}
+        {field("bu_id", t("unit"), t("anyUnit"), lists.units)}
+        {field("team_id", t("team"), t("anyTeam"), lists.teams)}
+        {field("owner_id", t("owner"), t("anyOwner"), lists.people)}
+        {field("job_id", t("job"), t("anyJob"), lists.jobs)}
+        {field("event_id", t("event"), t("anyEvent"), lists.events)}
       </div>
     </FormSheet>
   );

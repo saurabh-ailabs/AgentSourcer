@@ -339,7 +339,7 @@ class SavedView(BaseModel):
     """A saved filter set (PRD §6.6): the owner's, or shared with a team they're in."""
     id: UUID
     owner_id: UUID
-    scope: Literal["job", "event", "bank"]
+    scope: Literal["job", "event", "bank", "dashboard"]
     name: str
     filters: dict[str, Any]
     shared_team_id: UUID | None
@@ -417,6 +417,7 @@ class PipelineMove(BaseModel):
     """One stage move (the first is the add), with the stage's type, for dashboards."""
     entry_id: UUID
     job_id: UUID
+    candidate_id: UUID
     source: Source
     outcome: Literal["active", "hired", "rejected", "withdrawn"]
     added_at: datetime
@@ -427,5 +428,12 @@ class PipelineMove(BaseModel):
 
 
 class Health(BaseModel):
+    active: int
+    overdue: int
+
+
+class StageLoad(BaseModel):
+    job_id: UUID
+    type: str
     active: int
     overdue: int

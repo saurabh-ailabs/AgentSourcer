@@ -49,6 +49,7 @@ from app.modules.workspace.schemas import (
     Stage,
     StageChange,
     StageIn,
+    StageLoad,
     Status,
     Template,
 )
@@ -923,23 +924,28 @@ _OVERDUE = "e.stage_entered_at + make_interval(days => st.sla_days)"
 
 
 def scoped_jobs(s: Session, current: CurrentSession, bu_id: UUID | None, team_id: UUID | None,
-                owner_id: UUID | None) -> list[ScopedJob]:
-    """The jobs the member can see, narrowed by business unit, team and owner."""
+                owner_id: UUID | None, job_id: UUID | None = None,
+                event_id: UUID | None = None) -> list[ScopedJob]:
+    """The jobs the member can see, narrowed by business unit, team, owner, job and event."""
     rows = s.execute(text(
         "SELECT j.id, j.title, j.status, j.owner_id, j.openings, j.created_at, j.closed_at"
         " FROM workspace.jobs j WHERE " + _JOB_SEES +
         " AND (CAST(:bu AS uuid) IS NULL OR j.bu_id = :bu)"
         " AND (CAST(:team AS uuid) IS NULL OR j.team_id = :team)"
-        " AND (CAST(:owner AS uuid) IS NULL OR j.owner_id = :owner)"),
+        " AND (CAST(:owner AS uuid) IS NULL OR j.owner_id = :owner)"
+        " AND (CAST(:job AS uuid) IS NULL OR j.id = :job)"
+        " AND (CAST(:event AS uuid) IS NULL OR EXISTS (SELECT 1 FROM workspace.event_jobs ej"
+        "  WHERE ej.job_id = j.id AND ej.event_id = :event))"),
         {**_scope_params(identity.access(current)), "bu": bu_id, "team": team_id,
-         "owner": owner_id}).all()
+         "owner": owner_id, "job": job_id, "event": event_id}).all()
     return [ScopedJob(**r._mapping) for r in rows]
 
 
 def pipeline_moves(s: Session, job_ids: list[UUID]) -> list[PipelineMove]:
     """Every stage move in these jobs, oldest first (the caller checked they are visible)."""
     rows = s.execute(text(
-        "SELECT e.id AS entry_id, e.job_id, e.source, e.outcome, e.added_at, st.type AS to_type,"
+        "SELECT e.id AS entry_id, e.job_id, e.candidate_id, e.source, e.outcome, e.added_at,"
+        " st.type AS to_type,"
         " m.moved_at, m.moved_by, m.from_stage_id IS NULL AS is_add"
         " FROM workspace.stage_moves m"
         " JOIN workspace.pipeline_entries e ON e.id = m.pipeline_entry_id"
@@ -955,6 +961,17 @@ def health(s: Session, job_ids: list[UUID]) -> Health:
         " FROM workspace.pipeline_entries e JOIN workspace.stages st ON st.id = e.stage_id"
         " WHERE e.job_id = ANY(:ids) AND e.outcome = 'active'"), {"ids": job_ids}).one()
     return Health(**r._mapping)
+
+
+def stage_load(s: Session, job_ids: list[UUID]) -> list[StageLoad]:
+    """Active candidates per job and stage type, and how many are past the time limit."""
+    rows = s.execute(text(
+        "SELECT e.job_id, st.type, count(*) AS active,"
+        " count(*) FILTER (WHERE " + _OVERDUE + " < now()) AS overdue"
+        " FROM workspace.pipeline_entries e JOIN workspace.stages st ON st.id = e.stage_id"
+        " WHERE e.job_id = ANY(:ids) AND e.outcome = 'active' GROUP BY e.job_id, st.type"),
+        {"ids": job_ids}).all()
+    return [StageLoad(**r._mapping) for r in rows]
 
 
 def my_jobs(s: Session, current: CurrentSession) -> list[MyJob]:

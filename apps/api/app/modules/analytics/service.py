@@ -5,29 +5,48 @@ stage types, so they hold for every process a workspace builds.
 """
 
 import statistics
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
+
+from sqlalchemy.orm import Session
 
 from app.core.tenant import tenant_session
 from app.modules.analytics.schemas import (
+    BankPoint,
     DueCandidate,
     FunnelStage,
     JobDashboard,
+    JobRow,
+    Kpis,
+    Layout,
+    LayoutIn,
+    LayoutUpdate,
     MemberActivity,
     MyRun,
     MyWork,
     Openings,
-    SourceHires,
     SourceRow,
     StageTime,
+    TrendPoint,
+    TypeStep,
+    Unit,
+    WaitCell,
     WorkspaceDashboard,
 )
 from app.modules.bank import service as bank
 from app.modules.identity import service as identity
-from app.modules.identity.service import CurrentSession, Forbidden
+from app.modules.identity.service import CurrentSession, Forbidden, NotFound
 from app.modules.sourcing import service as sourcing
 from app.modules.workspace import service as workspace
-from app.modules.workspace.schemas import EntryHistory, Stage
+from app.modules.workspace.schemas import (
+    EntryHistory,
+    Health,
+    PipelineMove,
+    SavedView,
+    ScopedJob,
+    Stage,
+)
 
 DAY = 86_400.0
 SHOWN = 10
@@ -142,57 +161,223 @@ def _avg_days(spans: list[float]) -> float | None:
     return round(statistics.fmean(spans) / DAY, 1) if spans else None
 
 
-def workspace_dashboard(current: CurrentSession, since: datetime | None, until: datetime | None,
-                        bu_id: UUID | None = None, team_id: UUID | None = None,
-                        owner_id: UUID | None = None) -> WorkspaceDashboard:
-    """Open jobs, time to fill and hire, offers, pipeline health, who did what, and the
-    Talent Bank (PRD §11.3), over the jobs the member can see."""
-    with tenant_session(_tenant(current, "dashboards.view")) as s:
-        jobs = workspace.scoped_jobs(s, current, bu_id, team_id, owner_id)
-        ids = [j.id for j in jobs]
-        moves = workspace.pipeline_moves(s, ids)
-        health = workspace.health(s, ids)
-        runs = sourcing.run_stats(s, ids, since, until)
-        growth = bank.growth(s, since, until)
-        names = identity.names(s, list({m.moved_by for m in moves if m.moved_by}))
+STEPS = ("sourced", "screening", "assessment", "interview", "offer", "hired")
+WAIT_TYPES = ("sourced", "screening", "assessment", "interview", "offer")
 
+
+def _kpis(moves: list[PipelineMove], jobs: list[ScopedJob], since: datetime | None,
+          until: datetime | None) -> Kpis:
     hired_at: dict[UUID, datetime] = {}
     offered: set[UUID] = set()
-    outcome = {m.entry_id: m for m in moves}
-    people: dict[UUID, MemberActivity] = {}
+    last = {m.entry_id: m for m in moves}
     for m in moves:
         if m.to_type == "hired":
             hired_at.setdefault(m.entry_id, m.moved_at)
         if m.to_type == "offer" and _in(m.moved_at, since, until):
             offered.add(m.entry_id)
+    hires = [e for e, at in hired_at.items() if _in(at, since, until)]
+    declined = [e for e in offered
+                if e not in hired_at and last[e].outcome in ("rejected", "withdrawn")]
+    accepted = [e for e in offered if e in hired_at]
+    filled = [j for j in jobs if j.status == "closed_filled" and _in(j.closed_at, since, until)]
+    return Kpis(
+        filled_jobs=len(filled),
+        time_to_fill_days=_avg_days([(j.closed_at - j.created_at).total_seconds()
+                                     for j in filled if j.closed_at]),
+        hires=len(hires),
+        time_to_hire_days=_avg_days([(hired_at[e] - last[e].added_at).total_seconds()
+                                     for e in hires]),
+        offers=len(offered),
+        offer_acceptance=(len(accepted) / (len(accepted) + len(declined))
+                          if accepted or declined else None))
+
+
+def _unit(since: datetime | None, until: datetime) -> Unit:
+    span = None if since is None else (until - since).days
+    return "month" if span is None or span > 200 else "week" if span > 45 else "day"
+
+
+def _start(at: datetime, unit: Unit) -> datetime:
+    day = at.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    if unit == "week":
+        return day - timedelta(days=day.weekday())
+    return day.replace(day=1) if unit == "month" else day
+
+
+def _starts(first: datetime, last: datetime, unit: Unit) -> list[datetime]:
+    out, at = [], _start(first, unit)
+    while at <= last:
+        out.append(at)
+        at = (at.replace(year=at.year + at.month // 12, month=at.month % 12 + 1)
+              if unit == "month" else at + timedelta(days=7 if unit == "week" else 1))
+    return out
+
+
+def workspace_dashboard(current: CurrentSession, since: datetime | None, until: datetime | None,
+                        bu_id: UUID | None = None, team_id: UUID | None = None,
+                        owner_id: UUID | None = None, job_id: UUID | None = None,
+                        event_id: UUID | None = None) -> WorkspaceDashboard:
+    """How hiring is going over the jobs the member can see (PRD §11.3): the headline numbers
+    against the period before, a trend, the funnel by stage type, sources, match scores, where
+    candidates wait, open jobs, who did what, and the Talent Bank."""
+    now = datetime.now(UTC)
+    end = until or now
+    unit = _unit(since, end)
+    with tenant_session(_tenant(current, "dashboards.view")) as s:
+        jobs = workspace.scoped_jobs(s, current, bu_id, team_id, owner_id, job_id, event_id)
+        ids = [j.id for j in jobs]
+        moves = workspace.pipeline_moves(s, ids)
+        load = workspace.stage_load(s, ids)
+        runs = sourcing.run_stats(s, ids, since, until)
+        growth = bank.growth(s, since, until)
+        before, added_per = bank.added_per(s, unit, since, until)
+        names = identity.names(s, list({m.moved_by for m in moves if m.moved_by}))
+        added_ids: dict[UUID, list[UUID]] = {}
+        for m in moves:
+            if m.is_add and _in(m.added_at, since, until):
+                added_ids.setdefault(m.job_id, []).append(m.candidate_id)
+        scores = [0] * 10
+        # shortcut: scores each job's new candidates on read, one job at a time; store the
+        # score on the pipeline entry (DATA_MODEL match_score) when workspaces run 100s of jobs.
+        for jid, entries in added_ids.items():
+            job = workspace.visible_job(s, current, jid)
+            for sc in sourcing.job_scores(s, job, entries).values():
+                scores[min(sc.score // 10, 9)] += 1
+
+    kpis = _kpis(moves, jobs, since, until)
+    previous = None if since is None else _kpis(moves, jobs, since - (end - since), since)
+    by_entry: dict[UUID, list[PipelineMove]] = {}
+    for m in moves:
+        by_entry.setdefault(m.entry_id, []).append(m)
+    hired_at = {e: next(m.moved_at for m in ms if m.to_type == "hired")
+                for e, ms in by_entry.items() if any(m.to_type == "hired" for m in ms)}
+
+    # Trend: adds, first offers and hires per day, week or month.
+    first = since or min((m.moved_at for m in moves), default=None)
+    trend = {at: TrendPoint(start=at, added=0, offers=0, hires=0)
+             for at in (_starts(first, end, unit) if first else [])}
+    for e, ms in by_entry.items():
+        points = [(ms[0].added_at, "added"),
+                  *([(m.moved_at, "offers") for m in ms if m.to_type == "offer"][:1]),
+                  *([(hired_at[e], "hires")] if e in hired_at else [])]
+        for at, key in points:
+            if _in(at, since, until) and (pt := trend.get(_start(at, unit))):
+                setattr(pt, key, getattr(pt, key) + 1)
+
+    # Funnel, sources: candidates added in the range, by the furthest stage type reached.
+    new = [ms for ms in by_entry.values() if _in(ms[0].added_at, since, until)]
+    rank = {t: i for i, t in enumerate(STEPS)}
+    furthest = [max((rank[m.to_type] for m in ms if m.to_type in rank), default=0) for ms in new]
+    funnel: list[TypeStep] = []
+    for i, t in enumerate(STEPS):
+        reached = sum(f >= i for f in furthest)
+        prev = funnel[-1].reached if funnel else None
+        funnel.append(TypeStep(type=t, reached=reached, conversion=None if prev is None
+                               else (reached / prev if prev else 0.0)))
+    sources: dict[str, SourceRow] = {}
+    for ms, f in zip(new, furthest, strict=True):
+        row = sources.setdefault(ms[0].source, SourceRow(source=ms[0].source, added=0,
+                                                         advanced=0, hired=0))
+        row.added += 1
+        row.advanced += f > 0
+        row.hired += ms[-1].outcome == "hired"
+
+    # Waits: finished stays per job and stage type that ended in the range.
+    stays: dict[tuple[UUID, str], list[float]] = {}
+    for ms in by_entry.values():
+        for a, b in zip(ms, ms[1:], strict=False):
+            if a.to_type != b.to_type and _in(b.moved_at, since, until):
+                stays.setdefault((a.job_id, a.to_type), []).append(
+                    (b.moved_at - a.moved_at).total_seconds())
+    loads = {(x.job_id, x.type): x for x in load}
+    hired_in: dict[UUID, int] = {}
+    for e in hired_at:
+        jid = by_entry[e][0].job_id
+        hired_in[jid] = hired_in.get(jid, 0) + 1
+    rows = []
+    for j in jobs:
+        if j.status not in ("open", "on_hold"):
+            continue
+        cells = [WaitCell(type=t, avg_days=_avg_days(stays.get((j.id, t), [])),
+                          active=(x.active if (x := loads.get((j.id, t))) else 0),
+                          overdue=(x.overdue if x else 0)) for t in WAIT_TYPES]
+        mine = [x for x in load if x.job_id == j.id]
+        rows.append(JobRow(job_id=j.id, title=j.title, status=j.status,
+                           days_open=(now - j.created_at).days, openings=j.openings,
+                           hired=hired_in.get(j.id, 0), active=sum(x.active for x in mine),
+                           overdue=sum(x.overdue for x in mine), waits=cells))
+    rows.sort(key=lambda r: (-r.overdue, -r.active, r.title.lower()))
+
+    people: dict[UUID, MemberActivity] = {}
+    for m in moves:
         if m.moved_by and _in(m.moved_at, since, until):
             p = people.setdefault(m.moved_by, MemberActivity(
                 user_id=m.moved_by, name=names.get(m.moved_by, ""), added=0, moved=0, hired=0))
             p.added += m.is_add
             p.moved += not m.is_add
             p.hired += m.to_type == "hired" and hired_at[m.entry_id] == m.moved_at
-    hires = [e for e, at in hired_at.items() if _in(at, since, until)]
-    declined = [e for e in offered
-                if e not in hired_at and outcome[e].outcome in ("rejected", "withdrawn")]
-    accepted = [e for e in offered if e in hired_at]
-    by_source: dict[str, int] = {}
-    for e in hires:
-        by_source[outcome[e].source] = by_source.get(outcome[e].source, 0) + 1
-    filled = [j for j in jobs if j.status == "closed_filled" and _in(j.closed_at, since, until)]
+
+    bank_trend, total = [], before
+    counts = dict(added_per)
+    bank_first = since or (added_per[0][0] if added_per else None)
+    for at in (_starts(bank_first, end, unit) if bank_first else []):
+        total += counts.get(at, 0)
+        bank_trend.append(BankPoint(start=at, added=counts.get(at, 0), total=total))
+
     return WorkspaceDashboard(
+        **kpis.model_dump(), previous=previous,
         open_jobs=sum(j.status == "open" for j in jobs),
         on_hold_jobs=sum(j.status == "on_hold" for j in jobs),
-        filled_jobs=len(filled),
-        time_to_fill_days=_avg_days([(j.closed_at - j.created_at).total_seconds()
-                                     for j in filled if j.closed_at]),
-        hires=len(hires),
-        time_to_hire_days=_avg_days([(hired_at[e] - outcome[e].added_at).total_seconds()
-                                     for e in hires]),
-        offers=len(offered),
-        offer_acceptance=(len(accepted) / (len(accepted) + len(declined))
-                          if accepted or declined else None),
-        health=health,
+        health=Health(active=sum(x.active for x in load), overdue=sum(x.overdue for x in load)),
+        unit=unit, trend=list(trend.values()), funnel=funnel,
+        sources=sorted(sources.values(), key=lambda r: -r.added), scores=scores, jobs=rows,
         people=sorted(people.values(), key=lambda p: (-p.moved - p.added, p.name)),
-        hires_by_source=[SourceHires(source=k, hired=v)  # type: ignore[arg-type]
-                         for k, v in sorted(by_source.items(), key=lambda kv: -kv[1])],
-        sourcing=runs, bank=growth)
+        sourcing=runs, bank=growth, bank_trend=bank_trend)
+
+
+# --- Saved dashboard layouts (saved views with scope 'dashboard') --------------------------
+
+def _layouts(current: CurrentSession, views: list[SavedView]) -> list[Layout]:
+    return [Layout(id=v.id, name=v.name, widgets=v.filters.get("widgets", []),
+                   shared_team_id=v.shared_team_id, mine=v.owner_id == current.user_id)
+            for v in views]
+
+
+def layouts(current: CurrentSession) -> list[Layout]:
+    with tenant_session(_tenant(current, "dashboards.view")) as s:
+        return _layouts(current, workspace.list_views(s, current, "dashboard"))
+
+
+def save_layout(current: CurrentSession, body: LayoutIn) -> Layout:
+    with tenant_session(_tenant(current, "dashboards.view")) as s:
+        view_id = workspace.create_view(
+            s, current, "dashboard", body.name,
+            {"widgets": [w.model_dump() for w in body.widgets]}, False, body.shared_team_id)
+        return next(x for x in _layouts(current, workspace.list_views(s, current, "dashboard"))
+                    if x.id == view_id)
+
+
+def update_layout(current: CurrentSession, layout_id: UUID, body: LayoutUpdate) -> None:
+    changes: dict[str, Any] = {}
+    sent = body.model_fields_set
+    if "name" in sent and body.name:
+        changes["name"] = body.name
+    if "widgets" in sent and body.widgets:
+        changes["filters"] = {"widgets": [w.model_dump() for w in body.widgets]}
+    if "shared_team_id" in sent:
+        changes["shared_team_id"] = body.shared_team_id
+    with tenant_session(_tenant(current, "dashboards.view")) as s:
+        _dashboard_view(s, current, layout_id)
+        workspace.update_view(s, current, layout_id, changes)
+
+
+def delete_layout(current: CurrentSession, layout_id: UUID) -> None:
+    with tenant_session(_tenant(current, "dashboards.view")) as s:
+        _dashboard_view(s, current, layout_id)
+        workspace.delete_view(s, current, layout_id)
+
+
+def _dashboard_view(s: Session, current: CurrentSession, layout_id: UUID) -> None:
+    """A layout id must name a dashboard view, not a saved search."""
+    if not any(v.id == layout_id for v in workspace.list_views(s, current, "dashboard")):
+        raise NotFound

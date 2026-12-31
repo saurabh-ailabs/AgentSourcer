@@ -35,6 +35,9 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-other: var(--chart-other);
 
   /* Our extra tokens */
   --color-surface: var(--card);
@@ -124,12 +127,15 @@
   --danger: #dc2626;
   --danger-soft: #fef2f2;
 
-  /* §10.1 chart slots 1-5 */
+  /* §10.1 chart slots 1-7 and Other */
   --chart-1: #4f46e5;
   --chart-2: #0d9488;
   --chart-3: #f97316;
   --chart-4: #db2777;
   --chart-5: #0ea5e9;
+  --chart-6: #65a30d;
+  --chart-7: #8b5cf6;
+  --chart-other: #a8a29e;
 
   /* §2.2 brand: Indigo & Teal (default, no data-brand) */
   --primary: #4f46e5;
@@ -189,6 +195,9 @@
   --chart-3: #ea580c;
   --chart-4: #ec4899;
   --chart-5: #0ea5e9;
+  --chart-6: #65a30d;
+  --chart-7: #8b5cf6;
+  --chart-other: #78716c;
 
   --primary: #4f46e5;
   --primary-hover: #6366f1;
